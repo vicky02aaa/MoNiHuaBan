@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Ride} from '../src/ride.js'
 test('real-time edition auto-rides past 930m via both roofs and pauses and resumes',()=>{
- const page=readFileSync('dist/疾速滑行-v6.6-实时演示.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v6.6.1-实时演示.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -21,7 +21,7 @@ test('real-time edition auto-rides past 930m via both roofs and pauses and resum
 })
 
 test('wall replay enters and exits twice',()=>{
- const page=readFileSync('dist/疾速滑行-v6.6-贴墙复测.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v6.6.1-贴墙复测.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -41,7 +41,7 @@ test('wall replay enters and exits twice',()=>{
 })
 
 test('late right turn, lake crossing and merge in the actual demo',()=>{
- const page=readFileSync('dist/疾速滑行-v6.6-岔路复测.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v6.6.1-岔路复测.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0

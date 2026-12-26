@@ -1,6 +1,6 @@
 import {readActor} from './glb.js'
 import {buildWorld} from './world.js'
-import {clamp,edge,absorb,flipProgress} from './ride.js'
+import {clamp,absorb,flipProgress} from './ride.js'
 export function view(T,canvas,actorData=globalThis.soraGLB){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
@@ -475,7 +475,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   })
  }
  function draw(g,t){
-  const road=z=>g.route.height(z,g.coast),floor=z=>road(z)+(z<edge?2.8:0)
+  const road=z=>g.route.height(z,g.coast)
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
   update(g.route,g.z);animateCity(g)
   const world=g.route.map(g.z),roadBend=g.route.curvature(g.z)
@@ -535,7 +535,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const drift=g.driftSide??g.side
   const tangent=gr?.arc?Math.atan(g.route.railX(gr,g.z+.5)-g.route.railX(gr,g.z-.5)):0
   const yaw=-spring('railTurn',tangent,32)-turn-g.turn+spring('slideYaw',drift*(1.03*slide+.41*pivotArc),29)+spring('boardYaw',gr?.style==='board'?Math.PI/2:0,gr?25:20)
-  const x=center(g.z)+g.x,ground=floor(g.z),y=ground+g.y
+  const x=center(g.z)+g.x,ground=road(g.z),y=ground+g.y
   const blossom=!['tunnel','bridge'].includes(g.route.landmark(g.z))
   fallingPetals.forEach((leaf,i)=>{
    leaf.visible=blossom
@@ -666,7 +666,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   for(const m of marks)if(t-m.userData.birth>1.25||m.userData.birth>t)m.visible=false
   let next=g.spots[g.idx];marker.visible=!g.coast&&!!next&&next.z-g.z<46&&next.z-g.z>4&&!gr
-  if(marker.visible)marker.position.set(center(next.z)+next.x,floor(next.z)+1.54+.22*Math.sin(t*5),-next.z)
+  if(marker.visible)marker.position.set(center(next.z)+next.x,road(next.z)+1.54+.22*Math.sin(t*5),-next.z)
   if(marker.visible){marker.rotation.set(0,0,0);place(marker)}
   const aspect=canvas.width/canvas.height
   const curve=clamp((center(g.z+15)-2*center(g.z)+center(g.z-15))*.16,-1,1)
@@ -684,7 +684,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const back=5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
   const high=g.coast&&g.z%1280>=675&&g.z%1280<794
   const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
-  const base=road(g.z)+spring('h',(g.z<edge?2.8:0)+(high?g.y*.88-.34*hang:g.y*(park?.68:.34)),high?16:23)
+  const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.34),high?16:23)
   const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-776)/14))*ease((g.y-1.65)/2)*(.67+.29*dropLook):0
   const shock=-spring('impact',load,21)*(high?.24:.46)
   camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1+1.32*rooftop-speed*.46-.32*flight+.115*extend+(-slope+rampPitch*.48-.115)*back+shock-.23*slide-.12*pivotArc-.09*rail-.12*manual,-g.z+Math.cos(yawCam)*back)

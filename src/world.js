@@ -1,4 +1,4 @@
-import {clamp,edge,blockSize,mixSeed} from './ride.js'
+import {clamp,blockSize,mixSeed} from './ride.js'
 // World coordinates use negative Z for downhill travel. Static geometry is baked into street blocks.
 export function buildWorld(T,scene){
  let seed=137
@@ -139,7 +139,7 @@ export function buildWorld(T,scene){
   const mat=fog?plain:plain.clone();mat.fog=fog;mat.onBeforeCompile=tint
   const mesh=new T.Mesh(g,mat);target.add(mesh);pos=[];cols=[]
  }
- function shape(geo,x,y,z,w,h,d,c,rx=0,ry=0,rz=0,warp=false,flat=false){
+ function shape(geo,x,y,z,w,h,d,c,rx=0,ry=0,rz=0,warp=false,flat=false,clipLeft=null){
   m.compose(t.set(x,y,-z),q.setFromEuler(eu.set(rx,ry,rz)),scale.set(w,h,d))
   const {position,normal}=geo.attributes,idx=geo.index
   if(!cache.has(c))cache.set(c,C(c))
@@ -147,6 +147,7 @@ export function buildWorld(T,scene){
   for(let i=0;i<(idx?idx.count:position.count);i++){
    const b=idx?idx.getX(i):i
    v.fromBufferAttribute(position,b).applyMatrix4(m)
+   if(clipLeft)v.x=Math.max(v.x,clipLeft(-v.z))
    if(warp){if(parkSurface)v.y+=parkSurface(-v.z,v.x);v.x+=center(-v.z);v.y+=road(-v.z)}
    if(warp&&c===0x536680&&normal.getY(b)>.9){
     paving.push(v.x,v.y-target.position.y,v.z-target.position.z);continue
@@ -591,10 +592,13 @@ export function buildWorld(T,scene){
    road=grade
   }else{
    path(0,-.26,z,w*2,.49,2.014,0x435467)
-   path(0,-.056,z,w*2,.105,2.018,0xa87355)
+   // Clip the plank ends at each vertex, including the taper onto the main road.
+   const seam=s=>2.1-route.fork(s)
+   shape(cube,0,-.045,z,w*2,.115,2,0xa87355,0,0,0,true,false,seam)
    for(let i=-2;i<=2;i++){
-    const left=Math.max(i*1.24-.609,2.1-surface.gap),right=i*1.24+.609
-    if(right>left)path((right+left)/2,.004,z,right-left,.015,1.973,i%2?0xd39c71:0xdba97d)
+    const right=i*1.24+.609
+    if(right>Math.min(seam(z-1),seam(z+1)))
+     shape(cube,i*1.24,.014,z,1.218,.014,1.994,i%2?0xd39c71:0xdba97d,0,0,0,true,false,s=>Math.min(right,seam(s)))
    }
   }
   if(u>=52&&u<=126){
@@ -666,10 +670,13 @@ export function buildWorld(T,scene){
   for(const r of [-1,1]){
    if(surface.joined&&r<0)continue
    const edge=surface.joined?Math.max(w,4.8-surface.gap):w
+   const saved=center
+   if(surface.joined)center=s=>mainX(s)+Math.max(w+route.fork(s),4.8)-edge
    path(r*(edge-.37),.021,z,.095,.022,2.018,cream)
    path(r*(edge-.04),.13,z,.16,.28,2.02,night)
    path(r*edge,.65,z,.093,1.28,.095,night)
    for(const h of [.49,1.12])path(r*edge,h,z,.12,.095,2.025,h>1?teal:cream)
+   center=saved
   }
   if(!surface.joined){
    if(u%8===0)path(0,-5.3,z,1.6,10.1,1.41,0x445b70)
@@ -1095,18 +1102,13 @@ export function buildWorld(T,scene){
     path(-6.67,.56,z-6,.59,.14,3.46,0xa57249)
     sign(center(z-6)-6.24,road(z-6)+2.31,z-6,1.82,.44,'晴海  BUS','#22695f')
    }
-   if(z%32===0){
-    for(let j=-4;j<=4;j++)path(j*.91,.015,z,.5,.018,1.8,0xfff7dd)
+   if(z%32===0&&z!==0){
+    for(let j=-4;j<=(split&&pavement.joined?1:4);j++)path(j*.91,.015,z,.5,.018,1.8,0xfff7dd)
    }
-   if(z<edge){
-    path(0,2.62,z,10.35,.36,2.01,0xa1b7c5)
-    for(let i=-2;i<=2;i++)path(i*2,2.804,z,.025,.01,2,0x869caf)
-    path(0,2.805,z+1,10,.011,.02,0x829aaf)
-    for(let r of [-1,1]){
-     path(4.7*r,3.3,z,.08,1.13,.08,0x275379)
-     for(let h of [3.32,3.83])path(4.7*r,h,z,.07,.06,2.03,0x275379)
-    }
-    if(z===12)path(0,2.83,z,9.7,.06,.22,0xffad3b)
+   if(z===12){
+    path(0,.023,z,9.12,.028,.21,0xffad3b)
+    for(const x of [-2.5,0,2.5])for(const r of [-1,1])
+     shape(cube,x+r*.21,.032,z-1.14,.14,.019,.71,white,0,r*.72,0,true)
    }
    if(!split&&z%4===0){
     path(6.13,.74,z,.12,1.29,.12,white)
@@ -1185,7 +1187,7 @@ export function buildWorld(T,scene){
    if(s.type==='spin'){
     for(let k=0;k<20;k++)path(s.x,k*.018,s.z-4+k*.2,3.25,.036*k+.04,.21,k%5===0?0xfffcde:0xfb672e)
    }
-   if(s.z>edge)for(let k=0;k<3;k++)for(let r of [-1,1]){
+   if(s.type!=='drop')for(let k=0;k<3;k++)for(let r of [-1,1]){
     for(let j=0;j<5;j++)path(s.x+r*j*.145,.037,s.z-6-k*1.64-j*.125,.19,.014,.39,0x76fae3)
    }
   }

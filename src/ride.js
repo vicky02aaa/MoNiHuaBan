@@ -1,4 +1,4 @@
-export const blockSize=80, edge=14
+export const blockSize=80
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 // Separate board rotation from the legs' full jump envelope.
 export function flipProgress(t){
@@ -11,7 +11,7 @@ export function absorb(left,duration){
  return Math.sin(Math.PI*Math.pow(clamp(u,0,1),.65))*duration
 }
 export const spots=[
- [13,0,'飞跃露台',' ','drop',1400],
+ [13,0,'坡顶飞跃',' ','drop',1400],
  [65,1.2,'海风压弯','k','slide',2000],
  [111,-1,'水手抓板',' k','grab',3100],
  [159,2.45,'白浪扶栏','k','rail',5400,23],
@@ -86,8 +86,9 @@ export function makeRoute(seed){
   }
   return h
  }
- const road=z=>elevation(z)+.21*profile(z,true)
- const floor=z=>road(z)+(z<edge?2.8:0)
+ // The start crest, vehicle surface and camera use the same continuous descent.
+ const road=z=>elevation(z)+.21*profile(z,true)+2.8*ease((31-z)/22)
+ const floor=road
  const district=n=>{
   const zone=Math.floor(n/2)
   if(zone<4)return [0,1,2,3][Math.max(0,zone)]
@@ -604,12 +605,11 @@ export class Ride{
    }
   }else if(!this.air){
    let h=this.coast?surfaceY:ramp(this.z,this.x,this.spots)
-   if(!bank&&this.y>h+.15||old<edge&&this.z>=edge)this.launch('jump',this.coast?0:this.y>h+.15?3:0)
+   if(!bank&&this.y>h+.15)this.launch('jump',this.coast?0:this.y>h+.15?3:0)
    else this.y=h
   }
   if(this.air){
    const a=this.action;a.t+=dt
-   if(old<edge&&this.z>=edge)this.y+=2.8
    this.vy-=14*dt;this.y+=this.vy*dt
    if(this.y<=surfaceY&&this.vy<=0){
     const transfer=surfaceY===3.5&&this.leap
