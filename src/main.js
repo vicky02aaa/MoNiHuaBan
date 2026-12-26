@@ -127,7 +127,11 @@ function playDemo(){
   const {z,coast,air,grind}=game
   const target=!coast?3.65:z<539?2.45:z<559?-2.55:z<578?2.61:1.45
   const delta=target-game.x-game.vx*.115
-  for(const [k,s] of [['a',-1],['d',1]])if(!grind&&s*delta>.13)game.press(k);else game.release(k)
+  for(const [k,s] of [['a',-1],['d',1]])if(!grind&&!game.pivotTime&&!game.crossWall&&s*delta>.13)game.press(k);else game.release(k)
+  if(coast&&z>527&&z<529&&game.roof>.51&&!air&&!game.slide){game.press('k');game.release('k')}
+  if(coast&&z>556&&z<558&&game.roof>.51&&!air){
+   game.press(' ');game.release(' ');game.press('k');game.release('k')
+  }
   if(z>585&&z<599&&!game.keys.has('k'))game.press('k')
   if(z>=599)game.release('k')
   if(air&&z>=605&&z<612&&game.vy<0&&game.y<1.48)game.press('k')

@@ -209,7 +209,7 @@ const free={tre:'360 翻板',flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转
 export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0){
   this.route=makeRoute(seed)
-  this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
+  this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
   this.balanceTime=0;this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
@@ -313,7 +313,7 @@ export class Ride{
  }
  lock(){this.bank+=this.combo;this.combo=this.count=0}
  enterRail(info){
-  this.grind=info
+  this.crossWall=0;this.grind=info
   if(info.type!=='wall')Object.assign(info,{style:'board',held:0,done:new Set()})
   this.stroke=this.impulse=this.balanceTime=0
  }
@@ -381,6 +381,22 @@ export class Ride{
     this.say(rail.name,'ON LINE',.6);return
    }
   }
+  const u=this.z%period
+  const wall=this.coast&&u>518&&u<581&&this.roof>.51&&Math.abs(this.x)>1.94&&this.v>6
+  if(wall&&!this.air&&!this.grind){
+   const side=Math.sign(this.x)
+   if(k===' '){
+    this.launch('jump',5.63)
+    this.crossWall=side;this.pivotTime=0;this.turn=-side*.31
+    this.say('跨壁腾空','AIR',.48);return
+   }
+   if(k==='k'&&!this.pivotTime&&!this.slide){
+    this.pivotTime=.46;this.slide=.38;this.side=this.driftSide=-side
+    this.turn=-side*.27;this.v=Math.min(24,this.v+1.6)
+    this.award(u<549?'碗池回切':'半管折返',u<549?310:390,'Clean')
+    return
+   }
+  }
   let q=this.prompt()
   if(q&&q.delta<=.315&&(!q.len||Math.abs(q.x-this.x)<1.08)&&[...q.key].includes(k)&&[...q.key].every(c=>this.keys.has(c))){
    const grade=Math.abs(q.delta)<.087?'Perfect':Math.abs(q.delta)<.2?'Clean':'Sketchy'
@@ -398,9 +414,9 @@ export class Ride{
    const a=this.action
    if(a.type!=='jump'&&a.t<a.duration&&!(both&&a.t<.105))return
    if(a.type!=='jump'&&a.t>=a.duration){this.storeMove();a.q=null}
-   const direction=Number(this.keys.has('d'))-Number(this.keys.has('a'))
+   const direction=this.crossWall||Number(this.keys.has('d'))-Number(this.keys.has('a'))
    const type=both?(this.keys.has('shift')?'tre':'spin'):k==='j'?(this.keys.has('w')?'heel':'flip'):'grab'
-   this.action={type,t:0,q:a.q,turns:both&&type==='spin'?direction||.5:undefined,direction,duration:type==='tre'?.54:both?(direction?.57:.44):type==='grab'?.34:.39}
+   this.action={type,t:0,q:a.q,turns:both&&type==='spin'?direction||.5:undefined,direction,duration:this.crossWall&&!both?(type==='grab'?.63:.51):type==='tre'?.54:both?(direction?.57:.44):type==='grab'?.34:.39}
 
   }
   if(!this.air&&k==='k'&&!this.keys.has('j')&&this.v>4&&!this.slide){
@@ -433,10 +449,11 @@ export class Ride{
   this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt)
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
   this.protected=Math.max(0,this.protected-dt)
+  this.pivotTime=Math.max(0,this.pivotTime-dt)
   this.slide=Math.max(0,this.slide-dt)
   if(this.slide&&input('k')&&this.v>3)this.slide=Math.max(.24,this.slide)
   if(this.slide){
-   if(this.skid<.08)this.driftSide=this.side=dir||Math.sign(this.turn)||Math.sign(curvature(this.z))||1
+   if(!this.pivotTime&&this.skid<.08)this.driftSide=this.side=dir||Math.sign(this.turn)||Math.sign(curvature(this.z))||1
    if(dir)this.side=dir
    this.driftSide+=(this.side-this.driftSide)*(1-Math.exp(-14*dt))
   }
@@ -489,7 +506,8 @@ export class Ride{
   this.prevDir=dir
   const slip=clamp(bend*this.v*.265,-.149,.149)
   const angle=carving?dir*.154-slip:dir*(.58-.009*this.v+clamp((this.steerTime-.16)*.56,0,.32))*(this.slide?1.32:1)
-  const desired=this.grind?0:dir?angle:Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
+  const carry=this.crossWall&&this.air?-this.crossWall*clamp(5.65/this.v,.22,.46):this.pivotTime?this.side*.345:0
+  const desired=this.grind?0:dir?angle:carry||Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
   const pull=this.coast&&!this.air&&!dir&&station>517&&station<587?this.route.park(old,this.x+.1)-this.route.park(old,this.x-.1):0
   this.turn=smooth(this.turn,desired-.78*pull,this.air?9.8:carving&&dir*this.turn<0?17:dir?12.8:8.7)
   this.vx=this.v*Math.sin(this.turn)
@@ -589,9 +607,14 @@ export class Ride{
     this.leap=false
     this.impact=this.land=clamp(.12-this.vy*.019,.17,.32)
     this.y=surfaceY;this.vy=0;this.air=false
+    const crossed=this.crossWall*this.x<-.4
+    this.crossWall=0
     const partial=a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8
     this.settle()
     if(partial)this.say('平稳落地','',.46)
+    else if(crossed&&['grab','flip','heel','jump'].includes(a.type)){
+     this.award(a.type==='grab'?'跨壁抓板':a.type==='jump'?'跨壁飞跃':'跨壁翻板',a.type==='jump'?340:590,'Perfect',true)
+    }
     else if(a.q){
      this.award(a.q.name,a.q.base,a.q.grade,true)
      if(a.q.len&&a.type!=='jump')this.award(free[a.type],a.type==='tre'?560:230,'Clean')

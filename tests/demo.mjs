@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Ride} from '../src/ride.js'
 test('real-time edition auto-rides past 930m via both roofs and pauses and resumes',()=>{
- const page=readFileSync('dist/疾速滑行-v6.4-实时演示.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v6.5-实时演示.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -15,13 +15,13 @@ test('real-time edition auto-rides past 930m via both roofs and pauses and resum
  events.keydown({key:'Escape',preventDefault(){}});play(30);assert(g.z>z);assert(g.keys.has('w'))
  const moves=new Set()
  for(let i=0;i<3420;i++){play(1);if(g.lastMove)moves.add(g.lastMove);if(g.grind)moves.add(g.grind.name)}
- assert.ok(moves.has('出弯滑杆')&&moves.has('跨层飞跃')&&moves.has('花坛滑台')&&moves.has('弧形杆')&&moves.has('断杆续接'),[...moves].join(','))
+ assert.ok(moves.has('碗池回切')&&moves.has('跨壁抓板')&&moves.has('出弯滑杆')&&moves.has('跨层飞跃')&&moves.has('花坛滑台')&&moves.has('弧形杆')&&moves.has('断杆续接'),[...moves].join(','))
  assert(g.z>930&&g.hit>=11&&!g.falls)
  console.log({meters:g.z,hits:g.hit,draws})
 })
 
 test('wall replay enters and exits twice',()=>{
- const page=readFileSync('dist/疾速滑行-v6.4-贴墙复测.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v6.5-贴墙复测.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -41,7 +41,7 @@ test('wall replay enters and exits twice',()=>{
 })
 
 test('late right turn, lake crossing and merge in the actual demo',()=>{
- const page=readFileSync('dist/疾速滑行-v6.4-岔路复测.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v6.5-岔路复测.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0

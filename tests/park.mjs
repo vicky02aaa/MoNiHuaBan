@@ -47,3 +47,32 @@ test('practice start supports a short right tap, including a missed rail',()=>{
   until(640);assert(!g.air&&!g.falls&&!g.scrape)
  }
 })
+
+for(const side of [-1,1])for(const z of [528,556]){
+ const session=()=>{
+  const g=new Ride(3101)
+  Object.assign(g,{z,x:side*2.65,v:19,coast:true,idx:9,manualLine:true})
+  g.press('w');g.step(1/120)
+  return g
+ }
+ test('bank pivot and release '+z+' / '+side,()=>{
+  const g=session()
+  g.press('k');g.release('k')
+  for(let i=0;i<75;i++)g.step(1/120)
+  assert.equal(g.lastMove,z<549?'碗池回切':'半管折返')
+  assert(g.x*side<1&&!g.scrape)
+ })
+ test('air transfer from bank '+z+' / '+side,()=>{
+  for(const k of ['j','k']){
+   const g=session()
+   g.press(' ');g.release(' ');g.press(k);g.release(k)
+   assert(g.air&&g.action.direction===side)
+   for(let i=0;i<155;i++){
+    g.step(1/120)
+    assert(g.y>=g.route.park(g.z,g.x)-.001)
+   }
+   assert(!g.air&&!g.scrape&&g.x*side<-.4)
+   assert.equal(g.lastMove,k==='j'?'跨壁翻板':'跨壁抓板')
+  }
+ })
+}

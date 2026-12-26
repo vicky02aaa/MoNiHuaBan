@@ -53,3 +53,31 @@ test('tuck framing, ankle contact, grab orbit, bank and limb lengths',()=>{
  g.vy=-5;g.y=.16;frame()
  for(const name of ['L_foot','R_foot'])assert(Math.abs(get(name).position.y-.2)<.002)
 })
+
+test('weighted jacket, scarf and framing through both halfpipe transfers',()=>{
+ const prev=globalThis.document
+ globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>({addColorStop(){}})})})}
+ try{
+  let scene,cam
+  const driver={...T,WebGLRenderer:class{render(s,c){scene=s;cam=c;s.updateMatrixWorld(true);c.updateMatrixWorld(true)}}}
+  const app=view(driver,{width:1280,height:720},readFileSync('Resources/Sora.glb').toString('base64'))
+  for(const side of [-1,1]){
+   const g=new Ride(3101)
+   Object.assign(g,{z:556,coast:true,x:2.65*side,v:19,idx:9,manualLine:true})
+   g.press('w');g.step(1/120);app.draw(g,g.time)
+   const blouse=scene.getObjectByName('SailorBlouse')
+   assert(blouse.isSkinnedMesh&&scene.getObjectByName('SeaBreeze'))
+   const weights=blouse.geometry.attributes.skinWeight
+   assert.equal(weights.count,2624)
+   for(let i=0;i<weights.count;i++)assert(Math.abs(weights.getX(i)+weights.getY(i)-1)<1e-6)
+   g.press(' ');g.release(' ');g.press('k');g.release('k')
+   for(let i=0;i<70;i++){
+    g.step(1/120);g.step(1/120);app.draw(g,g.time)
+    for(const name of ['Head','Skateboard','SeaBreeze']){
+     const p=scene.getObjectByName(name).getWorldPosition(new T.Vector3()).project(cam)
+     assert(Math.max(Math.abs(p.x),Math.abs(p.y))<.96&&p.z>0&&p.z<1,name+' out of view at '+i)
+    }
+   }
+  }
+ }finally{globalThis.document=prev}
+})
