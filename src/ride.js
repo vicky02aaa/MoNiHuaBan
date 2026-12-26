@@ -1,5 +1,15 @@
 export const blockSize=80, edge=14
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+// Separate board rotation from the legs' full jump envelope.
+export function flipProgress(t){
+ const u=clamp((t-.115)/.715,0,1)
+ return u*u*(3-2*u)
+}
+export function absorb(left,duration){
+ if(!left||!duration)return 0
+ const u=1-left/duration
+ return Math.sin(Math.PI*Math.pow(clamp(u,0,1),.65))*duration
+}
 export const spots=[
  [13,0,'飞跃露台',' ','drop',1400],
  [65,1.2,'海风压弯','k','slide',2000],
@@ -188,7 +198,8 @@ export class Ride{
   for(let i=this.traffic.length-1;i>=0;i--){
    const c=this.traffic[i],dist=c.z-this.z
    if(dist< -28||dist>230){this.traffic.splice(i,1);continue}
-   let limit=c.speed,lane=2.27
+   c.v??=c.speed??0
+   let limit=c.speed??c.v,lane=2.27
    for(const other of this.traffic){
     const ahead=(other.z-c.z)*c.dir
     if(other.dir===c.dir&&ahead>0)limit=Math.min(limit,Math.max(0,(ahead-c.len-other.len-3)*.66))
@@ -209,14 +220,26 @@ export class Ride{
     lane=this.x*c.dir>2.55?1.02:Math.min(lane+.86,3.35)
    }
    // Leave a continuous centre corridor between opposing lanes in the pass.
-   if(onPass)lane=Math.min(room,Math.max(lane,2.28))
+   lane=Math.min(room,onPass?Math.max(lane,2.28):lane)
    c.x+=(lane*c.dir-c.x)*(1-Math.exp(-4*dt))
    c.v+=clamp(limit-c.v,-10*dt,3*dt)
    c.z+=c.dir*c.v*dt
    const dx=Math.abs(c.x-this.x)
-   if(!this.coast&&!this.air&&!this.protected&&!this.grind&&Math.abs(dist)<c.len+.22&&dx<c.width+.26){
+   const height=({bus:2.89,van:2.18,bike:1.94})[c.kind]||1.61
+   if(this.coast||this.grind||this.y>=height)continue
+   // Expand from the bumper over the last quarter second of approach.
+   const gap=c.z-this.z-c.len-.38
+   if(gap< -2*c.len-.76)continue
+   const u=clamp(1-gap/Math.max(3,(this.v-c.dir*c.v)*.27),0,1)
+   const radius=(c.width+(c.kind==='bike'?.38:.52))*u*u*(3-2*u)
+   if(dx>=radius)continue
+   let away=Math.sign(this.x-c.x)||-c.dir
+   const full=c.width+.52
+   if(Math.abs(c.x+away*full)>4.56||this.cars.some(p=>Math.abs(p.z-this.z)<4&&Math.abs(c.x+away*full-p.x)<1.4))away=-c.dir
+   this.x=c.x+away*radius
+   if(this.turn*away<0&&gap<=0){this.vx=0;this.turn=0}
+   if(!this.air&&!this.protected&&gap<=0&&dx<c.width+.43){
     this.v=onPass?this.v*(.75+.15*clamp(dx/(c.width+.26),0,1)):Math.min(this.v*.78,Math.max(4,c.v))
-    this.x=c.x+Math.sign(this.x-c.x||-c.dir)*(c.width+.31)
     this.scrape=.32;this.protected=.7;this.say('车辆擦碰','BRAKE',.6)
    }
   }
@@ -346,7 +369,7 @@ export class Ride{
  launch(type,vy,q){
   this.leap=this.coast&&this.roof>=5&&vy>0
   this.fromRail=null
-  this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
+  this.land=0;this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
  step(dt){
@@ -456,7 +479,7 @@ export class Ride{
    if(this.y<=surfaceY&&this.vy<=0){
     const transfer=surfaceY===3.5&&this.leap
     this.leap=false
-    this.land=clamp(.12-this.vy*.019,.17,.32)
+    this.impact=this.land=clamp(.12-this.vy*.019,.17,.32)
     this.y=surfaceY;this.vy=0;this.air=false
     const partial=a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8
     this.settle()
@@ -486,26 +509,26 @@ export class Ride{
    if(!this.coast)for(const c of this.cars){
     const ahead=c.z-this.z
     // Widen the clearance envelope over the approach, instead of a lateral jump at the bumper.
-    if(ahead>2.12&&ahead<9&&this.y<1.42&&this.v>0){
+    if(ahead>2.12&&ahead<9&&this.y<1.61&&this.v>0){
      const u=(9-ahead)/6.88
-     const clearance=1.23*u*u*(3-2*u)
+     const clearance=1.37*u*u*(3-2*u)
      const away=Math.sign(this.x-c.x)||-Math.sign(c.x)
-     const pass=c.x+away*1.29
+     const pass=c.x+away*1.37
      const side=pass<lo+.1||pass>hi-.1?-away:away
      if(Math.abs(this.x-c.x)<clearance)this.x=c.x+side*clearance
     }
     const dx=Math.abs(c.x-this.x)
-    if(Math.abs(c.z-this.z)<2.12&&dx<1.21&&this.y<1.42){
+    if(Math.abs(c.z-this.z)<2.12&&dx<1.37&&this.y<1.61){
      // Prefer the nearer gap if it leaves enough room beside the curb.
      let side=Math.sign(this.x-c.x)||-Math.sign(c.x)
-     const pass=c.x+side*1.29
+     const pass=c.x+side*1.37
      if(pass<lo+.1||pass>hi-.1)side=-side
-     this.x=clamp(c.x+side*1.29,lo+.05,hi-.05)
+     this.x=clamp(c.x+side*1.37,lo+.05,hi-.05)
      if(side*this.turn<0){this.turn=0;this.vx=0}
      if(!this.scrape)this.v*=.86
      this.scrape=.38
     }
-    if(old<c.z&&this.z>=c.z&&dx>=1.21&&dx<1.72&&this.y<1)this.award('贴身掠过',160,'Clean')
+    if(old<c.z&&this.z>=c.z&&dx>=1.37&&dx<1.72&&this.y<1)this.award('贴身掠过',160,'Clean')
    }
   }
  }

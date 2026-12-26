@@ -11,7 +11,7 @@ const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").
 const html=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾速滑行.html',html)
 
-write('dist/疾速滑行-v5.7-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v5.8-实时演示.html',html.replace('<title>','<title>实时演示 · '))
 
 // Focused wall replay, driven by the regular 120 Hz game loop.
 const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
@@ -27,7 +27,7 @@ const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
   if(cue&&cue.delta<.04)for(const key of cue.key){game.press(key);game.release(key)}
  }
  function loop(now){`)
-write('dist/疾速滑行-v5.7-贴墙复测.html',wall)
+write('dist/疾速滑行-v5.8-贴墙复测.html',wall)
 
 // Deterministic late turn just beyond the lake turnoff, with normal controls.
 const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
@@ -48,10 +48,10 @@ const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
   }
  }
  function loop(now){`)
-write('dist/疾速滑行-v5.7-岔路复测.html',forkRun)
+write('dist/疾速滑行-v5.8-岔路复测.html',forkRun)
 
 // Reproducible night session. Keep the release game and its records separate.
-const practice=html.replace('<title>','<title>霓虹商街 · ')
+const practice=html.replace('<title>','<title>动作练习 · ')
  .replace(/Shift   蹬地加速.*?双键   转体/,'W + Shift   穿越霓虹街     /     空格起跳 + 左键翻板     /     右键横滑')
  .replace('let best=0',`function startNight(){
   Object.assign(game,new Ride(3101),{z:798,distance:798,v:16,idx:11,manualLine:true,spawnAt:844})
@@ -60,4 +60,4 @@ const practice=html.replace('<title>','<title>霓虹商街 · ')
  let best=0`)
  .replace("if(demo&&k==='backspace')","if(k==='backspace'){startNight();return}if(demo&&k==='backspace')")
  .replace('if(!window.renderTest&&!demo)try{localStorage.setItem(\'shiomi.endless.best\',best)}catch{}','')
-write('dist/疾速滑行-v5.7-霓虹商街.html',practice)
+write('dist/疾速滑行-v5.8-动作练习.html',practice)

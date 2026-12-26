@@ -317,7 +317,7 @@ export function buildWorld(T,scene){
    const frame=route.map(s,o.position.x)
    o.position.x=frame.x;o.position.z=frame.z
    const slope=(route.road(s+1)-route.road(s-1))*.5
-   o.rotation.set(-c.dir*Math.atan(slope),Math.PI*(c.dir>0?1:0)-frame.angle-Math.atan((route.center(s+1)-route.center(s-1))*.5),0,'YXZ')
+   o.rotation.set(c.dir*Math.atan(slope),Math.PI*(c.dir<0?1:0)-frame.angle-Math.atan((route.center(s+1)-route.center(s-1))*.5),0,'YXZ')
   }
   let used=0
   for(let i=Math.max(1,Math.floor((z-12)/12));i<=(z+138)/12;i++){
@@ -327,7 +327,7 @@ export function buildWorld(T,scene){
    const {root,limbs}=walkers[used++],side=i%2?1:-1
    root.visible=true
    const swing=Math.sin(time*stride*4.7+i)*(i%4===0?0:.48)
-   root.position.set(route.center(s)+side*(side>0?5.14:5.08),route.road(s)+.16+.04*Math.abs(swing),-s)
+   root.position.set(route.center(s)+side*(side>0?5.14:5.08-.29*Math.exp(-Math.pow((s-20*Math.round(s/20))/.97,2))),route.road(s)+.16+.04*Math.abs(swing),-s)
    root.position.y+=.033*Math.abs(swing)*2
    const frame=route.map(s,root.position.x)
    root.position.x=frame.x;root.position.z=frame.z
@@ -971,10 +971,10 @@ export function buildWorld(T,scene){
   flush()
   for(const [i,c] of cars.entries()){
    const {x,z}=c,color=pick([0xf7784a,0xffcc42,0x299cae,0xf5f1df,0x3075be])
-   path(x,.1,z,1.93,.06,4.3,ink)
+   path(x,.019,z,1.93,.008,4.3,ink)
    const parked=fleet.get(color===0xffcc42?'taxi':'sedan').clone()
    parked.userData.obstacle={z,x,len:1.91,width:.93}
-   parked.position.set(center(z)+x,road(z)+.015-target.position.y,-z-target.position.z)
+   parked.position.set(center(z)+x,road(z)+.025-target.position.y,-z-target.position.z)
    parked.rotation.set(-Math.atan((road(z+1)-road(z-1))*.5),Math.PI-Math.atan((center(z+1)-center(z-1))*.5),0,'YXZ')
    parked.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()})
    target.add(parked)
