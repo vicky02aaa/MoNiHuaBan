@@ -1,10 +1,32 @@
 import * as T from './Resources/three.module.min.js'
-import {writeFileSync} from 'node:fs'
+import {writeFileSync,readFileSync,mkdirSync} from 'node:fs'
 import {sculpt} from './sculpt.mjs'
 const actor=sculpt(),objects=[]
 actor.rider.updateMatrixWorld(true)
-actor.rider.traverse(o=>objects.push(o))
-const doc={asset:{version:'2.0',generator:'Shiomi Studio 4.0'},scene:0,scenes:[{nodes:[0]}],nodes:[],meshes:[],materials:[],skins:[],accessors:[],bufferViews:[]}
+mkdirSync('dist',{recursive:true})
+const base=process.argv.includes('--base')
+const joints=[]
+actor.rider.traverse(o=>{objects.push(o);if(o.isBone)joints.push(o)})
+if(joints[0].name!=='Hips'||joints[1].name!=='Spine')throw Error('joint order')
+if(!base){
+ const materials=new Map()
+ for(const {target,name,color,vertices,indices,weights,bones} of JSON.parse(readFileSync('dist/detail.json'))){
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  if(!materials.has(color))materials.set(color,new T.MeshLambertMaterial({color}))
+  const mesh=new (weights?T.SkinnedMesh:T.Mesh)(geo,materials.get(color))
+  mesh.name=name
+  if(weights){
+   const ids=bones.map(n=>joints.findIndex(j=>j.name===n))
+   if(ids.includes(-1))throw Error(name)
+   geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(weights.flatMap(()=>[...ids,0,0]),4))
+   geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights.flatMap(w=>[1-w,w,0,0]),4))
+  }
+  objects[target].add(mesh);objects.push(mesh)
+ }
+}
+const doc={asset:{version:'2.0',generator:'Shiomi Studio 4.1'},scene:0,scenes:[{nodes:[0]}],nodes:[],meshes:[],materials:[],skins:[],accessors:[],bufferViews:[]}
 const chunks=[],geos=new Map(),mats=new Map()
 let cursor=0
 function attr(array,width,bounds=false){
@@ -35,7 +57,7 @@ for(const o of objects){
  }
  doc.nodes.push(node)
 }
-const joints=objects.filter(o=>o.isBone)
+
 const matrices=new Float32Array(joints.flatMap(o=>o.matrixWorld.clone().invert().multiply(actor.body.matrixWorld).toArray()))
 doc.skins.push({joints:joints.map(idx),inverseBindMatrices:attr(matrices,16)})
 const refs=x=>x.isObject3D?idx(x):Array.isArray(x)?x.map(refs):Object.fromEntries(Object.entries(x).filter(([k])=>k!=='r').map(([k,v])=>[k,refs(v)]))
@@ -43,5 +65,5 @@ doc.extras={bindings:refs(actor)}
 doc.buffers=[{byteLength:cursor}]
 const ascii=Buffer.from(JSON.stringify(doc)),json=Buffer.concat([ascii,Buffer.alloc(-ascii.length&3,32)])
 const words=(...v)=>Buffer.from(new Uint32Array(v).buffer)
-writeFileSync('Resources/Sora.glb',Buffer.concat([words(0x46546c67,2,28+json.length+cursor,json.length,0x4e4f534a),json,words(cursor,0x004e4942),...chunks]))
+writeFileSync(base?'dist/rest.glb':'Resources/Sora.glb',Buffer.concat([words(0x46546c67,2,28+json.length+cursor,json.length,0x4e4f534a),json,words(cursor,0x004e4942),...chunks]))
 console.log(doc.meshes.length,'meshes',joints.length,'joints')

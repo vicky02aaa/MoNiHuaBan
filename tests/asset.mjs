@@ -16,11 +16,11 @@ test('GLB actor contains bound jacket, limbs, board, head and four wheels',async
  if(o.isSkinnedMesh){weighted++;o.skeleton.update()
  const point=new T.Vector3().fromBufferAttribute(o.geometry.attributes.position,0)
  o.applyBoneTransform(0,point).applyMatrix4(o.matrixWorld)
- assert(point.y>.7&&point.y<1.7,'jacket follows torso')
+ if(o.name==="Windbreaker")assert(point.y>.7&&point.y<1.7,'jacket follows torso')
  const w=o.geometry.attributes.skinWeight
  for(let i=0;i<w.count;i++)assert(Math.abs(w.getX(i)+w.getY(i)-1)<1e-5)}
  })
- assert(joints>=12&&weighted>=1)
+ assert(joints===18&&weighted===5)
  const html=readFileSync('dist/疾速滑行.html','utf8')
  assert(html.includes(bytes.toString('base64')))
 })

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Ride} from '../src/ride.js'
 test('real-time edition auto-rides past 638m and pauses and resumes',()=>{
- const page=readFileSync('dist/疾速滑行-v4.0-实时演示.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v4.1-实时演示.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0

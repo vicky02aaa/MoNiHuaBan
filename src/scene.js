@@ -57,7 +57,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     #include <opaque_fragment>`)
   }
  }
- const cameraRig={time:0,route:null,x:0,h:0,yaw:0,roll:0,zoom:0,sun:1}
+ const cameraRig={time:0,route:null,x:0,h:0,yaw:0,roll:0,orbit:0,rail:0,zoom:0,sun:1}
  const shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x18203a,transparent:true,opacity:.47,depthWrite:false}))
  shade.rotation.x=-Math.PI/2-.115;scene.add(shade)
  const spray=new T.MeshBasicMaterial({color:0xc6f1ff,transparent:true,opacity:.74})
@@ -84,7 +84,11 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const out=ease(u/.24)*(1-ease((u-.62)/.38))
   const pull=ease((u-.24)/.38)
   const forward=Math.sin(u*Math.PI)
-  const bend=clamp(.068+.15*forward+.16*speed+.105*Math.abs(dir)+Math.min(g.charge,.32)+g.land*.91+slide*.256+arc*.27+g.brake*.1,0,.58)
+  const rig=cameraRig,dt=rig.route!==g.route||Math.abs(rig.z-g.z)>6?2:Math.max(0,Math.min(.1,g.time-rig.time))
+  const damp=(field,value,hz)=>rig[field]+=(value-rig[field])*(1-Math.exp(-hz*dt))
+  const rail=damp('rail',gr?1:0,19)
+  const tuck=ease((speed-.48)/.63)*(1-out)*(1-rail)*(1-arc)
+  const bend=clamp(.08+.19*forward+.115*speed+.244*tuck+.105*Math.abs(dir)+Math.min(g.charge,.32)+g.land*.86+slide*.29+arc*(grab?.49:.28)+g.brake*.1,0,.65)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=gr?.type==='wall'?1:0
   const turn=Math.atan2(center(g.z+2)-center(g.z-2),4)
@@ -99,27 +103,34 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   deck.rotation.z=flip?phase*Math.PI*2*(a.type==='flip'?1:-1):0
   deck.rotation.x=(grab?.34:.12)*arc+g.pop*1.9-Math.min(.095,g.charge*.24)
   deck.rotation.y=wipe*1.8+(a?.turns===.5?spinAngle:0)
-  body.position.set(-.045+dir*.225-.093*out+.106*slide*g.side,.998-bend*.565+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.145*out)
-  body.rotation.set(-.112-bend*.94,-.77+(a?.turns===.5?.6*arc:0)-g.side*slide*.85-(gr?.72:0),-.052-dir*.54+g.side*slide*.32)
+  const grip=grab?ease(arc*1.33):0
+  const gripSide=a?.direction||-1
+  deck.position.y=.106+.067*grip
+  body.position.set(-.035+dir*.172-.069*out+.159*slide*g.side,.993-bend*.603+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.113*out+.077*tuck)
+  body.rotation.set(-.102-bend*1.02-.126*tuck,-.77+.37*tuck+.28*out+(a?.turns===.5?.6*arc:0)-g.side*slide*.85-.65*rail,-.052-dir*.42-g.side*slide*.25)
+  body.position.y-=.072*grip
+  body.rotation.z-=.31*gripSide*grip
   spine.rotation.set(-bend*.26,-dir*.14+push*.11,dir*.09)
-  tails.forEach((l,i)=>{l.rotation.x=-.12-speed*.77+Math.sin(t*8+i*.41)*.115+arc*.33;l.rotation.y=.36+dir*.6+.16*Math.cos(t*6+i*.61)})
+  tails.forEach((l,i)=>{l.rotation.x=-.12-speed*.21+Math.sin(t*8+i*.41)*.115+arc*.33;l.rotation.y=.36+dir*.6+.16*Math.cos(t*6+i*.61)})
   windLocks.forEach((l,i)=>l.rotation.x=-.04-speed*.17+.047*Math.sin(t*8+i))
   for(const wheel of wheels)wheel.rotation.y=g.z/.052
+  pony.rotation.x=-.56*speed
   pony.rotation.y=.13*Math.sin(t*8)+dir*.36
-  head.rotation.set(.08+bend*.56,.64-dir*.42-.16*slide*g.side,.08+dir*.18)
+  head.rotation.set(.08+bend*.78+.13*tuck,.64-dir*.36+.51*slide*g.side-.32*tuck-.25*out+.55*rail,.08+dir*.18)
   scarf.rotation.x=-.42-speed*.56+.19*Math.sin(t*12)
   for(const l of sides){
    const r=l.r,back=r===1,foot=l.foot
    const heel=Vec(.012+r*.04+(back?Math.abs(push)*.205:0),.2+(back?Math.max(0,-push)*.125-Math.max(0,push)*.094:0)+arc*(flip||a?.turns===.5?.19:.045)-r*.266*Math.sin(deck.rotation.x),r*.279+(back?push*.214:0))
+   heel.y+=.067*grip
    if(back&&u){
     heel.x+=.244*out
-    heel.z+=out*(-.385+.57*pull)
+    heel.z+=out*(-.49+.765*pull)
     const rise=Math.sin(Math.PI*clamp((u-.62)/.38,0,1))
-    heel.y+=(.045-heel.y)*out+.12*rise
+    heel.y+=(.041-heel.y)*out+.174*rise
    }
-   foot.position.copy(heel);foot.rotation.set(deck.rotation.x,back?-.21:.84,0)
+   foot.position.copy(heel);foot.rotation.set(deck.rotation.x,back?-.21+1.68*out:.84+.27*out,back?-.48*Math.sin(Math.PI*clamp((u-.62)/.38,0,1)):0)
    const hip=body.position.clone().add(Vec(r*.084,-.052,r*.112))
-   const axis=heel.clone().sub(hip),pole=Vec(.78,0,r*.58)
+   const axis=heel.clone().sub(hip),pole=Vec(.78-.48*tuck,0,r*.59-.62*tuck)
    const reach=Math.sqrt(Math.max(.003,.395**2-axis.lengthSq()*.25))
    axis.normalize();pole.addScaledVector(axis,-pole.dot(axis)).normalize()
    const knee=hip.clone().lerp(heel,.5).addScaledVector(pole,reach)
@@ -128,12 +139,17 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    link(l.stripe,knee.clone().lerp(heel,.51),knee.clone().lerp(heel,.59))
    const shoulder=Vec(r*.224,.234,0).applyEuler(spine.rotation)
    shoulder.y+=.21;shoulder.applyEuler(body.rotation).add(body.position)
-   const spread=Math.max(Math.abs(dir),slide,gr?1:0,arc)
+   const spread=Math.max(Math.abs(dir)*.8,slide,rail,arc)
    const hand=shoulder.clone().add(Vec(r*(.16+.405*spread),
     -.505+spread*.405-dir*r*.26,r*.19+push*.2+r*.26*forward+.18*speed))
-   if(grab&&r===(a.direction||-1))hand.lerp(Vec(r*.143,.176,-.108),arc)
+   hand.lerp(shoulder.clone().add(Vec(.23*r,-.245,.51+.057*r)),tuck*.94)
+   hand.lerp(shoulder.clone().add(Vec(.192*r,-.384,r*(.46-.86*pull))),out)
+   hand.lerp(shoulder.clone().add(Vec(.594*r,.045+r*.085*Math.sin(t*5),.18*r)),rail)
+   if(grab&&r===gripSide)hand.lerp(Vec(r*.139,.066,-.124).applyEuler(deck.rotation).add(deck.position),grip)
    if(r===g.side)hand.lerp(Vec(r*.488,.092,.02),slide)
    else hand.y+=.235*slide
+   const reachArm=hand.clone().sub(shoulder).clampLength(.19,.667)
+   hand.copy(shoulder).add(reachArm)
    const axisArm=hand.clone().sub(shoulder).normalize()
    const poleArm=Vec(r*.55,-.62,.86)
    poleArm.addScaledVector(axisArm,-poleArm.dot(axisArm)).normalize()
@@ -165,19 +181,17 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   let next=g.spots[g.idx];marker.visible=!g.coast&&!!next&&next.z-g.z<46&&next.z-g.z>4&&!gr
   if(marker.visible)marker.position.set(center(next.z)+next.x,floor(next.z)+1.54+.22*Math.sin(t*5),-next.z)
   const aspect=canvas.width/canvas.height
-  const rig=cameraRig,dt=rig.route!==g.route||Math.abs(rig.z-g.z)>6?2:Math.max(0,Math.min(.1,g.time-rig.time))
-  if(rig.route!==g.route)rig.zoom=49+speed*15
-  const damp=(field,value,hz)=>rig[field]+=(value-rig[field])*(1-Math.exp(-hz*dt))
   const curve=clamp((center(g.z+15)-2*center(g.z)+center(g.z-15))*.16,-1,1)
-  const lateral=damp('x',g.x-.32*dir-.18*curve,10.2)
-  const yawCam=damp('yaw',turn+g.turn*.24+curve*.068,7.3)
-  const back=3.48+speed*.29+Math.max(0,1.46-aspect)*1.95
-  const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+g.y*.54,8)
-  const shock=.106*Math.sin(g.land*31)*g.land/.32
-  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+1.48+speed*.29+shock-.195*slide,-g.z+Math.cos(yawCam)*back)
-  camera.lookAt(center(g.z+9)+lateral*.8+g.turn*1.7,base-.27-speed*.26+g.y*.18,-g.z-9)
-  camera.rotateZ(damp('roll',-dir*.216-curve*.132-slide*.081*g.side,6.6))
-  camera.aspect=aspect;camera.fov=damp('zoom',49+speed*15+slide*2+g.impulse*1.6+forward,5.2);camera.updateProjectionMatrix()
+  const lateral=damp('x',g.x-.165*dir-.13*curve,14)
+  const orbit=damp('orbit',(grab?.81:spin?.46:flip?.27:0)*arc*(a?.direction||1)+rail*.34,grab?14:8)
+  const yawCam=damp('yaw',turn+g.turn*.24+curve*.068,8.7)+orbit
+  const back=3.77-speed*.19+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+g.y*.72,12)
+  const shock=.072*Math.sin(g.land*26)*g.land/.32
+  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+1.89-speed*.31+shock-.16*slide+.18*rail,-g.z+Math.cos(yawCam)*back)
+  camera.lookAt(center(g.z)+lateral*.54+g.x*.46+.12*dir,base+1.04-.058*speed+.17*g.y-.095*slide,-g.z)
+  camera.rotateZ(damp('roll',clamp((-dir*.23-curve*.15)*(1-slide)-slide*.263*g.side,-.29,.29),8))
+  camera.aspect=aspect;camera.fov=damp('zoom',50+speed*11.8+slide*1.5+g.impulse*1.42+forward,6);camera.updateProjectionMatrix()
   rig.time=g.time;rig.z=g.z;rig.route=g.route
   skyMap.repeat.set(.72,.83);skyMap.offset.set(.14+turn*.22,.164)
   const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1

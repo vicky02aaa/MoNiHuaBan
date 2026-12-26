@@ -2,7 +2,9 @@ import * as T from './Resources/three.module.min.js'
 import {clamp} from './src/ride.js'
 export function sculpt(){
  const scene=new T.Scene(),group=parent=>{const g=new T.Group();parent.add(g);return g}
- const rider=group(scene),body=group(rider),head=group(body),deck=group(rider)
+ const rider=group(scene),body=group(rider)
+ const joint=(p,name)=>{const b=new T.Bone();b.name=name;p.add(b);return b}
+ const head=joint(body,'Head'),deck=joint(rider,'Skateboard')
  const navy=0x181d3c,shadow=0x24213d,hair=0x191939,skin=0xffac85,red=0x101f48,bright=0xff6831,cream=0xfff4cf,teal=0x12d4c8
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,20,14),mats={}
  function part(parent,geo,c,x,y,z,w,h,d){
@@ -51,7 +53,7 @@ export function sculpt(){
  band(upper,navy,.512,.164,.164,.031)
  for(const r of [-1,1]){
   for(let j=0;j<10;j++)box(upper,snow,r*(.166+.002*j),.107+.021*j,.097,.009,.014,.014)
-  const tab=box(upper,0xff6829,r*.081,.392,-.159,.012,.19,.013);tab.rotation.z=r*.2
+  oval(upper,yellow,r*.089,.49,-.112,.031,.031,.018)
  }
  const crest=group(upper);crest.position.set(.017,.196,.205)
  loft(crest,navy,[[-.129,.146,.04],[-.084,.181,.065],[.075,.176,.068],[.121,.14,.044]])
@@ -151,7 +153,7 @@ export function sculpt(){
   oval(head,cream,Math.sin(angle)*.208,.113,-Math.cos(angle)*.211,.006,.006,.006)
  }
  for(let j=-1;j<=1;j++)box(head,cream,.019*j,.102,-.215,.012,.034,.008).rotation.z=-.41
- const pony=group(head);pony.position.set(.005,.149,.163)
+ const pony=joint(head,'Ponytail');pony.position.set(.005,.149,.163)
  oval(pony,0xf8502d,0,.026,.036,.17,.145,.175)
  for(const r of [-1,1]){
   oval(pony,0xff6230,r*.112,.021,.075,.245,.112,.063).rotation.z=r*.44
@@ -163,7 +165,7 @@ export function sculpt(){
   const strand=loft(pony,[0x221e39,0x403055,0x312344][(i+3)%3],[[-l,.004,.005,.38,.14*r],[-.35,.042,.04,.307,.113*r],[-.175,.071,.058,.256,.092*r],[-.03,.075,.072,.18,.065*r],[.07,.057,.08,.112,.039*r],[.079,.031,.032,.039]],10)
   strand.geometry.translate(0,-.075,-.067);strand.position.set(0,.075,.067);tails.push(strand)
  }
- const scarf=group(upper);scarf.position.set(-.193,.48,.15)
+ const scarf=joint(upper,'Ribbon');scarf.position.set(-.193,.48,.15)
  for(let i=0;i<2;i++)loft(scarf,i?yellow:0xff4c24,[[-.47+i*.09,.021,.006,.172,-.134-i*.083],[-.32,.039,.009,.094,-.16-i*.032],[-.14,.032,.006,.062,-.074],[0,.034,.01,0]])
  deck.position.y=.106
  function deckProfile(c,y,thick,w){

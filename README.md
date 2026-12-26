@@ -1,4 +1,4 @@
-# 疾速滑行 · 夏日疾驰 v4.0
+# 疾速滑行 · 夏日疾驰 v4.1
 
 用支持 WebGL 2 的桌面浏览器打开单文件游戏。按 W 出发，A/D 或左右方向键转向，S 刹车，Shift 点按蹬一次、按住连续蹬地。Esc 暂停，Backspace 重新挑战。实时演示使用固定种子和自动按键，左下角显示当前帧率。
 
@@ -15,14 +15,19 @@
 使用 Node.js 22，在项目根目录运行以下命令。单文件内嵌 Three.js、模型与游戏代码。
 
 ```powershell
+node pack-model.mjs --base
+blender --background --factory-startup --python-exit-code 1 --python atelier.py
 node pack-model.mjs
+blender --background --factory-startup --python-exit-code 1 --python tests/check_blender.py
 node build.mjs
 $env:LONG='1'
 node --expose-gc --experimental-test-isolation=none --test tests/*.mjs
 ```
 
-sculpt.mjs 为参数化建模源文件，pack-model.mjs 导出 Resources/Sora.glb，运行时依赖该文件中的自定义绑定表。Blender 通用导出不会自动保留这张表。安装 Blender 后可在干净的项目副本运行下列命令生成可编辑工程。此步骤在交付环境未执行。
+已内置游戏模型，只打包网页可单独运行 node build.mjs。
 
-```powershell
-blender --background --factory-startup --python blender_import.py
-```
+## 骨骼与动作
+
+sculpt.mjs 生成基础几何体。atelier.py 在 Blender 5.3 中建立 20 骨绑定和 76 个细节部件，保存 dist/Sora-v4.1.blend 和游戏细节数据。pack-model.mjs 将细节和基础模型打包为 18 关节的 Resources/Sora.glb。编辑版额外包含 Root 和 Neck。游戏通过 src/scene.js 实时解算肘膝和抓板位置，工程未烘焙动作片段。修改生成脚本可重建模型，直接在 Blender 里修改后通用导出会丢失自定义绑定表。
+
+按参考视频 1 的抓板及上杆段设计侧绕和伸臂，按视频 2 的高速及横滑段调整低机位和侧倾。运行 tests/pose.mjs 检查投影、手脚接触与镜头倾角。
