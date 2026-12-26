@@ -11,4 +11,4 @@ const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").
 const html=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾速滑行.html',html)
 
-write('dist/疾速滑行-v3.0-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v4.0-实时演示.html',html.replace('<title>','<title>实时演示 · '))

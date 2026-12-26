@@ -22,12 +22,22 @@ resize();addEventListener('resize',resize)
 const arrows={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
 for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
  if(ev==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey))return
- const k=/^Key[WASDJK]$/.test(e.code)?e.code.slice(3).toLowerCase():arrows[e.key.toLowerCase()]||e.key.toLowerCase()
- if(!['shift','w','s','a','d','j','k',' ','escape','backspace'].includes(k))return
+ const k=/^Key[WASD]$/.test(e.code)?e.code.slice(3).toLowerCase():arrows[e.key.toLowerCase()]||e.key.toLowerCase()
+ if(!['shift','w','s','a','d',' ','escape','backspace'].includes(k))return
  e.preventDefault()
  if(e.repeat)return
  if(demo&&k==='backspace'){Object.assign(game,new Ride(3101));return}
  if(ev==='keydown')game.press(k);else game.release(k)
+})
+for(const ev of ['mousedown','mouseup'])addEventListener(ev,e=>{
+ const k=e.button===0?'j':e.button===2?'k':null
+ if(!k)return
+ if(ev==='mouseup'){game.release(k);return}
+ if(e.target!==hud||game.paused||demo||!game.started)return
+ e.preventDefault();game.press(k)
+})
+addEventListener('contextmenu',e=>{
+ if(e.target===hud&&game.started&&!game.paused)e.preventDefault()
 })
 addEventListener('blur',()=>{game.keys.clear();if(game.started&&!window.renderTest)game.pause()})
 function paint(time){
@@ -45,6 +55,18 @@ function playDemo(){
  const active=game.z>22&&game.z<85||game.z>189&&game.z<233||game.z>311&&game.z<358
  if(active&&!game.keys.has('shift'))game.press('shift')
  if(!active)game.release('shift')
+ // Steer through a pair of linked bends, then set up the rail line.
+ if(game.z>24&&game.z<154){
+  const x=game.z<32?1.7:game.z<46?-1.5:game.z<58?1.28:game.z<69?1.2:game.z<79?-.3:game.z<116?-1:2.45
+  const error=x-game.x-game.vx*.115
+  for(const [key,sign] of [['a',-1],['d',1]]){
+   if(sign*error>.11)game.press(key)
+   else game.release(key)
+  }
+ }else if(game.z>=154){
+  game.release('a');game.release('d')
+  game.manualLine=false
+ }
  const q=game.prompt()
  if(q&&q.delta<.045){
   for(const k of q.key)game.press(k)

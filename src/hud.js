@@ -35,13 +35,13 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#0b356654');dark.addColorStop(1,'#0b356600')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('潮 见 坂   /   3.0',91,43,16,light,'left',true,true)
+  text('夏 日 疾 驰   /   4.0',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
   if(g.count){
    bar(30,124,187,31,ink,6)
-   text('连招  ×'+g.count,45,140,16,mint)
+   text(g.chain+' 连   ×'+g.mult.toFixed(1),45,140,16,mint)
    text('+'+fmt(g.combo),205,140,18,light,'right',true)
   }
   text('最高锁分  '+fmt(best),35,g.count?177:135,15,light,'left',false,true)
@@ -49,7 +49,7 @@ export function overlay(canvas){
   text('km/h',w-35,67,18,light,'right',true,true)
   const distance=g.distance<1000?Math.floor(g.distance)+' m':(Math.floor(g.distance/10)/100).toFixed(2)+' km'
   bar(w-274,91,237,36,'#102641dd',7)
-  text(g.route.label(g.z),w-254,110,15,mint)
+  text(g.coast?"湖上支线":g.route.label(g.z),w-254,110,15,mint)
   text(distance,w-47,110,20,light,'right',true)
   if(g.stroke){
    bar(w-208,143,170,29,ink,6)
@@ -59,10 +59,10 @@ export function overlay(canvas){
   if(!g.started){
    let x=mid,y=h-138
    bar(x-144,y,288,55,ink,12);bar(x-144,y,9,55,mint,12)
-   chip('W',x-109,y+12,41);text('按住蹬地出发',x-47,y+28,22)
+   chip('W',x-109,y+12,41);text('按住滑行出发',x-47,y+28,22)
    text('››',x+103+Math.sin(t*5)*3,y+26,28,gold,'center',true)
    bar(x-453,h-61,906,42,'#102641e8',9)
-   text('Shift   蹬地加速      A / D   转向      S   刹车      空格   蓄力跳      J   翻板      K   横滑 / 抓板      J + K   转体',x,h-39,16,light,'center')
+   text('Shift   蹬地加速      A / D   转向      S   刹车      空格   蓄力跳      左键   翻板      右键   横滑 / 抓板      双键   转体',x,h-39,16,light,'center')
   }else if(g.paused){
    bar(0,0,w,h,'#061b36a0')
    bar(mid-234,h*.5-162,468,324,ink,23);bar(mid-213,h*.5-162,462,7,mint,1)
@@ -73,11 +73,11 @@ export function overlay(canvas){
   }else{
    const q=g.prompt()
    if(q){
-    let x=mid+230,y=h*.46,k=q.key.split('').map(a=>a===' '?'空格':a.toUpperCase()).join(' + ')
+    let x=mid+245,y=h*.43,k=q.key.split('').map(a=>a===' '?'空格':a==='j'?'左键':'右键').join(' + ')
     round(x,y,48,'#0d2547ec')
     c.strokeStyle='#ffffffaa';c.lineWidth=2;c.beginPath();c.arc(x,y,48,0,7);c.stroke()
     c.strokeStyle=q.delta<.3?gold:mint;c.lineWidth=5;c.beginPath();c.arc(x,y,48+q.delta*24,0,7);c.stroke()
-    text(k,x,y+1,k.length>3?19:26,q.delta<.3?gold:light,'center',true)
+    text(k,x,y+1,k.length>3?14:23,q.delta<.3?gold:light,'center',true)
     bar(x-79,y+86,158,33,ink,6);text(q.name,x,y+103,17,light,'center')
    }
    if(g.ttl>0){
@@ -87,7 +87,10 @@ export function overlay(canvas){
     c.restore()
    }
    if(g.charge){bar(mid-60,h-98,120,7,ink,2);bar(mid-60,h-98,120*clamp(g.charge/.48,0,1),7,mint,2)}
-   if(g.z<45)text('圆环收拢时按下提示键',mid,h-48,18,light,'center',false,true)
+   if(g.z<45){
+    bar(mid-198,h-65,396,34,'#102641d9',7)
+    text('自由选线    ·    右键长按横滑    ·    空中双键转体',mid,h-48,16,light,'center')
+   }
    text('ESC   暂停     /     BACKSPACE   重来',w-30,h-28,13,light,'right',true,true)
   }
  }

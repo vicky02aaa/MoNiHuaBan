@@ -8,19 +8,19 @@ export function buildWorld(T,scene){
  scene.fog=new T.FogExp2(0xb4e3f6,.0071)
  const sky=document.createElement('canvas');sky.width=2560;sky.height=1280
  const p=sky.getContext('2d'),grad=p.createLinearGradient(0,0,0,630)
- grad.addColorStop(0,'#1579da');grad.addColorStop(.39,'#42b7f9');grad.addColorStop(.76,'#a5e3fb');grad.addColorStop(1,'#e8f9ff')
+ grad.addColorStop(0,'#124eaf');grad.addColorStop(.39,'#318ee8');grad.addColorStop(.76,'#99d9ff');grad.addColorStop(1,'#e8f9ff')
  p.fillStyle=grad;p.fillRect(0,0,2560,1280)
  function cloud(x,y,s){
-  for(let j=0;j<24;j++){
-   let a=rnd()*2-1,r=(.17+rnd()*.33)*(1-.62*Math.abs(a))*s
-   let xx=x+a*s,yy=y-(1-a*a)*s*.28
-   for(let [t,col] of [[0,'#ccedff'],[-.19,'#e6f7ff'],[-.37,'#fffef9']]){
-    p.fillStyle=col;p.beginPath();p.ellipse(xx+r*t*.44,yy+t*r,r*1.38,r*.84,0,0,7);p.fill()
+  for(let j=0;j<72;j++){
+   const a=rnd()*2-1,r=(.085+rnd()*.23)*(1-.54*Math.abs(a))*s
+   const xx=x+a*s,yy=y-(1-a*a)*s*(.23+.37*rnd())
+   for(const [t,col] of [[0,'#a8c8ef'],[-.15,'#d8eeff'],[-.36,'#fefeff']]){
+    p.fillStyle=col;p.beginPath();p.ellipse(xx+r*t*.56,yy+t*r,r*1.13,r,.1,0,7);p.fill()
    }
   }
  }
- for(let i=0;i<26;i++)cloud(rnd()*2560,340+rnd()*140,40+100*rnd())
- cloud(460,270,245);cloud(2030,260,300);cloud(1680,340,132);cloud(908,246,94)
+ for(let i=0;i<22;i++)cloud(rnd()*2560,412+rnd()*90,40+100*rnd())
+ for(const [x,y,r] of [[477,365,363],[2060,456,484],[1525,396,216],[964,420,312],[828,219,119],[1850,294,195]])cloud(x,y,r)
  p.strokeStyle='#ffffffcb';p.lineWidth=3;p.beginPath();p.moveTo(1180,210);p.lineTo(1800,-10);p.stroke()
  for(let i=0;i<10;i++){
   let x=1330+310*rnd(),y=122+140*rnd(),w=4+rnd()*8
@@ -28,6 +28,29 @@ export function buildWorld(T,scene){
  }
  const skyMap=new T.CanvasTexture(sky);skyMap.colorSpace=T.SRGBColorSpace;scene.background=skyMap
  const plain=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+ // Wet asphalt samples the sky along the reflected view direction.
+ plain.onBeforeCompile=shader=>{
+  shader.uniforms.skyWet={value:skyMap}
+  shader.vertexShader='varying vec3 streetP; varying float wetMask;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   streetP=(modelMatrix*vec4(position,1.)).xyz;
+   wetMask=1.-step(.002,distance(color.rgb,vec3(.0934,.147,.232)));
+  `)
+  shader.fragmentShader='varying vec3 streetP; varying float wetMask; uniform sampler2D skyWet;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   if(wetMask>.99){
+    vec2 p=streetP.xz;
+    float n=sin(p.y*.53+sin(p.x*1.6))+sin(p.x*1.21+p.y*.26)+.16*sin(5.*p.x+7.*p.y);
+    float water=smoothstep(-.5,.28,n);
+    vec3 ray=normalize(streetP-cameraPosition);
+    vec3 reflected=reflect(ray,normalize(vec3(0.,1.,-.115)));
+    vec2 uv=vec2(.5+.36*reflected.x,.57+.89*reflected.y+.003*sin(p.y*41.));
+    vec3 clouds=texture2D(skyWet,uv).rgb;
+    float grit=fract(52.982*fract(dot(floor(p*65.),vec2(.06711,.005837))));
+    outgoingLight=mix(outgoingLight*(.65+.3*grit),clouds*.79,.075+.72*water);
+   }
+   #include <opaque_fragment>
+  `)
+ }
  const cache=new Map(),cube=new T.BoxGeometry(),ball=new T.IcosahedronGeometry(.5,0),rod=new T.CylinderGeometry(.5,.5,1,7)
  const m=new T.Matrix4(),t=new T.Vector3(),v=new T.Vector3(),n=new T.Vector3(),scale=new T.Vector3(),q=new T.Quaternion(),eu=new T.Euler()
  const sun=new T.Vector3(.53,.77,.36).normalize()
@@ -54,7 +77,8 @@ export function buildWorld(T,scene){
    pos.push(v.x,v.y-target.position.y,v.z-target.position.z)
    n.fromBufferAttribute(normal,b).applyQuaternion(q)
    const dot=n.dot(sun),f=flat?1:(dot>.65?1.08:dot>.22?.94:dot>0?.79:.59)
-   cols.push(col.r*f,col.g*(f+.025),col.b*(1-(1-f)*.44))
+   if(c===0x536680&&n.y>.9)cols.push(.0934,.147,.232)
+   else cols.push(col.r*f,col.g*(f+.025),col.b*(1-(1-f)*.44))
   }
  }
  const box=(...a)=>shape(cube,...a)
@@ -106,7 +130,7 @@ export function buildWorld(T,scene){
   for(let j=0;j<19;j++){
    const a=j*2.4,l=rnd()*1.46
    orb(x+Math.cos(a)*l,y+4.9-l+rnd()*.81,z+Math.sin(a)*l,1.92,1.51,2.23,
-    pink?pick([0xff9ab8,0xffcee1,0xffadb9]):pick([0x6eb84c,0x62bf70,0x9fd850,0x399960]))
+    pink?pick([0xff9ab8,0xffcee1,0xffadb9]):pick([0x338648,0x52ae52,0x91cd48,0x116358]))
   }
  }
  function house(side,z,i){
@@ -187,7 +211,27 @@ export function buildWorld(T,scene){
    path(0,-2.55,z,17,5,2.012,0x687389)
    path(0,-.046,z,9.6,.092,2.01,tunnel?0x323f55:0x536680)
    const local=z-start
-   if(bridge){
+   const split=bridge&&z>=640
+   if(split){
+    const offset=route.fork(z)
+    if(offset>.001){
+     const mainCenter=center
+     center=d=>mainCenter(d)+route.fork(d)-offset
+     path(offset,-.33,z,10.3,.64,2.06,0x446580)
+     path(offset,-.045,z,10.2,.088,2.04,0x536680)
+     for(const r of [-1,1]){
+      path(offset+4.34*r,.015,z,.11,.022,2.05,0xf5fbfb)
+      if(offset>10.7||r>0){
+       path(offset+5*r,.61,z,.08,1.22,.09,white)
+       path(offset+5*r,1.16,z,.11,.09,2.05,0x07b6bd)
+      }
+     }
+     if(z%6===0)path(offset,.014,z,.12,.024,1.9,0x97fff3)
+     center=mainCenter
+    }
+    if(z%160===0)sign(center(z)+2.57,road(z)+2.98,z,3.8,.88,'湖畔  ↗','#008971')
+   }
+   if(bridge&&!split){
     for(const r of [-1,1]){
      const tower=local%40===8
      const cable=3.1+8.7*((local+12)%40/20-1)**2
@@ -219,6 +263,15 @@ export function buildWorld(T,scene){
      }
     }
    }
+   if((mountain||area===0&&!bridge)&&z%4===0){
+    path(-11,-.24,z,12,1.5,4.1,0x76b856,-.19)
+    for(let j=0;j<9;j++){
+     let k=z+rnd()*4,x=center(k)-5.8-rnd()*2
+     orb(x,road(k)+.48,k,.74,.62+rnd(),.82,pick([0x479255,0x67bd51,0xb7df51]))
+     for(let m=0;m<3;m++)orb(x+m*.09,road(k)+.96,k+.1*m,.14,.14,.14,m?0xfffbee:0xffbf29)
+    }
+    if(z%12===0)tree(center(z)-8,road(z)+.55,z,false)
+   }
    if(mountain&&z%6===0){
     orb(center(z)-15,road(z)+2,z,16,19+(z%7),16,0x609a70)
     tree(center(z)+6.3,road(z),z,true)
@@ -238,6 +291,7 @@ export function buildWorld(T,scene){
     for(let m=0;m<4;m++)path(r*(4.33-m*.37),.014,z+m*.29,1.74-m*.3,.009,2.4-m*.31,0x455772)
    }
    for(let r of [-1,1]){
+    if(split&&r===1)continue
     path(r*5.98,.05,z,2.56,.17,2.01,0xd9cdc0)
     path(r*4.32,.009,z,.12,.017,2.01,white)
     path(r*4.67,.067,z,.22,.16,1.984,0xf0e3c7)
@@ -259,15 +313,15 @@ export function buildWorld(T,scene){
     }
     if(z===12)path(0,2.83,z,9.7,.06,.22,0xffad3b)
    }
-   if(z%4===0){
+   if(!split&&z%4===0){
     path(6.13,.74,z,.12,1.29,.12,white)
     path(6.13,1.33,z,.15,.12,4.05,white)
     path(6.13,.7,z,.09,.07,4.05,white)
    }
    if(!bridge&&!tunnel&&z%10===0){
-    if(area!==0||z%30===0)house(-1,z,Math.abs(z/10))
+    if(area!==0&&!mountain)house(-1,z,Math.abs(z/10))
     else tree(center(z)-7.1,road(z),z,z%40===0)
-    if(area===2||area===1&&z%30!==0)house(1,z,z/10)
+    if(area===2||area===1&&!mountain&&z%30!==0)house(1,z,z/10)
     if(z%20===0)tree(center(z)-5.9,road(z),z,z%60===0)
     if(z%40===0&&z>0)tree(center(z)+5.87,road(z),z,z%80===0)
    }
@@ -346,7 +400,7 @@ export function buildWorld(T,scene){
     for(let j=0;j<5;j++)path(s.x+r*j*.145,.037,s.z-6-k*1.64-j*.125,.19,.014,.39,0x76fae3)
    }
   }
-  if(n>0&&n%2===0){
+  if(n>0&&n%2===0&&!(bridge&&start>=640)){
    const z=start+4
    const x=center(z),y=road(z)
    for(const r of [-1,1])pipe(x+r*4.92,y+2.68,z,.22,5.6,0x12557b)

@@ -3,7 +3,7 @@ import {clamp} from './src/ride.js'
 export function sculpt(){
  const scene=new T.Scene(),group=parent=>{const g=new T.Group();parent.add(g);return g}
  const rider=group(scene),body=group(rider),head=group(body),deck=group(rider)
- const navy=0x181d3c,shadow=0x24213d,hair=0x191939,skin=0xffac85,red=0x125379,bright=0xff713c,cream=0xfff4cf,teal=0x12d4c8
+ const navy=0x181d3c,shadow=0x24213d,hair=0x191939,skin=0xffac85,red=0x101f48,bright=0xff6831,cream=0xfff4cf,teal=0x12d4c8
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,20,14),mats={}
  function part(parent,geo,c,x,y,z,w,h,d){
   const material=mats[c]??=new T.MeshLambertMaterial({color:c,flatShading:true})
@@ -29,7 +29,7 @@ export function sculpt(){
   geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals()
   return part(parent,geo,color,0,0,0,1,1,1)
  }
- const snow=0xfff6eb,blue=0x12375e,orange=0x018e9e,yellow=0xffc83c
+ const snow=0xfff6eb,blue=0x12375e,orange=0x126099,yellow=0xffc83c
  // Weighted lumbar / upper spine joint for the loose windbreaker.
  const jacket=loft(body,orange,[[-.035,.181,.142],[.01,.224,.177],[.054,.244,.188],[.085,.232,.176],[.115,.245,.17],[.23,.203,.144],[.34,.229,.166,-.016],[.409,.255,.147],[.457,.247,.132],[.51,.139,.1]])
  const geo=jacket.geometry,weights=[],joints=[]
@@ -65,7 +65,24 @@ export function sculpt(){
  oval(badge,orange,.014,.019,.027,.098,.098,.008)
  for(let j=-4;j<=4;j++)box(badge,blue,j*.019,-.022+.012*Math.sin(.7*j),.035,.021,.033,.006)
  head.position.set(0,.736,-.018)
- loft(head,0xffc39f,[[-.179,.034,.039,-.088],[-.139,.102,.108,-.048],[-.05,.154,.154,-.029],[.048,.168,.156,-.019],[.161,.109,.125],[.191,.02,.032]],24)
+ const profile=[[-.179,.034,.039,-.088],[-.139,.102,.108,-.048],[-.05,.154,.154,-.029],[.048,.168,.156,-.019],[.161,.109,.125],[.191,.02,.032]]
+ loft(head,0xffc39f,profile,48)
+ // Bend the eye, lash and cheek meshes along the same facial cross sections.
+ function decal(color,x,y,layer,w,h,angle=0){
+  const geo=new T.SphereGeometry(.5,16,10)
+  geo.scale(w,h,.0016);geo.rotateZ(angle);geo.translate(x,y,0)
+  const p=geo.attributes.position
+  for(let i=0;i<p.count;i++){
+   const X=p.getX(i),Y=p.getY(i)
+   const j=profile.findIndex(row=>row[0]>=Y)
+   const lo=profile[j-1],hi=profile[j]
+   const f=(Y-lo[0])/(hi[0]-lo[0])
+   const mix=k=>(lo[k]||0)*(1-f)+(hi[k]||0)*f
+   p.setZ(i,mix(3)-mix(2)*Math.sqrt(Math.max(.001,1-(X/mix(1))**2))-.0015-layer*.00145+p.getZ(i))
+  }
+  geo.computeVertexNormals()
+  return part(head,geo,color,0,0,0,1,1,1)
+ }
  loft(head,hair,[[-.151,.132,.107,.063],[-.096,.176,.146,.058],[.024,.199,.188,.024],[.12,.187,.191],[.194,.126,.133],[.226,.042,.057]],24)
  const windLocks=[]
  for(let i=-6;i<=6;i++){
@@ -77,17 +94,17 @@ export function sculpt(){
   oval(a,0x62537e,0,.072,.201,.046,.017,.011)
  }
  for(const r of [-1,1]){
-  oval(head,snow,r*.069,-.041,-.169,.081,.071,.029)
-  oval(head,navy,r*.069,-.041,-.19,.055,.072,.023)
-  oval(head,0x24859c,r*.069,-.05,-.208,.042,.05,.012)
-  oval(head,snow,r*.063,-.032,-.222,.016,.018,.006)
-  oval(head,0xff8a7d,r*.098,-.088,-.139,.051,.014,.015)
-  oval(head,hair,r*.07,-.01,-.194,.1,.017,.022).rotation.z=.1*r
-  oval(head,hair,r*.068,.022,-.179,.076,.009,.014).rotation.z=.16*r
-  oval(head,navy,r*.069,-.042,-.218,.022,.036,.004)
-  oval(head,snow,r*.081,-.059,-.217,.008,.008,.004)
-  oval(head,0xff927b,r*.095,-.083,-.171,.039,.01,.011)
-  for(let j=0;j<3;j++)oval(head,navy,r*(.104+j*.005),-.015+j*.006,-.187,.025,.006,.008).rotation.z=.5*r
+  decal(snow,r*.067,-.043,0,.088,.067)
+  decal(navy,r*.067,-.043,1,.061,.069)
+  decal(0x24859c,r*.067,-.047,2,.05,.056)
+  decal(0x59dede,r*.067,-.062,3,.038,.02)
+  decal(navy,r*.067,-.04,4,.026,.04)
+  decal(snow,r*.06,-.029,5,.017,.018)
+  decal(snow,r*.079,-.059,5,.008,.008)
+  decal(hair,r*.069,-.012,4,.097,.013,.12*r)
+  decal(hair,r*.067,.016,1,.074,.008,.16*r)
+  decal(0xff927b,r*.093,-.085,0,.034,.009)
+  for(let j=0;j<3;j++)decal(navy,r*(.102+j*.005),-.016+j*.005,4,.022,.005,.52*r)
   oval(head,hair,r*.144,-.088,-.115,.042,.224,.056).rotation.x=.25
   oval(head,navy,r*.178,-.043,-.018,.084,.156,.143)
   oval(head,cream,r*.206,-.043,-.018,.065,.129,.122)
@@ -95,17 +112,45 @@ export function sculpt(){
   oval(head,yellow,r*.249,-.043,-.018,.013,.043,.04)
   const bang=loft(head,hair,[[-.067,.005,.002,-.183,.13*r],[.029,.074,.027,-.172,.09*r],[.137,.079,.032,-.111,.067*r]])
  }
- oval(head,0xf8aa92,0,-.088,-.187,.017,.024,.014)
- for(let i=-4;i<=4;i++)oval(head,0xb5504f,i*.006,-.121+.00045*i*i,-.176+.00036*i*i,.009,.005,.006)
+ oval(head,0xf8aa92,0,-.088,-.175,.017,.024,.015)
+ for(let i=-4;i<=4;i++)decal(0xb5504f,i*.006,-.121+.00045*i*i,1,.009,.005)
  for(let i=-3;i<=3;i++){
   const x=i*.034
   loft(head,hair,[[.006+.021*Math.cos(i*2),.002,.003,-.204,x-.03],[.067,.025,.019,-.185,x],[.131,.037,.024,-.139,x+.012]])
  }
 
+ // Curved sidelocks and light-catching edges.
+ for(const r of [-1,1]){
+  for(let j=0;j<3;j++){
+   const x=r*(.135+.012*j)
+   loft(head,[0x242344,0x453962,0x27213b][j],[[-.24+.026*j,.002,.002,-.096,x+r*.039],[-.125,.018,.023,-.121,x],[.014,.025,.039,-.117,x],[.114,.018,.038,-.086,x*.72]],12)
+  }
+  for(let i=0;i<7;i++){
+   const a=i*.87
+   oval(head,navy,r*.229,-.043+.045*Math.sin(a),-.018+.045*Math.cos(a),.015,.009,.009)
+  }
+  for(let j=0;j<3;j++)decal(0xff996c,r*(.085+.009*j),-.079-.003*j,1,.004,.012,-.4)
+  for(let j=0;j<7;j++)box(crest,0x63739a,.126*r,.052-.014*j,.049,.009,.006,.004)
+  const strap=box(upper,navy,r*.133,.359,.163,.046,.312,.038)
+  strap.rotation.z=-r*.35
+  box(upper,yellow,.183*r,.387,.169,.043,.043,.042)
+  for(let j=0;j<5;j++)box(upper,cream,.174*r,.383+.018*j,.175,.023,.006,.006)
+ }
+ for(let j=-6;j<=6;j++){
+  const x=j*.023
+  box(upper,blue,x,.017,.178-.95*x*x,.014,.052,.007)
+  box(body,cream,x,.104,-.172+.95*x*x,.012,.006,.005)
+ }
+ for(let i=0;i<14;i++)box(body,blue,0,.126+i*.016,-.158-.013*Math.cos(i*.39),.012,.011,.017)
  // Rolled sports visor and a tied, layered ponytail.
  band(head,0xf65727,.084,.208,.211,.043)
  band(head,blue,.092,.21,.213,.012)
  oval(head,0xf95832,0,.102,-.174,.398,.03,.31)
+ for(let j=-7;j<=7;j++){
+  const angle=.157*j
+  oval(head,cream,Math.sin(angle)*.208,.113,-Math.cos(angle)*.211,.006,.006,.006)
+ }
+ for(let j=-1;j<=1;j++)box(head,cream,.019*j,.102,-.215,.012,.034,.008).rotation.z=-.41
  const pony=group(head);pony.position.set(.005,.149,.163)
  oval(pony,0xf8502d,0,.026,.036,.17,.145,.175)
  for(const r of [-1,1]){
@@ -126,6 +171,12 @@ export function sculpt(){
   b.position.y=y;b.rotation.x=-Math.PI/2;b.scale.x=w
  }
  deckProfile(yellow,0,.026,1);deckProfile(navy,.014,.019,.985);deckProfile(blue,-.016,.016,.99)
+ for(let r of [-1,1]){
+  for(let j=0;j<8;j++)box(deck,orange,r*.118,.025,-.243+.068*j,.014,.009,.044).rotation.y=.44
+  for(let j=0;j<3;j++)box(deck,cream,r*.042,.034,.068*j-.093,.055,.004,.016).rotation.y=-r*.42
+  for(let i=0;i<9;i++)oval(deck,yellow,.096*Math.sin(i*.698),-.031,.096*Math.cos(i*.698),.019,.01,.019)
+  tube(deck,orange,0,-.053,r*.32,.044,.031,.049)
+ }
  const wheels=[]
  for(let j of [-1,1]){
   box(deck,navy,0,-.022,j*.335,.106,.033,.103)
@@ -148,7 +199,12 @@ export function sculpt(){
   loft(foot,cream,[[-.06,.143,.072],[-.044,.161,.079],[-.016,.159,.078]])
   loft(foot,navy,[[-.019,.16,.078],[.026,.15,.075,0,-.008],[.048,.101,.068,0,-.033],[.097,.074,.071,0,-.048]])
   for(let z of [-.075,.075])box(foot,snow,.027,.01,z,.139,.023,.013).rotation.z=.21
-  for(let j=0;j<3;j++)box(foot,orange,.036*j,.063-.009*j,0,.015,.009,.096)
+  for(let j=0;j<4;j++)for(let r of [-1,1]){
+   box(foot,snow,.026*j,.073-.011*j,0,.009,.009,.098).rotation.y=r*.29
+   oval(foot,orange,.026*j,.064-.01*j,r*.046,.018,.009,.018)
+  }
+  box(foot,orange,-.118,.078,0,.016,.061,.049)
+  for(let j=0;j<11;j++)box(foot,navy,-.115+j*.023,-.058,0,.009,.008,.089)
   for(let z of [-.077,.077]){
    box(foot,0xff5e29,-.099,.038,z,.061,.039,.012)
    for(let j=0;j<4;j++)box(foot,teal,.04*j-.02,-.04,z,.016,.014,.012)
@@ -179,6 +235,14 @@ export function sculpt(){
   band(l.thigh,0x454d78,-.04,.123,.126,.09)
   band(l.arm,cream,.138,.094,.096,.084)
   for(let i=0;i<4;i++)box(l.thigh,teal,.104,.12*i-.23,.044,.018,.082,.016)
+  for(let j=0;j<4;j++){
+   box(l.upper,orange,.04*r,.095*j-.12,.087,.068,.042,.018).rotation.z=.22
+   box(l.arm,snow,.055*r,.1*j-.32,.073,.023,.061,.02)
+  }
+  band(l.calf,cream,.36,.074,.074,.041)
+  band(l.thigh,blue,.16,.119,.12,.066)
+  box(l.thigh,blue,r*.102,-.21,.03,.06,.31,.161)
+  box(l.thigh,orange,r*.135,-.13,.03,.008,.041,.164)
   const hip=Vec(r*.097,.87,r*.107),heel=Vec(.05*r,.2,r*.279),knee=Vec(.192,.542,r*.25)
   l.foot.position.copy(heel);l.foot.rotation.y=r===1?-.21:.84
   link(l.thigh,hip,knee);l.knee.position.copy(knee);link(l.calf,knee,heel)

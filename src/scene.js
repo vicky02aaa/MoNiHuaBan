@@ -10,6 +10,29 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  const group=parent=>{const g=new T.Group();parent.add(g);return g}
  const {rider,body,head,deck,spine,tails,windLocks,wheels,pony,scarf,sides,materials:mats}=readActor(T,actorData)
  scene.add(rider)
+ // Draw rigid trim in one vertex-coloured mesh per moving parent.
+ const animated=new Set([...tails,...windLocks,...wheels,...sides.flatMap(Object.values)])
+ const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ mats.trim=solid
+ const parents=[]
+ rider.traverse(o=>{if(o.children.length>1)parents.push(o)})
+ for(const p of parents){
+  const trim=p.children.filter(o=>o.isMesh&&!o.isSkinnedMesh&&!animated.has(o)&&!o.children.length)
+  if(trim.length<3)continue
+  const pos=[],norm=[],rgb=[],idx=[]
+  for(const o of trim){
+   o.updateMatrix()
+   const geo=o.geometry.clone().applyMatrix4(o.matrix)
+   const base=pos.length/3
+   pos.push(...geo.attributes.position.array);norm.push(...geo.attributes.normal.array)
+   for(let i=0;i<geo.attributes.position.count;i++)o.material.color.toArray(rgb,rgb.length)
+   for(const k of geo.index.array)idx.push(base+k)
+   p.remove(o)
+  }
+  const merged=new T.BufferGeometry()
+  for(const [name,values] of Object.entries({position:pos,normal:norm,color:rgb}))merged.setAttribute(name,new T.Float32BufferAttribute(values,3))
+  merged.setIndex(idx);p.add(new T.Mesh(merged,solid))
+ }
  const Vec=(...a)=>new T.Vector3(...a),up=Vec(0,1,0)
  const cube=new T.BoxGeometry(),basic=new Map()
  function box(parent,color,x,y,z,w,h,d){
@@ -37,6 +60,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  const cameraRig={time:0,route:null,x:0,h:0,yaw:0,roll:0,zoom:0,sun:1}
  const shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x18203a,transparent:true,opacity:.47,depthWrite:false}))
  shade.rotation.x=-Math.PI/2-.115;scene.add(shade)
+ const spray=new T.MeshBasicMaterial({color:0xc6f1ff,transparent:true,opacity:.74})
  const sparks=[]
  for(let i=0;i<22;i++)sparks.push(box(scene,i%2?0xffb426:0xffeda1,0,0,0,.029,.032,.19))
  const marks=[]
@@ -50,42 +74,43 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   box(marker,0xffdb33,i*.16,0,0,.42,.095,.106).rotation.z=i*.57
  }
  function draw(g,t){
-  const {center,road,floor}=g.route
+  const {road,floor}=g.route
+  const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
   update(g.route,g.z)
-  const a=g.action,speed=g.v/20,dir=g.lean,slide=Math.min(1,g.slide*5,(.9-g.slide)*7),gr=g.grind
+  const a=g.action,speed=g.v/20,dir=g.lean,slide=g.skid,gr=g.grind
   const phase=a?clamp(a.t/a.duration,0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',flip=['flip','heel'].includes(a?.type)
   const u=g.stroke
   const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
   const out=ease(u/.24)*(1-ease((u-.62)/.38))
   const pull=ease((u-.24)/.38)
   const forward=Math.sin(u*Math.PI)
-  const bend=clamp(.10+.12*forward+.14*speed+Math.min(g.charge,.32)+g.land*.91+slide*.22+arc*.25+g.brake*.1,0,.58)
+  const bend=clamp(.068+.15*forward+.16*speed+.105*Math.abs(dir)+Math.min(g.charge,.32)+g.land*.91+slide*.256+arc*.27+g.brake*.1,0,.58)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=gr?.type==='wall'?1:0
   const turn=Math.atan2(center(g.z+2)-center(g.z-2),4)
-  const yaw=-turn-g.turn+1.04*slide+(gr?.type==='rail'?.42:0)
+  const yaw=-turn-g.turn+g.side*1.23*slide+(/rail|ledge/.test(gr?.type)?1.18:0)
   const x=center(g.z)+g.x,ground=floor(g.z),y=ground+g.y
   const wipe=g.fail?clamp((.93-g.fail)*5,0,1):0
   rider.position.set(x,y+.028+wipe*.15,-g.z)
   rider.rotation.order='YXZ'
-  const spinAngle=spin?phase*phase*(3-2*phase)*Math.PI*(a.q?4:2):0
+  const spinAngle=spin?phase*phase*(3-2*phase)*Math.PI*2*(a.turns??1):0
   const slope=Math.atan((road(g.z+1)-road(g.z-1))*.5)
-  rider.rotation.set(slope+arc*.1+wipe*1.39,yaw+spinAngle,-dir*.105+tilt*.55+wipe*.55)
+  rider.rotation.set(slope*Math.cos(yaw)+arc*.1+wipe*1.39,yaw+(a?.turns===.5?0:spinAngle),-dir*.09+tilt*.55+wipe*.55+slope*Math.sin(yaw))
   deck.rotation.z=flip?phase*Math.PI*2*(a.type==='flip'?1:-1):0
   deck.rotation.x=(grab?.34:.12)*arc+g.pop*1.9-Math.min(.095,g.charge*.24)
-  deck.rotation.y=wipe*1.8
-  body.position.set(-.08+dir*.14-.093*out,1.006-bend*.48+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.145*out)
-  body.rotation.set(-.16-bend*.72,-.77+slide*.53,-.07-dir*.32+slide*.46)
+  deck.rotation.y=wipe*1.8+(a?.turns===.5?spinAngle:0)
+  body.position.set(-.045+dir*.225-.093*out+.106*slide*g.side,.998-bend*.565+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.145*out)
+  body.rotation.set(-.112-bend*.94,-.77+(a?.turns===.5?.6*arc:0)-g.side*slide*.85-(gr?.72:0),-.052-dir*.54+g.side*slide*.32)
   spine.rotation.set(-bend*.26,-dir*.14+push*.11,dir*.09)
-  tails.forEach((l,i)=>{l.rotation.x=-.09-speed*.51+Math.sin(t*8+i*.41)*.115+arc*.33;l.rotation.y=.36+dir*.6+.16*Math.cos(t*6+i*.61)})
+  tails.forEach((l,i)=>{l.rotation.x=-.12-speed*.77+Math.sin(t*8+i*.41)*.115+arc*.33;l.rotation.y=.36+dir*.6+.16*Math.cos(t*6+i*.61)})
   windLocks.forEach((l,i)=>l.rotation.x=-.04-speed*.17+.047*Math.sin(t*8+i))
   for(const wheel of wheels)wheel.rotation.y=g.z/.052
   pony.rotation.y=.13*Math.sin(t*8)+dir*.36
-  head.rotation.set(.09+bend*.34,.57-dir*.36,.08)
+  head.rotation.set(.08+bend*.56,.64-dir*.42-.16*slide*g.side,.08+dir*.18)
   scarf.rotation.x=-.42-speed*.56+.19*Math.sin(t*12)
   for(const l of sides){
    const r=l.r,back=r===1,foot=l.foot
-   const heel=Vec(.012+r*.04+(back?Math.abs(push)*.205:0),.2+(back?Math.max(0,-push)*.125-Math.max(0,push)*.094:0)+arc*(flip?.19:.045)-r*.266*Math.sin(deck.rotation.x),r*.279+(back?push*.214:0))
+   const heel=Vec(.012+r*.04+(back?Math.abs(push)*.205:0),.2+(back?Math.max(0,-push)*.125-Math.max(0,push)*.094:0)+arc*(flip||a?.turns===.5?.19:.045)-r*.266*Math.sin(deck.rotation.x),r*.279+(back?push*.214:0))
    if(back&&u){
     heel.x+=.244*out
     heel.z+=out*(-.385+.57*pull)
@@ -101,24 +126,34 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    link(l.thigh,hip,knee);l.knee.position.copy(knee);link(l.calf,knee,heel)
    link(l.sock,heel,knee.clone().lerp(heel,.45))
    link(l.stripe,knee.clone().lerp(heel,.51),knee.clone().lerp(heel,.59))
-   const shoulder=Vec(r*.231,.48,0).applyEuler(body.rotation).add(body.position)
-   let hand=shoulder.clone().add(Vec(r*(.215+arc*.31+(gr?.28:0)+Math.abs(dir)*.21), -.51+arc*.31+(gr?.34:0)+dir*r*.27,r*.29+push*.17+r*.16*forward+.15*speed))
-   if(grab&&!back)hand.lerp(Vec(-.13,.17,-.22),arc)
-   if(slide&&back)hand.lerp(Vec(.68,.052,.12),slide)
-   const elbow=shoulder.clone().lerp(hand,.47).add(Vec(r*.121,-.084,.176))
+   const shoulder=Vec(r*.224,.234,0).applyEuler(spine.rotation)
+   shoulder.y+=.21;shoulder.applyEuler(body.rotation).add(body.position)
+   const spread=Math.max(Math.abs(dir),slide,gr?1:0,arc)
+   const hand=shoulder.clone().add(Vec(r*(.16+.405*spread),
+    -.505+spread*.405-dir*r*.26,r*.19+push*.2+r*.26*forward+.18*speed))
+   if(grab&&r===(a.direction||-1))hand.lerp(Vec(r*.143,.176,-.108),arc)
+   if(r===g.side)hand.lerp(Vec(r*.488,.092,.02),slide)
+   else hand.y+=.235*slide
+   const axisArm=hand.clone().sub(shoulder).normalize()
+   const poleArm=Vec(r*.55,-.62,.86)
+   poleArm.addScaledVector(axisArm,-poleArm.dot(axisArm)).normalize()
+   const elbow=shoulder.clone().lerp(hand,.5).addScaledVector(poleArm,Math.sqrt(Math.max(.005,.339**2-shoulder.distanceToSquared(hand)*.25)))
+   l.glove.quaternion.setFromUnitVectors(Vec(0,-1,0),hand.clone().sub(elbow).normalize())
    l.elbow.position.copy(elbow);l.glove.position.copy(hand)
    link(l.upper,shoulder,elbow);link(l.arm,elbow,hand);link(l.cuff,hand,hand.clone().lerp(elbow,.19))
   }
   shade.rotation.x=-Math.PI/2+Math.atan((road(g.z+1)-road(g.z-1))*.5)
   shade.position.set(x-.14,ground+.059,-g.z+.06);shade.scale.set(.48,.95,1);shade.material.opacity=.46/(1+g.y*.34)
   sparks.forEach((s,i)=>{
-   s.visible=!!(gr||slide||g.land>.08||g.scrape)
+   s.visible=!!(gr||slide>.09||g.land>.08||g.scrape)
    if(!s.visible)return
+   s.userData.hot??=s.material
+   s.material=gr||g.scrape?s.userData.hot:spray
    let u=(i*.37+t*2.5)%1
-   s.position.set(x+Math.sin(i*3.78)*u*.55,y+.13+u*(1-u)*((i%4)*.28),-g.z+.16+u*1.96)
+   s.position.set(x+Math.sin(i*3.78)*u*(slide+.55),y+.13+u*(1-u)*((i%4)*.44),-g.z+.16+u*1.96)
    s.rotation.y=Math.cos(i)*.45
   })
-  if(g.brake>.36||slide||g.scrape){
+  if(g.brake>.36||slide>.09||g.scrape){
    if(!g.air&&!gr&&g.v>1&&Math.abs(markAt-g.z)>.19){
     markAt=g.z
     const m=marks.shift()
@@ -127,22 +162,24 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    }
   }
   for(const m of marks)if(t-m.userData.birth>1.25||m.userData.birth>t)m.visible=false
-  let next=g.spots[g.idx];marker.visible=!!next&&next.z-g.z<46&&next.z-g.z>4&&!gr
+  let next=g.spots[g.idx];marker.visible=!g.coast&&!!next&&next.z-g.z<46&&next.z-g.z>4&&!gr
   if(marker.visible)marker.position.set(center(next.z)+next.x,floor(next.z)+1.54+.22*Math.sin(t*5),-next.z)
   const aspect=canvas.width/canvas.height
   const rig=cameraRig,dt=rig.route!==g.route||Math.abs(rig.z-g.z)>6?2:Math.max(0,Math.min(.1,g.time-rig.time))
+  if(rig.route!==g.route)rig.zoom=49+speed*15
   const damp=(field,value,hz)=>rig[field]+=(value-rig[field])*(1-Math.exp(-hz*dt))
-  const lateral=damp('x',g.x-.22*g.lean,7.7)
-  const yawCam=damp('yaw',turn+g.turn*.29,8.4)
-  const back=4.05+speed*.54+Math.max(0,1.46-aspect)*1.95
-  const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+g.y*.63,10)
+  const curve=clamp((center(g.z+15)-2*center(g.z)+center(g.z-15))*.16,-1,1)
+  const lateral=damp('x',g.x-.32*dir-.18*curve,10.2)
+  const yawCam=damp('yaw',turn+g.turn*.24+curve*.068,7.3)
+  const back=3.48+speed*.29+Math.max(0,1.46-aspect)*1.95
+  const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+g.y*.54,8)
   const shock=.106*Math.sin(g.land*31)*g.land/.32
-  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.29,base+1.86+speed*.38+shock,-g.z+Math.cos(yawCam)*back)
-  camera.lookAt(center(g.z+9)+lateral*.8+g.turn*1.7,base-.83-speed*.43,-g.z-9)
-  camera.rotateZ(damp('roll',-dir*.09+slide*.045,9))
-  camera.aspect=aspect;camera.fov=damp('zoom',47+speed*17+slide*2+g.impulse*3+forward*2,6);camera.updateProjectionMatrix()
+  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+1.48+speed*.29+shock-.195*slide,-g.z+Math.cos(yawCam)*back)
+  camera.lookAt(center(g.z+9)+lateral*.8+g.turn*1.7,base-.27-speed*.26+g.y*.18,-g.z-9)
+  camera.rotateZ(damp('roll',-dir*.216-curve*.132-slide*.081*g.side,6.6))
+  camera.aspect=aspect;camera.fov=damp('zoom',49+speed*15+slide*2+g.impulse*1.6+forward,5.2);camera.updateProjectionMatrix()
   rig.time=g.time;rig.z=g.z;rig.route=g.route
-  skyMap.repeat.set(.72,.89);skyMap.offset.set(.14+turn*.22,.108)
+  skyMap.repeat.set(.72,.83);skyMap.offset.set(.14+turn*.22,.164)
   const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
   sunlight.intensity=2.14*damp('sun',shadeFactor,7)
   renderer.render(scene,camera)
