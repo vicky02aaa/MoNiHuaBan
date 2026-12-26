@@ -73,7 +73,7 @@ export function buildWorld(T,scene){
  const sun=new T.Vector3(.53,.77,.36).normalize()
  const skyline=new T.Group()
  scene.add(skyline)
- let paving=[],pos=[],cols=[],target=skyline,center,road
+ let parkSurface=null,paving=[],pos=[],cols=[],target=skyline,center,road
  // Atlas surfaces share one indexed draw per street batch.
  const atlas=new T.Texture(globalThis.detailAtlas)
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;atlas.needsUpdate=true
@@ -147,7 +147,7 @@ export function buildWorld(T,scene){
   for(let i=0;i<(idx?idx.count:position.count);i++){
    const b=idx?idx.getX(i):i
    v.fromBufferAttribute(position,b).applyMatrix4(m)
-   if(warp){v.x+=center(-v.z);v.y+=road(-v.z)}
+   if(warp){if(parkSurface)v.y+=parkSurface(-v.z,v.x);v.x+=center(-v.z);v.y+=road(-v.z)}
    if(warp&&c===0x536680&&normal.getY(b)>.9){
     paving.push(v.x,v.y-target.position.y,v.z-target.position.z);continue
    }
@@ -770,7 +770,7 @@ export function buildWorld(T,scene){
    path(-4.99,2.7,z,.16,5.38,.16,metal)
    path(0,5.16,z,10.2,.14,.14,metal)
    sign(center(z)-2.4,road(z)+4.74,z,4.64,1.13,inner?'主 路   ↑':'灯塔岬   ↑','#194568')
-   sign(center(z)+2.4,road(z)+4.74,z,4.64,1.13,inner?'近 道   ↗':'海 景   ↗','#007d79')
+   sign(center(z)+2.4,road(z)+4.74,z,4.64,1.13,inner?'近 道   ↗':'滑板公园  ↗','#007d79')
   }
   if(p.gap>0){
    const cx=center,cy=road
@@ -779,17 +779,56 @@ export function buildWorld(T,scene){
    path(0,-.42,z,2*w+.13,.81,2.016,0x3b5a69)
    const left=p.joined?Math.max(-w,2.0-p.gap):-w
    path((w+left)/2,.002,z,w-left,.022,2.012,inner?0x9e5344:0x257e85)
+   const court=u>=518&&u<=586
+   if(court||u>=588&&u<=598){
+    // Tessellate along the same height field as wheel contact.
+    parkSurface=(s,x)=>route.park(Math.min(s,z-u+598.9999),x)
+    const count=court?18:12,dx=court?.4:.225
+    for(let i=0;i<count;i++){
+     const x=(court?-3.6:.1)+(i+.5)*dx
+     const edge=Math.abs(x)>3.15
+     const tint=court?(edge?orange:Math.abs(x)>2.35?0x267898:u<550?0x53b4af:0x4299bc):i===0||i===11?ivory:orange
+     path(x,-.007,z,dx,.084,2,tint)
+    }
+    if(court)for(const side of [-1,1]){
+     path(side*2.39,.049,z,.065,.018,2,ivory)
+     path(side*3.48,.082,z,.116,.115,2,0xffcd66)
+    }
+    else for(const side of [-1,1])path(1.45+.61*side,.051,z,.074,.017,2,ivory)
+    parkSurface=null
+    if(u===598)path(1.45,.55,z+.962,1.35,1.1,.072,seaBlue)
+   }
+   if(u>=606&&u<=620){
+    path(1.45,.73,z,.119,.1,2,orange)
+    path(1.45,.783,z,.093,.018,2,ivory)
+    if(u%4===2||u===620){
+     path(1.45,.35,z,.092,.7,.095,seaBlue)
+     path(1.45,.058,z,.35,.076,.25,orange)
+    }
+   }
    for(const r of [-1,1]){
     if(r<0&&p.joined)continue
     const edge=r<0?-w:Math.max(w,4.8-p.gap)
     path(edge-r*.33,.024,z,.115,.02,2.012,ivory)
-    path(edge,.49,z,.14,.98,.14,ivory)
+    const rim=court?route.park(z,edge):0
+    path(edge,(.98+rim)/2,z,.14,.98+rim,.14,ivory)
+    if(court){
+     parkSurface=route.park
+     path(edge,.91,z,.14,.1,2,ivory)
+     parkSurface=null
+     if(u%12===0){
+      path(edge,1.93,z,.08,3.86,.08,seaBlue)
+      path(edge,3.56,z,.065,.82,1.48,r>0?orange:0x145493)
+      for(const dy of [0,.2])path(edge-r*.05,3.44+dy,z,.04,.08,1.02,ivory)
+     }
+     continue
+    }
     for(const h of [.31,.91])path(edge,h,z,.14,.105,2.02,h>.5?ivory:seaBlue)
    }
    if(!p.joined&&d%10===0)path(0,-10,z,1.3,19.4,1.51,0x536476)
    if(!p.joined){
     path(-w+.16,.025,z,.15,.021,2.015,inner?0xffb432:0x45e6de)
-    if(d%6===0){
+    if(!court&&d%6===0){
      const side=bank*(w-.06)
      path(side,1.42,z,.93,.95,.09,0x17364b)
      for(const r of [-1,1])path(side,1.42+.15*r,z-.071,.59,.165,.05,ivory,r*bank*.62)

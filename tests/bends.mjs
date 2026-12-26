@@ -85,6 +85,16 @@ test('rendered surfaces coincide with both lines through each reversal',()=>{
    for(let i=0;i<24;i++)world.update(r,station+i/4)
    scene.updateMatrixWorld(true)
    const streets=scene.children.filter(o=>Math.abs(o.userData.street-block)<=1)
+   if(block===6||block===7){
+    for(let s=Math.max(station,518);s<Math.min(station+80,599);s+=2){
+     for(const x of s>=587?[1.45]:[-3,-1.6,1.6,3]){
+      const p=r.map(s,r.center(s)+r.fork(s)+x)
+      const top=r.height(s,true)+r.park(s,x)
+      const ray=new T.Raycaster(new T.Vector3(p.x,top+.14,p.z),new T.Vector3(0,-1,0),0,.24)
+      assert(ray.intersectObjects(streets,true).length,'park contact '+s+' / '+x)
+     }
+    }
+   }
    for(let s=station;s<station+80;s+=2)for(const link of r.network(s).links){
     const p=link.world(s)
     const ray=new T.Raycaster(new T.Vector3(p.x,p.y+.17,p.z),new T.Vector3(0,-1,0),0,.35)

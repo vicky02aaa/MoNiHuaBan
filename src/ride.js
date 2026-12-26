@@ -155,7 +155,20 @@ export function makeRoute(seed){
  }
  // The same local centreline drives contact, post clearance and street meshes.
  const railX=(r,z)=>r.x+(r.arc||0)*Math.sin(Math.PI*clamp((z-r.z)/r.len,0,1))**2
+ // Local surface above the outside line. The centre remains a rolling bypass.
+ function park(z,x){
+  const u=z%period,w=clamp(Math.abs(x)/3.6,0,1)
+  if(u<517||u>=599)return 0
+  if(u<549){
+   const r=Math.hypot(w,(u-533)/14)
+   return 1.65*ease((16-Math.abs(u-533))/5)*ease((r-.21)/.95)*ease(w*4)
+  }
+  if(u<587)return 2.05*w**2.35*ease(Math.min(u-549,587-u)/6)
+  return 1.12*((u-587)/12)**2*ease((1.35-Math.abs(x-1.45))/.72)
+ }
  function street(z){
+  const u=z%period
+  if(u>=590&&u<630)return [{z:z-u+605,len:16,x:1.45,name:'出弯滑杆',type:'rail',h:.78,stair:true,base:680}]
   if(!market(z))return []
   const b=Math.floor(z/160)*160
   return [...stairs(z),...[
@@ -184,7 +197,7 @@ export function makeRoute(seed){
   const night=ease((u-580)/190)*(1-ease((u-1250)/200))
   return {dusk,night}
  }
- return {roof,span,light,stairs,street,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ return {park,roof,span,light,stairs,street,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -474,9 +487,11 @@ export class Ride{
   // Progressive steering. A short tap changes the line, a sustained input deepens the carve.
   this.steerTime=dir&&dir===this.prevDir?this.steerTime+dt:0
   this.prevDir=dir
-  const angle=carving?dir*.151-clamp(bend*this.v*.265,-.235,.235):dir*(.58-.009*this.v+clamp((this.steerTime-.16)*.56,0,.32))*(this.slide?1.32:1)
+  const slip=clamp(bend*this.v*.265,-.149,.149)
+  const angle=carving?dir*.154-slip:dir*(.58-.009*this.v+clamp((this.steerTime-.16)*.56,0,.32))*(this.slide?1.32:1)
   const desired=this.grind?0:dir?angle:Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
-  this.turn=smooth(this.turn,desired,this.air?9.8:dir?12.8:8.7)
+  const pull=this.coast&&!this.air&&!dir&&station>517&&station<587?this.route.park(old,this.x+.1)-this.route.park(old,this.x-.1):0
+  this.turn=smooth(this.turn,desired-.78*pull,this.air?9.8:carving&&dir*this.turn<0?17:dir?12.8:8.7)
   this.vx=this.v*Math.sin(this.turn)
   const previousX=this.x
   this.x+=this.vx*dt
@@ -495,7 +510,7 @@ export class Ride{
    const chooseLeft=this.coast&&worldX<Math.min(4.64,surface.gap*.5-.18)&&this.x<-.35&&dir<0
    if(chooseRight||chooseLeft){
     this.coast=chooseRight;this.x=worldX-(chooseRight?surface.gap:0)
-    this.say(chooseRight?(surface.bend?(this.z%period<480?'内环近道':'观景外环'):surface.shop?'潮见横丁':'湖上支线'):'回到主路','LINE',.75)
+    this.say(chooseRight?(surface.bend?(this.z%period<480?'内环近道':'潮汐滑板公园'):surface.shop?'潮见横丁':'湖上支线'):'回到主路','LINE',.75)
    }
   }
   this.trafficStep(dt)
@@ -532,7 +547,11 @@ export class Ride{
    }
   }
   const deck=span?this.route.roof(this.z,this.x):0
-  const surfaceY=deck<=this.y+(!this.air?.12:.001)?deck:0
+  const bank=this.coast?this.route.park(this.z,this.x):0
+  const surfaceY=bank||(deck<=this.y+(!this.air?.12:.001)?deck:0)
+  if(this.coast&&!this.air&&old%period<599&&stationZ>=599&&this.y>.35&&this.v>6)
+   this.launch('jump',this.v*.155*this.y/1.12)
+  if(bank&&this.air&&this.y<bank){this.y=bank;this.vy=Math.min(0,this.vy)}
   // Reserve headroom on the approach to a covered lane, not alongside it.
   if(this.coast&&stationZ>726&&stationZ<777&&this.air&&this.y<1.35&&this.vy>0){
    const clearance=stationZ<753?1.32:this.x>=-.95?.79:Infinity
@@ -556,7 +575,7 @@ export class Ride{
    }
   }else if(!this.air){
    let h=this.coast?surfaceY:ramp(this.z,this.x,this.spots)
-   if(this.y>h+.15||old<edge&&this.z>=edge)this.launch('jump',this.coast?0:this.y>h+.15?3:0)
+   if(!bank&&this.y>h+.15||old<edge&&this.z>=edge)this.launch('jump',this.coast?0:this.y>h+.15?3:0)
    else this.y=h
   }
   if(this.air){

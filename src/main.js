@@ -123,6 +123,15 @@ function playDemo(){
    }else if(air&&z<115&&game.vy<0&&game.y<1.09&&action.type!=='grab')tap('k')
    else if(air&&z>121&&action.type==='tre'&&action.t>.55)tap('k')
   }
+ }else if(game.z>486&&game.z<637){
+  const {z,coast,air,grind}=game
+  const target=!coast?3.65:z<539?2.45:z<559?-2.55:z<578?2.61:1.45
+  const delta=target-game.x-game.vx*.115
+  for(const [k,s] of [['a',-1],['d',1]])if(!grind&&s*delta>.13)game.press(k);else game.release(k)
+  if(z>585&&z<599&&!game.keys.has('k'))game.press('k')
+  if(z>=599)game.release('k')
+  if(air&&z>=605&&z<612&&game.vy<0&&game.y<1.48)game.press('k')
+  if(grind&&z>617){game.press(' ');game.release(' ')}
  }else if(game.z>642&&game.z<789){
   const {z,coast,air,action}=game
   const error=(coast?0:3.6)-game.x-game.vx*.1
