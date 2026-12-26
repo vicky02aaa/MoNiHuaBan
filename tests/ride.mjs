@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Ride,spots,finish,cars} from '../src/ride.js'
+import {Ride,spots,cars} from '../src/ride.js'
 const run=(g,n)=>{for(let i=0;i<n;i++)g.step(1/120)}
 const ride=()=>{const g=new Ride();g.press('w');return g}
 test('start and brake',()=>{
@@ -22,19 +22,19 @@ test('assist never triggers an action at wrong speed or off line',()=>{
 })
 test('all challenges reachable in a full run with no steering',()=>{
  const g=ride();let successes=0
- for(let i=0;i<120*65&&!g.done;i++){
+ for(let i=0;i<120*65&&g.z<640;i++){
   const q=g.prompt()
   if(q&&q.delta<.045){for(const k of q.key)g.press(k);for(const k of q.key)g.release(k);successes++}
   run(g,1)
  }
- assert.equal(g.falls,0);assert(g.z>=finish);assert.equal(g.hit,spots.length);assert(successes>=spots.length);assert(g.bank>30000)
+ assert.equal(g.falls,0);assert(g.z>=640);assert.equal(g.hit,spots.length);assert(successes>=spots.length);assert(g.bank>30000)
 })
-test('timing classes, manual air movement and assisted finish without tricks',()=>{
+test('timing classes, manual air movement and assisted riding without tricks',()=>{
  for(const [offset,grade] of [[.05,'Perfect'],[.14,'Clean'],[.26,'Sketchy']]){
   const g=ride();g.idx=1;g.v=16;g.z=65-16*offset;g.press('k');assert.equal(g.grade,grade)
  }
  const g=ride();g.z=51;g.press(' ');g.release(' ');g.press('j');g.press('k');assert.equal(g.action.type,'spin')
- const r=ride();run(r,120*55);assert(r.done);assert.equal(r.hit,0)
+ const r=ride();run(r,120*55);assert(r.z>950);assert.equal(r.hit,0)
 })
 test('missed ledges do not send the skater through solid geometry',()=>{
  const g=ride(),s=spots.find(s=>s.type==='ledge');g.idx=spots.indexOf(s);g.z=s.z-6;g.x=s.x;g.v=19

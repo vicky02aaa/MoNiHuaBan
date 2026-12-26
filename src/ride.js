@@ -1,8 +1,5 @@
-export const finish=638, edge=14
+export const blockSize=80, edge=14
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
-export const center=z=>8*Math.sin(z*.021)+4*Math.sin(z*.039)-1.5*Math.sin(z*.061)
-export const road=z=>-z*.115+1.35*Math.cos(z*.043)
-export const floor=z=>road(z)+(z<edge?2.8:0)
 export const spots=[
  [13,0,'飞跃露台',' ','drop',1400],
  [65,1.2,'海风压弯','k','slide',2000],
@@ -17,23 +14,84 @@ export const spots=[
  [599,.2,'潮汐大翻板',' j','flip',6800]
 ].map(([z,x,name,key,type,base,len=0,min=0])=>({z,x,name,key,type,base,len,min}))
 export const cars=[[87,-3.25],[136,3.45],[200,-3.05],[248,3.2],[315,3.3],[378,-3.1],[449,3.4],[502,-3.25],[572,3.5],[614,-3.25]].map(([z,x])=>({z,x}))
-export const ramps=spots.filter(q=>q.type==='spin')
+// One seed defines both the visual meshes and the collision course.
+export function mixSeed(seed,n){
+ let k=(seed^Math.imul(n,0x9e3779b1))>>>0
+ k=Math.imul(k^(k>>>16),0x7feb352d)
+ k=Math.imul(k^(k>>>15),0x846ca68b)
+ return (k^(k>>>16))>>>0
+}
+const styles=['海滨公路','住宅坡道','潮风商店街','电车沿线']
+const pool=[1,2,3,4,5,6,7]
+export function makeRoute(seed){
+ function profile(z,vertical){
+  const n=Math.floor(z/160),u=z/160-n,h=mixSeed(seed,n)
+  const original=vertical?1.35*Math.cos(z*.043):8*Math.sin(z*.021)+4*Math.sin(z*.039)-1.5*Math.sin(z*.061)
+  if(n<4)return original
+  const amp=vertical?1.2+(h%18)*.12:((h>>>9)%5===0?0:6+((h>>>16)%8))
+  const sign=h&(vertical?128:256)?-1:1
+  const wave=Math.sin(Math.PI*u)**2
+  const value=amp*sign*wave*(!vertical&&h%3===0?Math.sin(2*Math.PI*u):1)
+  if(n>4)return value
+  const fade=u*u*(3-2*u)
+  return original*(1-fade)+value*fade
+ }
+ const center=z=>profile(z,false)
+ const road=z=>-z*.115+profile(z,true)
+ const floor=z=>road(z)+(z<edge?2.8:0)
+ const district=n=>{
+  const zone=Math.floor(n/2)
+  if(zone<4)return [0,1,2,3][Math.max(0,zone)]
+  const part=(zone-4)%4,cycle=Math.floor((zone-4)/4)
+  const order=mixSeed(seed,cycle+202)
+  return part===0?0:1+((part-1+order%3)*(order&8?1:2))%3
+ }
+ function section(n){
+  const start=n*blockSize,end=start+blockSize,area=district(n),label=styles[area]
+  const h=mixSeed(seed,n+13)
+  if(n<8)return {spots:spots.filter(s=>s.z>=start&&s.z<end),cars:cars.filter(c=>c.z>=start&&c.z<end),area,label}
+  const order=mixSeed(seed,Math.floor(n/7)+53)
+  const tmpl=spots[pool[(n%7*(1+order%6)+(order>>>12))%7]]
+  const z=start+18+h%17
+  let x=tmpl.x
+  if(tmpl.type!=='wall'&&h&256)x=-x
+  if(tmpl.type==='flip'||tmpl.type==='grab')x=((h>>>13)%25-12)/10
+  const trick={...tmpl,x,z,len:tmpl.len?18+((h>>>18)%10):0}
+  const car={z:start+59+((h>>>24)%9),x:(x>0?-1:1)*(3.08+((h>>>11)%5)*.12)}
+  return {spots:[trick],cars:[car],area,label}
+ }
+ return {seed,center,road,floor,section,label:z=>styles[district(Math.floor(z/blockSize))]}
+}
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
-export function ramp(z,x){
- const s=ramps.find(s=>onRamp(s,x)&&z>=s.z-4&&z<s.z)
+function ramp(z,x,nearby){
+ const s=nearby.find(s=>s.type==='spin'&&onRamp(s,x)&&z>=s.z-4&&z<s.z)
  return s?(z-s.z+4)*.18:0
 }
 const free={flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转体 180°',slide:'横滑',jump:'豚跳'}
 export class Ride{
- constructor(){
-  Object.assign(this,{keys:new Set,z:0,x:0,v:0,vx:0,y:0,vy:0,time:0,started:false,paused:false,done:false,
+ constructor(seed=(Math.random()*4294967296)>>>0){
+  this.route=makeRoute(seed)
+  this.distance=0
+  this.spots=spots.slice()
+  this.cars=cars.slice()
+  this.nextBlock=8
+  Object.assign(this,{keys:new Set,z:0,x:0,v:0,vx:0,y:0,vy:0,time:0,started:false,paused:false,
    bank:0,combo:0,count:0,hit:0,falls:0,fail:0,idx:0,charge:0,protected:0,msg:'',ttl:0,flash:0,
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
  }
+ stream(){
+  while(this.nextBlock*blockSize<=this.z+160){
+   const block=this.route.section(this.nextBlock++)
+   this.spots.push(...block.spots)
+   this.cars.push(...block.cars)
+  }
+  while(this.idx>0&&this.spots[0].z<this.z-160){this.spots.shift();this.idx--}
+  while(this.cars.length&&this.cars[0].z<this.z-160)this.cars.shift()
+ }
  get total(){return this.bank+this.combo}
  prompt(){
-  if(!this.started||this.done||this.fail)return null
-  let q=this.grind?{...this.grind,z:this.grind.z+this.grind.len,name:'离杆起跳',key:' ',exit:true}:spots[this.idx]
+  if(!this.started||this.fail)return null
+  let q=this.grind?{...this.grind,z:this.grind.z+this.grind.len,name:'离杆起跳',key:' ',exit:true}:this.spots[this.idx]
   if(!q||this.v<q.min||Math.abs(q.x-this.x)>2.35||this.air)return null
   if(q.type==='spin'&&!onRamp(q,this.x))return null
   let delta=(q.z-this.z)/Math.max(5,this.v)
@@ -54,8 +112,8 @@ export class Ride{
  pause(){this.keys.clear();this.charge=0;this.paused=true}
  press(k){
   if(k==='backspace'){Object.assign(this,new Ride());return}
-  if(k==='escape'){if(this.paused)this.paused=false;else if(this.started&&!this.done)this.pause();return}
-  if(this.done||this.fail||this.paused||this.keys.has(k))return
+  if(k==='escape'){if(this.paused)this.paused=false;else if(this.started)this.pause();return}
+  if(this.fail||this.paused||this.keys.has(k))return
   this.keys.add(k)
   if(k==='w')this.started=true
   if(!this.started)return
@@ -100,7 +158,7 @@ export class Ride{
   this.grind=this.action=null;this.vx=this.vy=this.y=0;this.air=false;this.say(msg,'摔倒',1.28)
  }
  step(dt){
-  if(this.paused||this.done||!this.started)return
+  if(this.paused||!this.started)return
   this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt)
   if(this.fail){
    this.fail=Math.max(0,this.fail-dt)
@@ -113,17 +171,19 @@ export class Ride{
   this.slide=Math.max(0,this.slide-dt)
   if(this.charge)this.charge+=dt
   const old=this.z
-  const gravity=1.65+.65*Math.sin(this.z*.043)
+  const gravity=.36+5.6*(this.route.road(old-1)-this.route.road(old+1))
   this.v=clamp(this.v+(this.air?0:gravity+input('w')*6.7-input('s')*12-this.v*this.v*.022-(this.slide?3:0))*dt,0,22)
   this.z+=this.v*dt
-  let q=spots[this.idx]
+  this.distance=Math.max(this.distance,this.z)
+  this.stream()
+  let q=this.spots[this.idx]
   if(q&&this.z>q.z+Math.max(1,this.v*.17)&&!this.grind){this.idx++;this.say('错过 · '+q.name,'',.83)}
   const target=this.grind?.x??(q?q.x*clamp(1-(q.z-this.z-10)/34,0,1):0)
   this.vx+=((dir*7.8-this.vx)*(this.air?4:8))*dt
   this.x+=this.vx*dt
   if(this.grind||(!dir&&!this.air))this.x+=(target-this.x)*dt*(this.grind?11:2.8)
   if(!this.grind&&!this.air){
-   for(const s of spots)if(s.len&&this.z>=s.z&&this.z<s.z+s.len){
+   for(const s of this.spots)if(s.len&&this.z>=s.z&&this.z<s.z+s.len){
     const margin=s.type==='ledge'?.79:.5
     if(Math.abs(this.x-s.x)<margin)this.x=s.x-Math.sign(s.x)*margin
    }
@@ -135,7 +195,7 @@ export class Ride{
     this.grind=null;this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',1)
    }
   }else if(!this.air){
-   let h=ramp(this.z,this.x)
+   let h=ramp(this.z,this.x,this.spots)
    if(this.y>h+.15||old<edge&&this.z>=edge)this.launch('jump',this.y>h+.15?3:0)
    else this.y=h
   }
@@ -153,12 +213,11 @@ export class Ride{
   }
   if(!this.protected&&!this.grind){
    if(Math.abs(this.x)>4.65){this.crash('冲出路肩');return}
-   for(const c of cars){
+   for(const c of this.cars){
     const dx=Math.abs(c.x-this.x)
     if(Math.abs(c.z-this.z)<2.12&&dx<1.21&&this.y<1.42){this.crash('撞到停靠车辆');return}
     if(old<c.z&&this.z>=c.z&&dx>=1.21&&dx<1.72&&this.y<1)this.award('贴身掠过',160,'Clean')
    }
   }
-  if(this.z>=finish){this.z=finish;this.lock();this.done=true;this.keys.clear()}
  }
 }
