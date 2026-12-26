@@ -72,6 +72,7 @@ export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0){
   this.route=makeRoute(seed)
   this.distance=0
+  this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0;this.stance=0
   this.spots=spots.slice()
   this.cars=cars.slice()
   this.nextBlock=8
@@ -150,11 +151,11 @@ export class Ride{
   }
  }
  launch(type,vy,q){
-  this.air=true;this.vy=vy;this.slide=0;this.charge=0
+  this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.charge=0
   this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
  crash(msg){
-  this.falls++;this.fail=.92;const driving=this.keys.has("w");this.keys.clear();if(driving)this.keys.add("w");this.combo=this.count=this.charge=this.slide=0
+  this.falls++;this.turn=this.lean=this.manual=0;this.fail=.92;const driving=this.keys.has("w");this.keys.clear();if(driving)this.keys.add("w");this.combo=this.count=this.charge=this.slide=0
   this.grind=this.action=null;this.vx=this.vy=this.y=0;this.air=false;this.say(msg,'摔倒',1.28)
  }
  step(dt){
@@ -171,17 +172,32 @@ export class Ride{
   this.slide=Math.max(0,this.slide-dt)
   if(this.charge)this.charge+=dt
   const old=this.z
-  const gravity=.36+5.6*(this.route.road(old-1)-this.route.road(old+1))
-  this.v=clamp(this.v+(this.air?0:gravity+input('w')*6.7-input('s')*12-this.v*this.v*.022-(this.slide?3:0))*dt,0,22)
-  this.z+=this.v*dt
+  const smooth=(a,b,rate)=>a+(b-a)*(1-Math.exp(-rate*dt))
+  const grade=(this.route.road(old-1)-this.route.road(old+1))*.5
+  this.scrape=Math.max(0,this.scrape-dt);this.pop=Math.max(0,this.pop-dt)
+  this.manual=dir?1.08:Math.max(0,this.manual-dt)
+  this.brake=smooth(this.brake,input('s'),13)
+  const push=input('w')&&!input('s')&&!this.air&&!this.grind&&!this.slide
+  this.kick=push?(this.kick+dt*(1.54+this.v*.022))%1:0
+  const thrust=push?(4.4+5.7*Math.max(0,Math.cos((this.kick-.21)*6.283)))*clamp(1.39-this.v*.038,.28,1):0
+  const drag=.24+.0122*this.v*this.v+Math.abs(this.turn)*.9
+  const force=9.81*grade+thrust-drag-this.brake*14-(this.slide?5.8:0)
+  this.v=clamp(this.v+(this.air?0:force)*dt,0,24)
+  if(input("s")&&!this.air&&this.v<.04)this.v=0
+  this.z+=this.v*Math.cos(this.turn)*dt
   this.distance=Math.max(this.distance,this.z)
   this.stream()
   let q=this.spots[this.idx]
   if(q&&this.z>q.z+Math.max(1,this.v*.17)&&!this.grind){this.idx++;this.say('错过 · '+q.name,'',.83)}
-  const target=this.grind?.x??(q?q.x*clamp(1-(q.z-this.z-10)/34,0,1):0)
-  this.vx+=((dir*7.8-this.vx)*(this.air?4:8))*dt
+  const target=this.grind?.x??(q?q.x*clamp(1-(q.z-this.z-12)/35,0,1):0)
+  const assist=this.manual||this.air?0:clamp((target-this.x)*2.25,-4.9,4.9)
+  const angle=dir*(.58-.009*this.v)*(this.slide?1.31:1)
+  const desired=this.grind?0:dir?angle:Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
+  this.turn=smooth(this.turn,desired,this.air?2.6:dir?14:8.7)
+  this.vx=this.v*Math.sin(this.turn)
   this.x+=this.vx*dt
-  if(this.grind||(!dir&&!this.air))this.x+=(target-this.x)*dt*(this.grind?11:2.8)
+  if(this.grind)this.x=smooth(this.x,target,15)
+  this.lean=smooth(this.lean,clamp(this.turn*2.4,-1,1),11)
   if(!this.grind&&!this.air){
    for(const s of this.spots)if(s.len&&this.z>=s.z&&this.z<s.z+s.len){
     const margin=s.type==='ledge'?.79:.5
@@ -204,7 +220,9 @@ export class Ride{
    if(old<edge&&this.z>=edge)this.y+=2.8
    this.vy-=14*dt;this.y+=this.vy*dt
    if(this.y<=0&&this.vy<=0){
-    this.y=this.vy=0;this.air=false;this.land=.23
+    if(a.type==='spin')this.stance=1-this.stance
+    this.land=clamp(.12-this.vy*.019,.17,.32)
+    this.y=this.vy=0;this.air=false
     if(a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8){this.crash('转体未完成 · 提早出招');return}
     if(a.q)this.award(a.q.name,a.q.base,a.q.grade,true)
     else if(this.v>=3)this.award(free[a.type],a.type==='jump'?75:230,a.t<a.duration?'Sketchy':'Clean')
@@ -212,10 +230,17 @@ export class Ride{
    }
   }
   if(!this.protected&&!this.grind){
-   if(Math.abs(this.x)>4.65){this.crash('冲出路肩');return}
+   if(Math.abs(this.x)>4.65){
+    if(Math.abs(this.vx)>3.7){this.crash('冲出路肩');return}
+    this.x=Math.sign(this.x)*4.49;this.turn=-Math.sign(this.x)*.095
+    this.v*=.82;this.scrape=.32;this.say('擦到路肩','',.6)
+   }
    for(const c of this.cars){
     const dx=Math.abs(c.x-this.x)
-    if(Math.abs(c.z-this.z)<2.12&&dx<1.21&&this.y<1.42){this.crash('撞到停靠车辆');return}
+    if(Math.abs(c.z-this.z)<2.12&&dx<1.21&&this.y<1.42){if(dx>1.01&&Math.abs(this.vx)<3){
+      const side=Math.sign(this.x-c.x)
+      this.x=c.x+side*1.27;this.turn=side*.12;this.v*=.7;this.scrape=.38
+     }else{this.crash('撞到停靠车辆');return}}
     if(old<c.z&&this.z>=c.z&&dx>=1.21&&dx<1.72&&this.y<1)this.award('贴身掠过',160,'Clean')
    }
   }
