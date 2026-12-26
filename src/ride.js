@@ -109,7 +109,7 @@ export class Ride{
   this.spawnAt=38
   this.nextBlock=8
   Object.assign(this,{keys:new Set,z:0,x:0,v:0,vx:0,y:0,vy:0,time:0,started:false,paused:false,
-   bank:0,combo:0,count:0,hit:0,falls:0,idx:0,charge:0,protected:0,msg:'',ttl:0,flash:0,
+   bank:0,combo:0,count:0,hit:0,falls:0,idx:0,lift:0,protected:0,msg:'',ttl:0,flash:0,
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
  }
  trafficStep(dt){
@@ -158,7 +158,7 @@ export class Ride{
  prompt(){
   if(!this.started||this.coast)return null
   let q=this.grind?{...this.grind,z:this.grind.z+this.grind.len,name:this.grind.type==='wall'?'离墙起跳':'离杆起跳',key:' ',exit:true}:this.spots[this.idx]
-  if(!q||this.v<q.min||Math.abs(q.x-this.x)>2.35||this.air)return null
+  if(!q||this.v<q.min||Math.abs(q.x-this.x)>2.35||(this.air&&!(this.lift&&this.action?.type==='jump'&&this.action.t<.1&&q.key.startsWith(' '))))return null
   if(q.type==='spin'&&!onRamp(q,this.x))return null
   let delta=(q.z-this.z)/Math.max(5,this.v)
   return delta<1.46&&delta>=-.17?{...q,delta}:null
@@ -177,13 +177,13 @@ export class Ride{
   this.flash=.24
  }
  lock(){this.bank+=this.combo;this.combo=this.count=0}
- canStroke(){return !this.air&&!this.grind&&!this.slide&&!this.charge&&!this.keys.has('s')}
+ canStroke(){return !this.air&&!this.grind&&!this.slide&&!this.lift&&!this.keys.has('s')}
  beginStroke(){
   if(!this.stroke&&this.canStroke()){
    this.stroke=.00001;this.strokes++;this.kick=0
   }
  }
- pause(){this.stroke=this.impulse=0;this.keys.clear();this.charge=0;this.paused=true}
+ pause(){this.stroke=this.impulse=0;this.keys.clear();this.lift=0;this.paused=true}
  press(k){
   if(k==='backspace'){Object.assign(this,new Ride());return}
   if(k==='escape'){if(this.paused)this.paused=false;else if(this.started)this.pause();return}
@@ -208,14 +208,14 @@ export class Ride{
     this.storeMove()
     if(this.spots[this.idx]===rail)this.idx++
     this.grind={...rail,grade:'Clean',entry:this.z}
-    this.air=false;this.slide=this.charge=this.vy=0;this.action=null
+    this.air=false;this.slide=this.lift=this.vy=0;this.action=null
     this.say(rail.name,'ON LINE',.6);return
    }
   }
   let q=this.prompt()
   if(q&&q.delta<=.315&&(!q.len||Math.abs(q.x-this.x)<1.08)&&[...q.key].includes(k)&&[...q.key].every(c=>this.keys.has(c))){
    const grade=Math.abs(q.delta)<.087?'Perfect':Math.abs(q.delta)<.2?'Clean':'Sketchy'
-   this.charge=0
+   this.lift=0
    this.idx++
    if(q.len){this.grind={...q,grade};this.slide=0;this.say(q.name,'ON LINE',.6)}
    else if(q.type==='slide'){this.slide=.88;this.award(q.name,q.base,grade,true)}
@@ -223,7 +223,7 @@ export class Ride{
    return
   }
   if(this.grind)return
-  if(k===' '&&!this.air)this.charge=.001
+  if(k===' '&&!this.air){this.launch('jump',4.65);this.lift=.175}
   if((k==='j'||k==='k')&&this.air){
    let both=this.keys.has('j')&&this.keys.has('k')
    const a=this.action
@@ -249,13 +249,10 @@ export class Ride{
  release(k){
   if(k==='k'&&this.slide>.68)this.slide=.68
   this.keys.delete(k)
-  if(k===' '&&this.charge&&!this.air&&!this.grind){
-   this.launch('jump',4.2+Math.min(1,this.charge/.48)*2.35)
-   this.charge=0
-  }
+  if(k===' ')this.lift=0
  }
  launch(type,vy,q){
-  this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.charge=0
+  this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
  step(dt){
@@ -267,7 +264,10 @@ export class Ride{
   if(this.slide&&input('k')&&this.v>3)this.slide=Math.max(.24,this.slide)
   if(this.slide&&this.skid<.08)this.side=dir||Math.sign(this.turn)||1
   this.skid+=(Number(!!this.slide)-this.skid)*(1-Math.exp(-dt*(this.slide?14:8)))
-  if(this.charge)this.charge+=dt
+  if(this.lift>0){
+   this.vy+=11.5*Math.min(dt,this.lift)
+   this.lift=Math.max(0,this.lift-dt)
+  }
   const old=this.z
   const smooth=(a,b,rate)=>a+(b-a)*(1-Math.exp(-rate*dt))
   const grade=(this.route.road(old-1)-this.route.road(old+1))*.5
@@ -301,7 +301,7 @@ export class Ride{
   const assist=this.manualLine||this.manual||this.air?0:clamp((target-this.x)*2.25,-4.9,4.9)
   const angle=dir*(.58-.009*this.v)*(this.slide?1.18:1)
   const desired=this.grind?0:dir?angle:Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
-  this.turn=smooth(this.turn,desired,this.air?2.6:dir?12.8:8.7)
+  this.turn=smooth(this.turn,desired,this.air?9.8:dir?12.8:8.7)
   this.vx=this.v*Math.sin(this.turn)
   this.x+=this.vx*dt
   if(this.grind)this.x=smooth(this.x,target,15)

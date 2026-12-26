@@ -34,8 +34,8 @@ test('mid rail catch, immediate ollie and directional spin',()=>{
 
 test('slide, flip, grab, rail, exit and spin form one continuous run',()=>{
  const g=start();g.release('w');g.idx=3;g.z=146;g.x=2.45;g.manualLine=true
- g.press('k');g.release('k');g.press(' ');tick(g,56);g.release(' ')
- g.press('j');g.release('j');tick(g,48);g.press('k');g.release('k');tick(g,42)
+ g.press('k');g.release('k');g.press(' ');tick(g,25);g.release(' ')
+ g.press('j');g.release('j');tick(g,48);g.press('k');g.release('k');assert.equal(g.action.type,'grab');tick(g,31)
  g.press('k');g.release('k');assert.equal(g.grind?.type,'rail')
  tick(g,45);g.press(' ');g.release(' ');g.press('j');g.press('k');tick(g,124)
  assert.equal(g.falls,0);assert(g.bestChain>=5);assert(g.bank>0)

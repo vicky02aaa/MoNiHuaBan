@@ -12,7 +12,10 @@ if(!globalThis.soraGLB){
 if(typeof Image!=='undefined'){
  const panorama=new Image()
  panorama.src=globalThis.skySource||'Resources/sky.jpg'
- await panorama.decode()
+ const atlas=new Image()
+ atlas.src=globalThis.atlasSource||'Resources/atlas.jpg'
+ await Promise.all([panorama.decode(),atlas.decode()])
+ globalThis.detailAtlas=atlas
  globalThis.coastSky=panorama
 }
 const demo=location.hash==='#demo'||document.title.includes('实时演示')

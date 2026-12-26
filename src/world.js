@@ -44,7 +44,41 @@ export function buildWorld(T,scene){
  const skyline=new T.Group()
  scene.add(skyline)
  let paving=[],pos=[],cols=[],target=skyline,center,road
+ // Atlas surfaces share one indexed draw per street batch.
+ const atlas=new T.Texture(globalThis.detailAtlas)
+ atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;atlas.needsUpdate=true
+ const print=new T.MeshBasicMaterial({map:globalThis.detailAtlas?atlas:null,vertexColors:true,side:T.DoubleSide})
+ const sheets=()=>({coords:[],uv:[],rgb:[],faces:[]})
+ let pages=sheets()
+ function sheet(tile,nx,ny,point,tint=0xffffff,data=pages){
+  const {coords,uv,rgb,faces}=data,color=C(tint)
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+   const u=i/nx,v=j/ny,[x,y,z,f=1]=point(u,v),k=coords.length/3
+   coords.push(x,y,z)
+   uv.push((tile%2+.018+.964*u)/2,(1-(tile>>1)+.018+.964*v)/2)
+   rgb.push(color.r*f,color.g*f,color.b*f)
+   if(i&&j)faces.push(k-nx-2,k-nx-1,k,k-nx-2,k,k-1)
+  }
+ }
+ function bindPages(parent,data){
+  if(!data.coords.length)return
+  const g=new T.BufferGeometry()
+  for(const [name,a] of [['position',data.coords],['color',data.rgb],['uv',data.uv]])g.setAttribute(name,new T.Float32BufferAttribute(a,name==='uv'?2:3))
+  g.setIndex(data.faces)
+  const mesh=new T.Mesh(g,print)
+  mesh.position.copy(parent.position).multiplyScalar(-1)
+  parent.add(mesh)
+ }
+ function collar(parent){
+  const data=sheets()
+  sheet(0,16,9,(u,v)=>{
+   const r=2*u-1
+   return [.178*r,.008+.208*v-.022*r*r,.185-.063*r*r+.006*Math.sin(12*u+v),.8+.24*v]
+  },0xffffff,data)
+  bindPages(parent,data);parent.children.at(-1).position.set(0,0,0)
+ }
  function flush(fog=true){
+  bindPages(target,pages);pages=sheets()
   if(!pos.length)return
   if(paving.length){
    const surface=new T.BufferGeometry()
@@ -105,6 +139,20 @@ export function buildWorld(T,scene){
  }
  flush(false)
  // Bake one mesh per vehicle type, then reuse it for each active road user.
+ const rim=new T.CylinderGeometry(.5,.5,1,24)
+ function bodyShell(w,h,d,r,taper){
+  const g=new T.BoxGeometry(w,h,d,10,6,12),a=g.attributes.position
+  const limit=new T.Vector3(w/2-r,h/2-r,d/2-r),min=limit.clone().negate()
+  for(let i=0;i<a.count;i++){
+   const v=new T.Vector3().fromBufferAttribute(a,i),c=v.clone().clamp(min,limit)
+   v.sub(c).normalize().multiplyScalar(r).add(c)
+   const f=v.y/h+.5
+   a.setXYZ(i,v.x*(1-taper*f*.36),v.y,v.z*(1-taper*f))
+  }
+  g.computeVertexNormals()
+  return g
+ }
+ const shell=bodyShell(1.83,.67,3.82,.18,0),cabin=bodyShell(1.65,.64,2.72,.088,.31),lid=bodyShell(1.46,.105,1.89,.05,0)
  const fleet=new Map(),agents=new Map(),walkers=[]
  const tire=0x212530,windowBlue=0x374e5e
  for(const [type,color] of Object.entries({taxi:0xe9ad3d,sedan:0x9eabb2,van:0xeadfc9,bus:0x347974,bike:0x9c4735})){
@@ -124,21 +172,35 @@ export function buildWorld(T,scene){
   }else{
    const roof=type==='bus'?2.76:big?2.02:1.48
    box(0,.29,0,1.72,.27,length-.12,tire)
-   box(0,.62,0,1.83,.61,length,color)
-   box(0,(roof+.88)/2,big?0:-.13,1.67,roof-.86,big?length-.12:2.34,windowBlue)
-   box(0,roof,big?0:-.13,1.71,.096,big?length-.08:2.39,color)
+   if(big){
+    box(0,.62,0,1.83,.61,length,color)
+    box(0,(roof+.88)/2,0,1.67,roof-.86,length-.12,windowBlue)
+    box(0,roof,0,1.71,.096,length-.08,color)
+   }else{
+    shape(shell,0,.62,0,1,1,1,color)
+    shape(cabin,0,1.16,.13,1,1,1,windowBlue)
+    shape(lid,0,roof,.13,1,1,1,color)
+    box(0,.964,-1.33,.54,.035,.049,0xf23c37)
+    for(const r of [-1,1]){
+     box(.891*r,.57,0,.045,.045,3.22,0xbec9cb)
+     box(.91*r,.82,.2,.014,.047,.24,0xe6ddd1)
+     for(const k of [-1,1])box(r*.777,1.18,.13+k*1.10,.069,.71,.088,color,-k*.57,0,r*.14)
+    }
+   }
+   sheet(3,8,4,(u,v)=>[(.5-u)*(big?1.58:1.49-.16*v),.966+v*(roof-1.02),big?-length/2+.045:-1.16+.345*v,.82])
    if(type==='taxi')box(0,roof+.15,0,.56,.22,.21,0xffedb4)
    if(type==='bus')box(0,1.15,0,1.84,.47,length,0xe2e3da)
    for(const r of [-1,1]){
-    for(let j=-1;j<=1;j++)box(.834*r,(roof+.89)/2,j*(big?length*.35:1.08)-.08,.045,roof-.84,.075,color)
+    for(let j=big?-1:0;j<=(big?1:0);j++)box((big?.834:.786)*r,(roof+.89)/2,j*length*.35-.08,.054,roof-.84,.076,color,0,0,big?0:r*.14)
     box(.94*r,1.11,big?length*.44:.81,.18,.12,.185,color)
     box(.62*r,.72,length/2,.44,.17,.048,0xfff6cf)
     box(.67*r,.73,-length/2,.35,.23,.055,0xe53429)
     box(0,.49,r*(length/2+.016),.57,.184,.036,0xeae6d7)
     for(const k of [-1,1]){
      const z=k*(length/2-.68)
-     shape(rod,.86*r,.317,z,.637,.224,.637,tire,0,0,Math.PI/2)
-     shape(rod,.978*r,.317,z,.38,.033,.38,0xb0b5bb,0,0,Math.PI/2)
+     shape(rim,.86*r,.317,z,.637,.224,.637,tire,0,0,Math.PI/2)
+     for(let n=0;n<6;n++)box(.998*r,.317,z,.018,.042,.42,0xd9e2de,n*Math.PI/6)
+     shape(rim,.978*r,.317,z,.38,.033,.38,0xb0b5bb,0,0,Math.PI/2)
     }
    }
   }
@@ -212,17 +274,21 @@ export function buildWorld(T,scene){
   pipe(x,y+2,z,.29,4.2,0x85604a)
   box(x+.36,y+2.77,z,.19,1.87,.19,0x704452,0,0,-.45)
   const sakura=pink||Math.floor(z/10)%4!==2
-  const shades=sakura?[0x9e5979,0xdf8297,0xffadbb,0xffc7c4,0xffe0ce]:[0x254059,0x256467,0x549074,0x80ac76,0xc4cb79]
   for(let j=0;j<5;j++){
    const a=j*2.4
    box(x+.54*Math.cos(a),y+3.27,z+.54*Math.sin(a),.14,1.96,.14,0x754151,Math.sin(a)*.75,0,-Math.cos(a)*.75)
   }
-  for(let j=0;j<24;j++){
-   const a=j*2.4,l=Math.sqrt(rnd())*2.05,b=Math.cos(a)*l,c=Math.sin(a)*l
-   const top=5.8-l*.79+rnd()*.63
-   const shade=Math.min(4,Math.max(0,Math.floor(2.8-l*.8+b*.71+rnd()*.9)))
-   orb(x+b,y+top,z+c,1.91,1.28,1.91,shades[shade])
-   orb(x+b+.17,y+top+.42,z+c,.98,.73,1.13,shades[Math.min(4,shade+1)])
+  for(let j=0;j<15;j++){
+   const a=j*2.4,l=Math.sqrt(rnd())*2.13,b=Math.cos(a)*l,c=Math.sin(a)*l
+   const top=5.95-l*.8+rnd()*.49
+   const tint=sakura?(j%3?0xffeee7:0xffc8ce):0x79ce79
+   // Six square UV charts avoid the pinching at a spherical texture's poles.
+   for(let face=0;face<6;face++)sheet(1,4,4,(u,v)=>{
+    const h=u*2-1,k=v*2-1,r=face%2?1:-1
+    const [dx,dy,dz]=face<2?[r,h,k]:face<4?[h,r,k]:[h,k,r]
+    const f=(1.06+.085*Math.sin(dx*7+dy*4+j)+.09*Math.cos(dz*7-dy*9+j))/Math.hypot(h,k,1)
+    return [x+b+f*dx,y+top+f*(dy*.82+.12*dx),-z-c+f*dz,.71+.24*dy*f+.13*dx*f+.11*dz*f+.076*b]
+   },tint)
   }
  }
  function house(side,z,i){
@@ -239,27 +305,16 @@ export function buildWorld(T,scene){
   if(i%3===1){
    for(let r of [-1,1])box(x+r*1.86,y+h+.65,z,4.2,.22,10.24,roof,0,0,-r*.36)
   }else{box(x+.5,y+h+.7,z,2.5,1.4,3.4,color);pipe(x-1.8,y+h+1,z,.06,2,metal)}
-  for(let k=1;k<h-1;k+=2.84){
-   for(let j=-1;j<=1;j++){
-    const b=x-side*3.53
-    box(b,y+k+.37,z+j*2.92,.14,1.77,2.3,white)
-    box(b-side*.08,y+k+.37,z+j*2.92,.12,1.57,2.14,glass)
-    box(b-side*.144,y+k+.88,z+j*2.92,.04,.38,2.14,0x214167)
-    box(b-side*.15,y+k+.64,z+j*2.92,.07,.063,2.16,white)
-    box(b-side*.15,y+k+.37,z+j*2.92,.07,1.6,.065,white)
-    box(b-side*.21,y+k+1.28,z+j*2.92,.62,.15,2.54,roof)
-    if(k>1&&i%3===0){
-     box(b-side*.46,y+k-.63,z+j*2.92,1,.2,2.55,white)
-     box(b-side*.9,y+k-.12,z+j*2.92,.13,.7,2.52,metal)
-    }
-   }
-   for(let j=-1;j<=1;j++){
-    box(x+j*2.1,y+k+.35,z-4.85,1.63,1.54,.1,white)
-    box(x+j*2.1,y+k+.35,z-4.93,1.46,1.33,.07,glass)
-    box(x+j*2.1,y+k+.69,z-4.98,1.46,.53,.04,0x295075)
-    box(x+j*2.1,y+k+.35,z-5.01,.062,1.41,.046,white)
-    box(x+j*2.1,y+k+1.18,z-5,1.85,.12,.35,roof)
-   }
+  const rows=h>7?2:1
+  for(let k=0;k<rows;k++){
+   const lo=y+k*h/rows,span=h/rows-.28
+   sheet(2,1,1,(u,v)=>[x-side*3.525,lo+span*v,-z+side*(u-.5)*9.38,.93],i%2?0xffebe1:0xf0faff)
+   sheet(2,1,1,(u,v)=>[x+(u-.5)*6.52,lo+span*v,-z+4.85,.76])
+   for(const t of [.38,.91])box(x-side*3.71,lo+t*span,z,.55,.095,7.3,roof)
+   const railX=x-side*4.14
+   box(x-side*3.86,lo+.57*span,z,.84,.12,7.3,white)
+   box(railX,lo+.57*span+.77,z,.062,.064,7.24,metal)
+   for(let j=-8;j<=8;j++)box(railX,lo+.57*span+.39,z+j*.45,.038,.78,.038,metal)
   }
   if(i%2===0||target.userData.shopping){
    const front=x-side*3.81
@@ -481,25 +536,11 @@ export function buildWorld(T,scene){
   for(const [i,c] of cars.entries()){
    const {x,z}=c,color=pick([0xf7784a,0xffcc42,0x299cae,0xf5f1df,0x3075be])
    path(x,.1,z,1.93,.06,4.3,ink)
-   path(x,.58,z,1.84,.73,3.85,color)
-   path(x,1.08,z+.13,1.65,.79,2.54,ink)
-   path(x,1.15,z+.12,1.68,.53,2.46,glass)
-   path(x,1.5,z+.13,1.7,.12,2.6,color)
-   for(let r of [-1,1]){
-    path(x+r*.67,.68,z-1.95,.4,.24,.07,0xff3823)
-    for(let k of [-1,1])path(x+r*.84,.29,z+k*1.2,.28,.57,.57,ink)
-   }
-   path(x,.49,z-1.95,.53,.23,.08,white)
-   path(x,.24,z-1.97,1.78,.13,.09,ink)
-   path(x,.79,z-1.96,.46,.05,.06,metal)
-   for(const r of [-1,1]){
-    path(x+r*.81,1.16,z-.12,.11,.69,.12,color)
-    path(x+r*.94,1.03,z+.88,.26,.14,.23,color)
-    for(let k of [-1,1]){
-     const b=z+1.2*k
-     for(let d of [.28,.163])shape(rod,x+r*(d>.2?.9:.945),.32,b,d*2,.151,d*2,d>.2?ink:0xc2ccd7,0,0,Math.PI/2,true)
-    }
-   }
+   const parked=fleet.get(color===0xffcc42?'taxi':'sedan').clone()
+   parked.position.set(center(z)+x,road(z)+.015-target.position.y,-z-target.position.z)
+   parked.rotation.set(-Math.atan((road(z+1)-road(z-1))*.5),Math.PI-Math.atan((center(z+1)-center(z-1))*.5),0,'YXZ')
+   parked.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()})
+   target.add(parked)
   }
   for(const s of spots){
    if(s.len){
@@ -623,5 +664,5 @@ export function buildWorld(T,scene){
   last=current
   activeRoute=route
  }
- return {skyMap,update,animateCity}
+ return {skyMap,update,animateCity,collar}
 }

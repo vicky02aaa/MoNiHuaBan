@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   5.1',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   5.2',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -70,7 +70,7 @@ export function overlay(canvas){
    chip('W',x-109,y+12,41);text('按住滑行出发',x-47,y+28,22)
    text('››',x+103+Math.sin(t*5)*3,y+26,28,gold,'center',true)
    bar(x-453,h-61,906,42,'#242541e8',9)
-   text('Shift   蹬地加速      A / D   转向      S   刹车      空格   蓄力跳      左键   翻板      右键   横滑 / 抓板      双键   转体',x,h-39,16,light,'center')
+   text('Shift   蹬地加速      A / D   转向      S   刹车      空格   轻点跳 / 按住高跳      左键   翻板      右键   横滑 / 抓板      双键   转体',x,h-39,16,light,'center')
   }else if(g.paused){
    bar(0,0,w,h,'#061b36a0')
    bar(mid-234,h*.5-162,468,324,ink,23);bar(mid-213,h*.5-162,462,7,mint,1)
@@ -94,7 +94,6 @@ export function overlay(canvas){
     text(g.msg,mid,h*.192+37,20,light,'center',false,true)
     c.restore()
    }
-   if(g.charge){bar(mid-60,h-98,120,7,ink,2);bar(mid-60,h-98,120*clamp(g.charge/.48,0,1),7,mint,2)}
    if(g.z<45){
     bar(mid-198,h-65,396,34,'#242541d9',7)
     text('自由选线    ·    右键长按横滑    ·    空中双键转体',mid,h-48,16,light,'center')

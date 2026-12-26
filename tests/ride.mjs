@@ -6,9 +6,15 @@ const ride=()=>{const g=new Ride();g.press('w');return g}
 test('start and brake',()=>{
  const g=ride();run(g,90);assert(g.v>4);g.release('w');g.press('s');run(g,120);assert(g.v<1)
 })
-test('jump charges once and late flip recovers on landing',()=>{
- const jump=n=>{const g=ride();g.z=42;g.press(' ');run(g,n);g.release(' ');let v=g.vy;g.release(' ');assert.equal(g.vy,v);return g}
- const g=jump(50);assert(g.vy>jump(2).vy);run(g,80);g.press('j');run(g,50);assert(!g.air&&!g.action&&g.v>0&&g.falls===0)
+test('immediate variable jump, no extra air jump and late flip recovery',()=>{
+ const jump=n=>{
+  const g=ride();g.z=42;g.press(' ');assert(g.air&&g.vy>0)
+  run(g,n);g.release(' ');let v=g.vy;g.press(' ');g.release(' ');assert.equal(g.vy,v)
+  run(g,38-n);return g
+ }
+ const g=jump(30);assert(g.y>jump(2).y+.35)
+ g.press('d');run(g,16);assert(g.turn>.18);g.release('d')
+ run(g,51);assert(g.air);g.press('j');run(g,50);assert(!g.air&&!g.action&&g.v>0&&g.falls===0)
 })
 test('pause clears inputs; retry',()=>{
  const g=ride();run(g,10);g.press('a');g.press('escape');const z=g.z;run(g,200);assert.equal(g.z,z);assert.equal(g.keys.size,0)

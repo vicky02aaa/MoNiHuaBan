@@ -11,14 +11,19 @@ test('tuck framing, ankle contact, grab orbit, bank and limb lengths',()=>{
  const driver={...T,WebGLRenderer:class{render(s,c){scene=s;cam=c;s.updateMatrixWorld(true);c.updateMatrixWorld(true)}}}
  const app=view(driver,{width:1280,height:720},readFileSync('Resources/Sora.glb').toString('base64'))
  const g=new Ride(3101)
- Object.assign(g,{z:100,v:24,time:1})
+
  const frame=()=>{g.time+=1/60;app.draw(g,g.time)}
  frame()
  const get=name=>scene.getObjectByName(name)
  const project=(name,offset)=>get(name).localToWorld(new T.Vector3(0,offset,0)).project(cam)
+ const start=(project('Head',.21).y-project('Skateboard',-.1).y)/2
+ console.log({start})
+ assert(start>.27&&start<.36)
+ Object.assign(g,{z:100,v:24,time:1})
+ frame()
  const h=project('Head',.21),board=project('Skateboard',-.1)
  console.log({height:(h.y-board.y)/2,baseline:(1-board.y)/2})
- assert((h.y-board.y)/2>.26&&(h.y-board.y)/2<.39)
+ assert((h.y-board.y)/2>.22&&(h.y-board.y)/2<.29)
  assert(Math.abs(board.x)<.08&&board.y<-.36&&board.y>-.56)
  for(let i=1;i<=100;i++){
   g.stroke=i/100;frame()
