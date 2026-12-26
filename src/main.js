@@ -60,7 +60,7 @@ function paint(time){
 let captureFrame
 if(demo&&window.MediaRecorder&&hud.captureStream){
  const button=document.createElement('button')
- button.textContent='录制 15 秒'
+ button.textContent='录制 60 秒'
  button.style.cssText='position:fixed;bottom:14px;right:18px;background:#102641;color:#bdf6e7;border:0;padding:8px 14px;border-radius:6px;cursor:pointer'
  document.body.appendChild(button)
  button.onclick=()=>{
@@ -74,7 +74,7 @@ if(demo&&window.MediaRecorder&&hud.captureStream){
    const rec=new MediaRecorder(stream,{videoBitsPerSecond:7000000})
    const finish=()=>{
     captureFrame=null;stream.getTracks().forEach(track=>track.stop())
-    button.disabled=false;button.textContent='录制 15 秒'
+    button.disabled=false;button.textContent='录制 60 秒'
    }
    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
    rec.onstop=()=>{
@@ -87,7 +87,7 @@ if(demo&&window.MediaRecorder&&hud.captureStream){
    }
    captureFrame=()=>{for(const source of [sea,hud])ctx.drawImage(source,0,0,output.width,output.height)}
    rec.start();button.disabled=true;button.textContent='游戏画面录制中…'
-   setTimeout(()=>{if(rec.state==='recording')rec.stop()},15000)
+   setTimeout(()=>{if(rec.state==='recording')rec.stop()},60000)
   }catch{
    captureFrame=null;stream?.getTracks().forEach(track=>track.stop())
    button.textContent='浏览器不支持录制'
@@ -129,6 +129,11 @@ function playDemo(){
  }else if(game.z>=154){
   game.release('a');game.release('d')
   game.manualLine=false
+  for(const entry of [179,209,243,279]){
+   if(game.z>=entry&&game.z<entry+1&&!game.air&&!game.grind&&!game.slide){
+    game.press('k');game.release('k')
+   }
+  }
  }
  const q=game.prompt()
  if(q&&q.delta<.045){
@@ -153,5 +158,5 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 paint(0);document.getElementById('loading').hidden=true
-if(window.renderTest)await window.renderTest.start({game,paint,sea,hud})
+if(window.renderTest)await window.renderTest.start({game,paint,sea,hud,playDemo})
 else requestAnimationFrame(loop)

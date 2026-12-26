@@ -48,4 +48,8 @@ test('tuck framing, ankle contact, grab orbit, bank and limb lengths',()=>{
  g.action.direction=-1;frame()
  target.x*=-1
  assert(get('L_glove').position.distanceTo(target)<.028)
+ Object.assign(g,{air:true,action:{type:'jump',duration:.55,t:.62},y:1.2,vy:-1})
+ for(let i=0;i<10;i++)frame()
+ g.vy=-5;g.y=.16;frame()
+ for(const name of ['L_foot','R_foot'])assert(Math.abs(get(name).position.y-.2)<.002)
 })

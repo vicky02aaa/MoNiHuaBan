@@ -209,11 +209,11 @@ export class Ride{
    for(const parked of this.cars)if(parked.x*c.dir>0){
     const gap=Math.abs(parked.z-c.z)
     lane=Math.min(lane,1.13+clamp((gap-5)/13,0,1)*1.14)
-    if(gap<10)room=Math.min(room,Math.abs(parked.x)-1.03-c.width)
+    if(gap<10)room=Math.min(room,Math.abs(parked.x)-1.09-c.width)
    }
    for(const s of this.spots)if(s.len&&s.x*c.dir>0&&c.z>s.z-16&&c.z<s.z+s.len+16){
     lane=Math.min(lane,.96)
-    if(c.z>s.z-6&&c.z<s.z+s.len+6)room=Math.min(room,Math.abs(s.x)-.63-c.width)
+    if(c.z>s.z-6&&c.z<s.z+s.len+6)room=Math.min(room,Math.abs(s.x)-.75-c.width)
    }
    if(!this.coast&&dist>0&&dist<24&&this.x*c.dir>1.1){
     if(c.dir<0)limit=Math.min(limit,Math.max(0,dist-9))
@@ -222,6 +222,8 @@ export class Ride{
    // Leave a continuous centre corridor between opposing lanes in the pass.
    lane=Math.min(room,onPass?Math.max(lane,2.28):lane)
    c.x+=(lane*c.dir-c.x)*(1-Math.exp(-4*dt))
+   // Steering lag must not carry the mirrors through a rail or parked car.
+   if(room>0&&c.x*c.dir>room)c.x=room*c.dir
    c.v+=clamp(limit-c.v,-10*dt,3*dt)
    c.z+=c.dir*c.v*dt
    const dx=Math.abs(c.x-this.x)
@@ -451,6 +453,18 @@ export class Ride{
   }
   this.trafficStep(dt)
   this.lean=smooth(this.lean,clamp(this.turn*2.4,-1,1),11)
+  // Missed stair entry: slide past the posts without triggering a grind.
+  if(this.coast&&!this.grind&&this.y<.78){
+   for(const r of this.route.stairs(this.z)){
+    if(this.z<r.z-3||this.z>r.z+r.len)continue
+    const margin=.46*clamp((this.z-r.z+3)/2.8,0,1)
+    const dx=this.x-r.x
+    if(Math.abs(dx)>=margin)continue
+    const side=Math.sign(dx)||-Math.sign(r.x)
+    this.x=r.x+side*margin
+    if(this.turn*side<0)this.turn=this.vx=0
+   }
+  }
   if(!this.coast&&!this.grind&&!this.air){
    for(const s of this.spots)if(s.len&&this.z>=s.z&&this.z<s.z+s.len){
     const margin=s.type==='ledge'?.79:.5
@@ -463,7 +477,7 @@ export class Ride{
   if(this.grind){
    const g=this.grind,f=clamp((this.z-g.z+2)/6,0,1)
    if(g.entry!=null)this.y=smooth(this.y,g.type==='wall'?1.38:.78,22)
-   else this.y=f*(g.type==='wall'?1.38:.78)
+   else this.y=g.type==='wall'?f*1.38:.78*clamp((this.z-g.z+2)/2,0,1)
    if(this.z>g.z+g.len+(g.stair?0:this.v*.17)){
     this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',1)
    }
@@ -496,8 +510,9 @@ export class Ride{
   if(!this.grind){
    const offset=this.coast?surface.gap:0
    const side=this.coast?surface.branch:surface.main
-   const lo=(surface.joined?-surface.main-offset:-side)+.15
-   const hi=(surface.joined?Math.max(surface.main,surface.gap+surface.branch)-offset:side)-.15
+   const clearance=.15+.24*this.skid
+   const lo=(surface.joined?-surface.main-offset:-side)+clearance
+   const hi=(surface.joined?Math.max(surface.main,surface.gap+surface.branch)-offset:side)-clearance
    if(this.x<lo||this.x>hi){
     const away=this.x<lo?1:-1
     // Remove only the incoming normal component. No spring impulse back into traffic.

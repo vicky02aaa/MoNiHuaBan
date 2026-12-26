@@ -44,6 +44,18 @@ test('jumping straight cannot magnetize to the other rail',()=>{
  until(g,()=>g.z>160)
  assert.ok(!g.coast&&!g.air&&g.v>5&&!g.falls)
 })
+test('riding into either stair rail clears its post without auto grinding',()=>{
+ for(const x of [-.85,.85]){
+  const g=alley()
+  g.x=x
+  const r=g.route.stairs(83).find(r=>r.x===x)
+  until(g,()=>{
+   if(g.z>=r.z&&g.z<=r.z+r.len)assert(Math.abs(g.x-r.x)>=.44)
+   assert(!g.grind&&!g.falls)
+   return g.z>132
+  })
+ }
+})
 test('rail layout repeats only on market branches',()=>{
  const {route}=alley()
  assert.equal(route.stairs(720).length,0)
