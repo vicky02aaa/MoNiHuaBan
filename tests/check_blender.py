@@ -1,10 +1,10 @@
 import bpy
 from pathlib import Path
-bpy.ops.wm.open_mainfile(filepath=str(Path("dist/Sora-v4.1.blend").resolve()))
+bpy.ops.wm.open_mainfile(filepath=str(Path("dist/Sora-v4.2.blend").resolve()))
 rig=bpy.data.objects['Sora.Rig']
 assert len(rig.pose.bones)==20
 meshes=[o for o in bpy.context.scene.objects if o.type=='MESH']
-assert len(meshes)==561
+assert len(meshes)==486
 assert all(o.modifiers[0].object==rig and all(abs(sum(g.weight for g in v.groups)-1)<.0001 for v in o.data.vertices) for o in meshes)
 def sample():
     bpy.context.view_layer.update()

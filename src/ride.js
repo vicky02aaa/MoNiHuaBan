@@ -106,7 +106,7 @@ export class Ride{
  get total(){return this.bank+this.combo}
  prompt(){
   if(!this.started||this.fail||this.coast)return null
-  let q=this.grind?{...this.grind,z:this.grind.z+this.grind.len,name:'离杆起跳',key:' ',exit:true}:this.spots[this.idx]
+  let q=this.grind?{...this.grind,z:this.grind.z+this.grind.len,name:this.grind.type==='wall'?'离墙起跳':'离杆起跳',key:' ',exit:true}:this.spots[this.idx]
   if(!q||this.v<q.min||Math.abs(q.x-this.x)>2.35||this.air)return null
   if(q.type==='spin'&&!onRamp(q,this.x))return null
   let delta=(q.z-this.z)/Math.max(5,this.v)
@@ -266,6 +266,10 @@ export class Ride{
   this.vx=this.v*Math.sin(this.turn)
   this.x+=this.vx*dt
   if(this.grind)this.x=smooth(this.x,target,15)
+  // Keep the board on the street side even during an early dismount.
+  if(!this.coast&&this.spots.some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
+   this.x=Math.max(-3.8,this.x)
+  }
   this.lean=smooth(this.lean,clamp(this.turn*2.4,-1,1),11)
   if(!this.coast&&!this.grind&&!this.air){
    for(const s of this.spots)if(s.len&&this.z>=s.z&&this.z<s.z+s.len){

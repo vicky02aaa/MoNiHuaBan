@@ -11,4 +11,20 @@ const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").
 const html=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾速滑行.html',html)
 
-write('dist/疾速滑行-v4.1-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v4.2-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+
+// Focused wall replay, driven by the regular 120 Hz game loop.
+const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
+ .replace(/function playDemo\(\)\{[\s\S]*?function loop\(now\)\{/,`function startWall(){
+  Object.assign(game,new Ride(3101),{z:258,x:-3.65,idx:5,v:17,distance:258})
+  game.press('w')
+ }
+ startWall()
+ function playDemo(){
+  if(game.paused)return
+  if(game.z>315||game.z<258)startWall()
+  const cue=game.prompt()
+  if(cue&&cue.delta<.04)for(const key of cue.key){game.press(key);game.release(key)}
+ }
+ function loop(now){`)
+write('dist/疾速滑行-v4.2-贴墙复测.html',wall)

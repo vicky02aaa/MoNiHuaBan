@@ -17,7 +17,7 @@ def attr(i):
     return list(struct.iter_unpack(fmt,src[off:off+a['count']*struct.calcsize(fmt)]))
 
 world = {}
-owner = {refs[k]:name for k,name in [('rider','Root'),('body','Hips'),('spine','Spine'),('head','Head'),('deck','Skateboard'),('scarf','Ribbon'),('pony','Ponytail')]}
+owner = {refs[k]:name for k,name in [('rider','Root'),('body','Hips'),('spine','Spine'),('head','Head'),('deck','Skateboard'),('bow','Bow'),('bob','Bob'),('skirt','Hips')]}
 for i,l in enumerate(refs['sides']):
     prefix = 'LR'[i]+'_'
     for k,j in l.items():
@@ -50,7 +50,7 @@ bone('Hips',(0,.87,0),(0,1.15,0),'Root')
 bone('Spine',(0,1.15,0),(0,1.49,0),'Hips')
 bone('Neck',(0,1.49,0),(0,1.56,0),'Spine')
 bone('Head',(0,1.56,0),(0,1.87,0),'Neck')
-for key,name,parent,delta in [('pony','Ponytail','Head',(0,-.49,.28)),('scarf','Ribbon','Spine',(-.16,-.4,.12))]:
+for key,name,parent,delta in [('bob','Bob','Head',(0,-.19,.12)),('bow','Bow','Spine',(0,-.14,-.01))]:
     a=world[refs[key]].translation
     bone(name,a,a+V(delta),parent)
 chains=[]
@@ -141,11 +141,7 @@ for r,l in zip([-1,1],refs['sides']):
         x=.027*i
         sweep('Feather cut',head,[0x392c55,0x544075,0x332449,0x463260][i],[(r*(.022+x),.217,-.051,.3),(r*(.051+x),.176,-.128),(r*(.077+x),.092,-.172+x*.51),(r*(.087+x),.036,-.18+x*.57,.73),(r*(.111+x*.66),-.022-i*.03,-.16+x*.49,.035)],.025,.46)
     for i in range(3):
-        sweep('Racing pip',head,cream,[(r*.253,-.061+i*.017,-.04,.5),(r*.256,-.051+i*.017,-.015),(r*.253,-.055+i*.017,.002,.5)],.003)
-    sweep('Headband',head,ink,[(0,.234,.017),(.12*r,.201,.017),(.19*r,.127,.017),(.203*r,.068,.017),(.206*r,-.01,.017)],.019,1.5)
-    sweep('Headband inset',head,sun,[(0,.25,.018),(.13*r,.216,.018),(.204*r,.134,.018),(.219*r,.07,.018),(.222*r,-.01,.018)],.005)
-    for i in range(3):
-        sweep('Trailing lock',refs['pony'],[0x32244d,0x584478,0x29213d][i],[(.04*r,.04,.063,.36),(.119*r,.018,.16),((.16+i*.017)*r,-.12,.247),((.184+i*.019)*r,-.29,.281,.73),((.13+i*.035)*r,-.45,.37,.38),((.22+i*.035)*r,-.56+.04*i,.54,.015)],.033,.55)
+        sweep('Bob tip',refs['bob'],[0x463047,0x37263c,0x56394d][i],[(r*(.081+i*.032),.067,.134,.3),(r*(.095+i*.036),-.05,.194-.028*i),(r*(.096+i*.039),-.161,.181-.023*i,.79),(r*(.07+i*.043),-.237,.129-.011*i,.035)],.016,.5)
     for s in [-1,1]:
         sweep('Vulcanised edge',l['foot'],0xf96935,[(-.145,-.032,s*.04),(-.11,-.032,s*.061),(-.04,-.032,s*.078),(.04,-.032,s*.078),(.12,-.032,s*.053),(.149,-.032,s*.031)],.004)
         sweep('Quarter panel',l['foot'],ice,[(-.115,.02,s*.052,.5),(-.068,.009,s*.072),(-.013,.015,s*.08),(.053,.034,s*.07,.14)],.012,.4)
@@ -155,15 +151,10 @@ for r,l in zip([-1,1],refs['sides']):
     for i in range(3):
         sweep('Knuckle',l['glove'],sun,[(-.032,-.009+i*.014,.048),(.005,-.014+i*.014,.061),(.031,-.005+i*.014,.048)],.004)
     chest=nodes[refs['spine']]['children'][0]
-    sweep('Reflective yoke',chest,ice,[(r*.024,.54,.182),(r*.129,.49,.196),(r*.194,.452,.155),(r*.198,.414,.149),(r*.139,.36,.203),(r*.062,.318,.212)],.008)
-    sweep('Hood seam',chest,0x38517e,[(r*.185,.482,.151),(r*.138,.438,.186),(r*.089,.417,.202),(0,.414,.206)],.006)
-    sweep('Jacket welt',chest,cream,[(r*.228,.404,-.088),(r*.161,.352,-.136),(r*.05,.336,-.183),(0,.335,-.185)],.007)
-    sweep('Cord',chest,ice,[(r*.089,.49,-.112),(r*.115,.415,-.152),(r*.11,.355,-.176),(r*.096,.26,-.147)],.005)
-    for i in range(3):
-        sweep('Waist pleat',refs['body'],0x174c87,[(r*.228,.093+.019*i,.008,.12),(r*.206,.067+.023*i,.101),(r*.131,.054+.028*i,.164,.05)],.009)
+    sweep('Sailor seam',chest,cream,[(r*.181,.259,.18),(r*.199,.371,.174),(r*.183,.443,.158),(r*.129,.498,.133)],.004)
     for s in [-1,1]:
       for j in range(2):
         sweep('Wheel hub',deck,0xff8739,[(r*.185,-.057+(.022+.009*j)*cos(i*pi/12),.335*s+(.022+.009*j)*sin(i*pi/12)) for i in range(25)],.0025)
 Path('dist/detail.json').write_text(json.dumps(parts))
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('dist/Sora-v4.1.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('dist/Sora-v4.2.blend').resolve()),compress=True)
 print(len(parts),'Blender parts',len(rig.bones),'bones')

@@ -5,7 +5,7 @@ export function sculpt(){
  const rider=group(scene),body=group(rider)
  const joint=(p,name)=>{const b=new T.Bone();b.name=name;p.add(b);return b}
  const head=joint(body,'Head'),deck=joint(rider,'Skateboard')
- const navy=0x181d3c,shadow=0x24213d,hair=0x191939,skin=0xffac85,red=0x101f48,bright=0xff6831,cream=0xfff4cf,teal=0x12d4c8
+ const navy=0x181d3c,shadow=0x24213d,hair=0x231c31,skin=0xffac85,red=0x101f48,bright=0xff6831,cream=0xfff4cf,teal=0x12d4c8
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,20,14),mats={}
  function part(parent,geo,c,x,y,z,w,h,d){
   const material=mats[c]??=new T.MeshLambertMaterial({color:c,flatShading:true})
@@ -33,7 +33,7 @@ export function sculpt(){
  }
  const snow=0xfff6eb,blue=0x12375e,orange=0x126099,yellow=0xffc83c
  // Weighted lumbar / upper spine joint for the loose windbreaker.
- const jacket=loft(body,orange,[[-.035,.181,.142],[.01,.224,.177],[.054,.244,.188],[.085,.232,.176],[.115,.245,.17],[.23,.203,.144],[.34,.229,.166,-.016],[.409,.255,.147],[.457,.247,.132],[.51,.139,.1]])
+ const jacket=loft(body,snow,[[-.035,.181,.142],[.01,.224,.177],[.054,.244,.188],[.085,.232,.176],[.115,.245,.17],[.23,.203,.144],[.34,.229,.166,-.016],[.409,.255,.147],[.457,.247,.132],[.51,.139,.1]])
  const geo=jacket.geometry,weights=[],joints=[]
  for(let i=0;i<geo.attributes.position.count;i++){
   const f=clamp((geo.attributes.position.getY(i)-.06)/.33,0,1)
@@ -49,23 +49,35 @@ export function sculpt(){
  const upper=group(spine);upper.position.y=-.21;upper.add(head)
  loft(upper,snow,[[.375,.248,.16],[.411,.273,.161],[.467,.24,.14],[.512,.139,.11]])
  loft(upper,skin,[[.47,.082,.08],[.635,.071,.074]])
- const hood=loft(upper,red,[[.296,.06,.039,.168],[.34,.17,.071,.144],[.431,.228,.091,.106],[.506,.18,.165,.066],[.55,.146,.147,.043]])
- band(upper,navy,.512,.164,.164,.031)
- for(const r of [-1,1]){
-  for(let j=0;j<10;j++)box(upper,snow,r*(.166+.002*j),.107+.021*j,.097,.009,.014,.014)
-  oval(upper,yellow,r*.089,.49,-.112,.031,.031,.018)
+ // Sailor collar, white braid, enamel buttons and a tied school ribbon.
+ const marine=0x17254a,crimson=0xd32948
+ loft(upper,marine,[[.216,.187,.013,.16],[.31,.205,.022,.147],[.434,.239,.046,.12],[.476,.202,.097,.06],[.515,.114,.131,.012]])
+ for(const y of [.235,.261]){
+  box(upper,snow,0,y,.176,.353,.009,.006)
+  for(const r of [-1,1])box(upper,snow,r*(.171-(y-.235)),y+.083,.176,.009,.17,.006).rotation.z=-r*.095
  }
- const crest=group(upper);crest.position.set(.017,.196,.205)
- loft(crest,navy,[[-.129,.146,.04],[-.084,.181,.065],[.075,.176,.068],[.121,.14,.044]])
- band(crest,0xff6329,.069,.178,.07,.016)
- for(let i=-3;i<=3;i++)box(crest,cream,i*.026,-.094,.06,.012,.006,.007)
- box(crest,yellow,.147,.053,.055,.019,.059,.014)
- crest.rotation.z=.158
- const badge=group(crest);badge.position.z=.067
- oval(badge,navy,0,0,0,.243,.202,.042)
- oval(badge,snow,0,.004,.014,.218,.177,.026)
- oval(badge,orange,.014,.019,.027,.098,.098,.008)
- for(let j=-4;j<=4;j++)box(badge,blue,j*.019,-.022+.012*Math.sin(.7*j),.035,.021,.033,.006)
+ for(const r of [-1,1]){
+  box(upper,marine,.104*r,.407,-.138,.096,.285,.044).rotation.set(.23,0,-r*.724)
+  for(const k of [0,1])box(upper,snow,(.114+.021*k)*r,.405-.016*k,-.164,.009,.268,.006).rotation.set(.23,0,-r*.724)
+ }
+ const bow=joint(upper,'Bow');bow.position.set(0,.351,-.19)
+ for(const r of [-1,1]){
+  oval(bow,crimson,.061*r,.004,0,.147,.09,.055).rotation.z=r*.34
+  oval(bow,0xff5661,.077*r,.024,-.018,.098,.019,.018).rotation.z=r*.34
+  box(bow,crimson,.046*r,-.079,0,.056,.166,.018).rotation.z=r*.34
+ }
+ oval(bow,0xbb1e40,0,0,-.028,.065,.067,.047)
+ for(let j=0;j<3;j++)oval(body,0xdab571,0,.104+.049*j,-.178+j*.01,.018,.018,.012)
+ const skirt=group(rider);skirt.name='PleatedSkirt'
+ skirt.position.y=.94;skirt.rotation.y=-.77
+ band(skirt,marine,-.047,.226,.18,.092)
+ for(let j=0;j<24;j++){
+  const a=j*Math.PI/12,fold=group(skirt);fold.rotation.y=a
+  const panel=loft(fold,j%2?0x273761:0x24345b,[[-.284,.057,.016,.313],[-.17,.047,.017,.26],[-.05,.039,.013,.215],[.014,.033,.012,.196]],8)
+  panel.rotation.y=.045
+  for(const y of [-.266,-.246])box(fold,0xc6d5f1,0,y,.328+(y+.266)*-.5,.096,.007,.006).rotation.y=.045
+ }
+ skirt.scale.z=.85
  head.position.set(0,.736,-.018)
  const profile=[[-.179,.034,.039,-.088],[-.139,.102,.108,-.048],[-.05,.154,.154,-.029],[.048,.168,.156,-.019],[.161,.109,.125],[.191,.02,.032]]
  loft(head,0xffc39f,profile,48)
@@ -108,10 +120,7 @@ export function sculpt(){
   decal(0xff927b,r*.093,-.085,0,.034,.009)
   for(let j=0;j<3;j++)decal(navy,r*(.102+j*.005),-.016+j*.005,4,.022,.005,.52*r)
   oval(head,hair,r*.144,-.088,-.115,.042,.224,.056).rotation.x=.25
-  oval(head,navy,r*.178,-.043,-.018,.084,.156,.143)
-  oval(head,cream,r*.206,-.043,-.018,.065,.129,.122)
-  oval(head,orange,r*.232,-.043,-.018,.028,.082,.08)
-  oval(head,yellow,r*.249,-.043,-.018,.013,.043,.04)
+  oval(head,skin,r*.153,-.064,-.025,.045,.091,.055)
   const bang=loft(head,hair,[[-.067,.005,.002,-.183,.13*r],[.029,.074,.027,-.172,.09*r],[.137,.079,.032,-.111,.067*r]])
  }
  oval(head,0xf8aa92,0,-.088,-.175,.017,.024,.015)
@@ -127,46 +136,17 @@ export function sculpt(){
    const x=r*(.135+.012*j)
    loft(head,[0x242344,0x453962,0x27213b][j],[[-.24+.026*j,.002,.002,-.096,x+r*.039],[-.125,.018,.023,-.121,x],[.014,.025,.039,-.117,x],[.114,.018,.038,-.086,x*.72]],12)
   }
-  for(let i=0;i<7;i++){
-   const a=i*.87
-   oval(head,navy,r*.229,-.043+.045*Math.sin(a),-.018+.045*Math.cos(a),.015,.009,.009)
-  }
   for(let j=0;j<3;j++)decal(0xff996c,r*(.085+.009*j),-.079-.003*j,1,.004,.012,-.4)
-  for(let j=0;j<7;j++)box(crest,0x63739a,.126*r,.052-.014*j,.049,.009,.006,.004)
-  const strap=box(upper,navy,r*.133,.359,.163,.046,.312,.038)
-  strap.rotation.z=-r*.35
-  box(upper,yellow,.183*r,.387,.169,.043,.043,.042)
-  for(let j=0;j<5;j++)box(upper,cream,.174*r,.383+.018*j,.175,.023,.006,.006)
  }
- for(let j=-6;j<=6;j++){
-  const x=j*.023
-  box(upper,blue,x,.017,.178-.95*x*x,.014,.052,.007)
-  box(body,cream,x,.104,-.172+.95*x*x,.012,.006,.005)
+ const bob=joint(head,'Bob');bob.position.set(0,.028,.006)
+ for(let i=-10;i<=10;i++){
+  const a=i*.207,g=group(bob);g.rotation.y=a
+  const len=.241+.014*Math.sin(i*2.5)-.031*Math.abs(i/10)
+  loft(g,[0x322436,0x392b43,0x2a2037,0x372940][(i+12)%4],[
+   [-len,.017,.008,.144],[-len+.024,.033,.019,.174],[-.158,.04,.028,.19],[-.047,.045,.031,.192],[.064,.046,.033,.172],[.145,.035,.032,.108],[.193,.018,.017,.012]],12)
+  loft(g,0x63485e,[[-.049,.001,.002,.223],[-.018+.009*Math.sin(i),.018,.002,.224],[.012,.002,.002,.218]],8)
  }
- for(let i=0;i<14;i++)box(body,blue,0,.126+i*.016,-.158-.013*Math.cos(i*.39),.012,.011,.017)
- // Rolled sports visor and a tied, layered ponytail.
- band(head,0xf65727,.084,.208,.211,.043)
- band(head,blue,.092,.21,.213,.012)
- oval(head,0xf95832,0,.102,-.174,.398,.03,.31)
- for(let j=-7;j<=7;j++){
-  const angle=.157*j
-  oval(head,cream,Math.sin(angle)*.208,.113,-Math.cos(angle)*.211,.006,.006,.006)
- }
- for(let j=-1;j<=1;j++)box(head,cream,.019*j,.102,-.215,.012,.034,.008).rotation.z=-.41
- const pony=joint(head,'Ponytail');pony.position.set(.005,.149,.163)
- oval(pony,0xf8502d,0,.026,.036,.17,.145,.175)
- for(const r of [-1,1]){
-  oval(pony,0xff6230,r*.112,.021,.075,.245,.112,.063).rotation.z=r*.44
-  oval(pony,yellow,r*.097,.025,.113,.144,.043,.017).rotation.z=r*.44
- }
- const tails=[]
- for(let i=-3;i<=3;i++){
-  const l=.62+.085*Math.cos(i*2),r=i/3
-  const strand=loft(pony,[0x221e39,0x403055,0x312344][(i+3)%3],[[-l,.004,.005,.38,.14*r],[-.35,.042,.04,.307,.113*r],[-.175,.071,.058,.256,.092*r],[-.03,.075,.072,.18,.065*r],[.07,.057,.08,.112,.039*r],[.079,.031,.032,.039]],10)
-  strand.geometry.translate(0,-.075,-.067);strand.position.set(0,.075,.067);tails.push(strand)
- }
- const scarf=joint(upper,'Ribbon');scarf.position.set(-.193,.48,.15)
- for(let i=0;i<2;i++)loft(scarf,i?yellow:0xff4c24,[[-.47+i*.09,.021,.006,.172,-.134-i*.083],[-.32,.039,.009,.094,-.16-i*.032],[-.14,.032,.006,.062,-.074],[0,.034,.01,0]])
+ for(const j of [0,1])box(head,0xffb855,.161,.015+j*.024,-.127,.081,.011,.012).rotation.set(0,-.65,.32)
  deck.position.y=.106
  function deckProfile(c,y,thick,w){
   const b=loft(deck,c,[[-.553,.013,thick,.066],[-.535,.086,thick,.061],[-.47,.134,thick,.029],[-.37,.142,thick],[.37,.142,thick],[.47,.134,thick,.029],[.535,.086,thick,.061],[.553,.013,thick,.066]],20)
@@ -213,14 +193,14 @@ export function sculpt(){
   }
   const segment=(col,rows)=>loft(rider,col,rows.map(([y,w])=>[y,w,w*.93]),12)
   const thigh=segment(navy,[[-.54,.104],[-.39,.126],[-.21,.119],[.12,.108],[.27,.122],[.38,.106],[.51,.086]])
-  const calf=segment(0x283761,[[-.55,.081],[-.31,.09],[-.1,.089],[.31,.066],[.52,.061]])
+  const calf=segment(0x25223d,[[-.55,.081],[-.31,.09],[-.1,.089],[.31,.066],[.52,.061]])
   const upperArm=segment(snow,[[-.55,.067],[-.37,.107],[.18,.094],[.37,.109],[.54,.084]])
-  const arm=segment(orange,[[-.55,.089],[-.31,.101],[.22,.089],[.39,.094],[.55,.058]])
+  const arm=segment(snow,[[-.55,.089],[-.31,.101],[.22,.089],[.39,.094],[.55,.058]])
   return {r,foot,thigh,knee:oval(rider,navy,0,0,0,.175,.171,.171),calf,sock:tube(rider,cream,0,0,0,.058,.074,1),stripe:tube(rider,red,0,0,0,.073,.077,1),
    upper:upperArm,elbow:oval(rider,blue,0,0,0,.181,.19,.171),arm,glove:oval(rider,navy,0,0,0,.116,.161,.116),cuff:tube(rider,navy,0,0,0,.061,.073,1)}
  })
 
- pelvis.name='Hips';spine.name='Spine';rider.name='Sora';head.name='Head';deck.name='Skateboard';coat.name='Windbreaker'
+ pelvis.name='Hips';spine.name='Spine';rider.name='Sora';head.name='Head';deck.name='Skateboard';coat.name='SailorBlouse'
  // Rigid joint groups for the limbs, with blended torso weights.
  for(const l of sides){
   const r=l.r
@@ -231,20 +211,14 @@ export function sculpt(){
    bone.name=(r>0?'R':'L')+'_'+key
    rider.add(bone);bone.add(section);l[key]=bone
   }
-  band(l.calf,0xf75725,.28,.078,.078,.05)
+  band(l.calf,navy,.28,.078,.078,.05)
   band(l.upper,blue,-.31,.11,.11,.099)
-  band(l.upper,yellow,-.34,.111,.112,.036)
+  band(l.upper,snow,-.34,.111,.112,.036)
   band(l.thigh,0x454d78,-.04,.123,.126,.09)
   band(l.arm,cream,.138,.094,.096,.084)
-  for(let i=0;i<4;i++)box(l.thigh,teal,.104,.12*i-.23,.044,.018,.082,.016)
-  for(let j=0;j<4;j++){
-   box(l.upper,orange,.04*r,.095*j-.12,.087,.068,.042,.018).rotation.z=.22
-   box(l.arm,snow,.055*r,.1*j-.32,.073,.023,.061,.02)
-  }
-  band(l.calf,cream,.36,.074,.074,.041)
-  band(l.thigh,blue,.16,.119,.12,.066)
-  box(l.thigh,blue,r*.102,-.21,.03,.06,.31,.161)
-  box(l.thigh,orange,r*.135,-.13,.03,.008,.041,.164)
+  band(l.arm,marine,.295,.099,.099,.164)
+  for(const y of [.318,.37])band(l.arm,snow,y,.101,.101,.024)
+  band(l.thigh,0x202442,-.25,.129,.129,.236)
   const hip=Vec(r*.097,.87,r*.107),heel=Vec(.05*r,.2,r*.279),knee=Vec(.192,.542,r*.25)
   l.foot.position.copy(heel);l.foot.rotation.y=r===1?-.21:.84
   link(l.thigh,hip,knee);l.knee.position.copy(knee);link(l.calf,knee,heel)
@@ -254,5 +228,5 @@ export function sculpt(){
   link(l.upper,shoulder,elbow);link(l.arm,elbow,hand);link(l.cuff,hand,hand.clone().lerp(elbow,.19))
  }
  body.position.y=.94;body.rotation.y=-.77;head.rotation.y=.7
- return {rider,body,head,deck,spine,tails,windLocks,wheels,pony,scarf,sides}
+ return {rider,body,head,deck,spine,skirt,windLocks,wheels,bob,bow,sides}
 }

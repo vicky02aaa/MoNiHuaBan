@@ -1,4 +1,4 @@
-# 疾速滑行 · 夏日疾驰 v4.1
+# 疾速滑行 · 夏日疾驰 v4.2
 
 用支持 WebGL 2 的桌面浏览器打开单文件游戏。按 W 出发，A/D 或左右方向键转向，S 刹车，Shift 点按蹬一次、按住连续蹬地。Esc 暂停，Backspace 重新挑战。实时演示使用固定种子和自动按键，左下角显示当前帧率。
 
@@ -28,6 +28,8 @@ node --expose-gc --experimental-test-isolation=none --test tests/*.mjs
 
 ## 骨骼与动作
 
-sculpt.mjs 生成基础几何体。atelier.py 在 Blender 5.3 中建立 20 骨绑定和 76 个细节部件，保存 dist/Sora-v4.1.blend 和游戏细节数据。pack-model.mjs 将细节和基础模型打包为 18 关节的 Resources/Sora.glb。编辑版额外包含 Root 和 Neck。游戏通过 src/scene.js 实时解算肘膝和抓板位置，工程未烘焙动作片段。修改生成脚本可重建模型，直接在 Blender 里修改后通用导出会丢失自定义绑定表。
+sculpt.mjs 生成基础几何体。atelier.py 在 Blender 5.3 中建立 20 骨绑定和 54 个细节部件，保存 dist/Sora-v4.2.blend 和游戏细节数据。pack-model.mjs 将细节和基础模型打包为 18 关节的 Resources/Sora.glb。编辑版额外包含 Root 和 Neck。游戏通过 src/scene.js 实时解算肘膝和抓板位置，工程未烘焙动作片段。修改生成脚本可重建模型，直接在 Blender 里修改后通用导出会丢失自定义绑定表。
 
 按参考视频 1 的抓板及上杆段设计侧绕和伸臂，按视频 2 的高速及横滑段调整低机位和侧倾。运行 tests/pose.mjs 检查投影、手脚接触与镜头倾角。
+
+短发和领结分别由 Bob、Bow 骨骼驱动。贴墙复测网页从 258 米自动开始，315 米后循环。tests/wall.mjs 用真实街道网格检查镜头到头、脊柱和滑板的视线。

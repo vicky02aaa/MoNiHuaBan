@@ -35,7 +35,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#0b356654');dark.addColorStop(1,'#0b356600')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('夏 日 疾 驰   /   4.1',91,43,16,light,'left',true,true)
+  text('夏 日 疾 驰   /   4.2',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -73,7 +73,7 @@ export function overlay(canvas){
   }else{
    const q=g.prompt()
    if(q){
-    let x=mid+245,y=h*.43,k=q.key.split('').map(a=>a===' '?'空格':a==='j'?'左键':'右键').join(' + ')
+    let x=q.type==='wall'?Math.max(110,mid-365):mid+245,y=h*.43,k=q.key.split('').map(a=>a===' '?'空格':a==='j'?'左键':'右键').join(' + ')
     round(x,y,48,'#0d2547ec')
     c.strokeStyle='#ffffffaa';c.lineWidth=2;c.beginPath();c.arc(x,y,48,0,7);c.stroke()
     c.strokeStyle=q.delta<.3?gold:mint;c.lineWidth=5;c.beginPath();c.arc(x,y,48+q.delta*24,0,7);c.stroke()

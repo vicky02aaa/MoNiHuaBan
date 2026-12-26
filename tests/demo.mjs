@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Ride} from '../src/ride.js'
 test('real-time edition auto-rides past 638m and pauses and resumes',()=>{
- const page=readFileSync('dist/疾速滑行-v4.1-实时演示.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v4.2-实时演示.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -15,4 +15,24 @@ test('real-time edition auto-rides past 638m and pauses and resumes',()=>{
  events.keydown({key:'Escape',preventDefault(){}});play(30);assert(g.z>z);assert(g.keys.has('w'))
  play(2520);assert(g.z>638&&g.hit>=11&&!g.falls)
  console.log({meters:g.z,hits:g.hit,draws})
+})
+
+test('wall replay enters and exits twice',()=>{
+ const page=readFileSync('dist/疾速滑行-v4.2-贴墙复测.html','utf8')
+ assert(page.includes('<title>实时演示'))
+ const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
+ let next,clock=0,draws=0
+ const events={},canvas={getContext(){return {save(){},restore(){},setTransform(){},scale(){},fillRect(){},fillText(){}}}}
+ const run=new Function('T','Ride','view','overlay','location','document','window','performance','requestAnimationFrame','addEventListener','sea','hud','innerWidth','innerHeight','devicePixelRatio',code.replace('await window.renderTest.start','window.renderTest.start')+';return game')
+ const g=run({},Ride,()=>({resize(){},draw(){draws++}}),()=>()=>{},{hash:''},{title:'实时演示',getElementById:()=>({})},{},{now:()=>0},fn=>next=fn,(k,fn)=>events[k]=fn,canvas,canvas,1280,720,1)
+ const play=n=>{for(let i=0;i<n;i++){clock+=1000/60;next(clock)}}
+ let entries=0,exits=0
+ for(let i=0;i<600;i++){
+  const riding=!!g.grind
+  play(1)
+  if(!riding&&g.grind)entries++
+  if(riding&&!g.grind&&g.air)exits++
+  assert(!g.falls)
+ }
+ assert(entries>=2&&exits>=2)
 })
