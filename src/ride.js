@@ -81,7 +81,7 @@ export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0){
   this.route=makeRoute(seed)
   this.distance=0
-  this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
+  this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
   this.nextBlock=8
@@ -119,13 +119,20 @@ export class Ride{
   this.flash=.24
  }
  lock(){this.bank+=this.combo;this.combo=this.count=0}
- pause(){this.keys.clear();this.charge=0;this.paused=true}
+ canStroke(){return !this.air&&!this.grind&&!this.slide&&!this.charge&&!this.keys.has('s')}
+ beginStroke(){
+  if(!this.stroke&&this.canStroke()){
+   this.stroke=.00001;this.strokes++;this.kick=0
+  }
+ }
+ pause(){this.stroke=this.impulse=0;this.keys.clear();this.charge=0;this.paused=true}
  press(k){
   if(k==='backspace'){Object.assign(this,new Ride());return}
   if(k==='escape'){if(this.paused)this.paused=false;else if(this.started)this.pause();return}
   if(this.fail||this.paused||this.keys.has(k))return
   this.keys.add(k)
-  if(k==='w')this.started=true
+  if(k==='w'||k==='shift')this.started=true
+  if(k==='shift'){this.beginStroke();return}
   if(!this.started)return
   let q=this.prompt()
   if(q&&q.delta<=.315&&[...q.key].includes(k)&&[...q.key].every(c=>this.keys.has(c))){
@@ -160,11 +167,11 @@ export class Ride{
   }
  }
  launch(type,vy,q){
-  this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.charge=0
+  this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.charge=0
   this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
  crash(msg){
-  this.falls++;this.turn=this.lean=this.manual=0;this.fail=.92;const driving=this.keys.has("w");this.keys.clear();if(driving)this.keys.add("w");this.combo=this.count=this.charge=this.slide=0
+  this.stroke=this.impulse=0;this.falls++;this.turn=this.lean=this.manual=0;this.fail=.92;const driving=this.keys.has("w");this.keys.clear();if(driving)this.keys.add("w");this.combo=this.count=this.charge=this.slide=0
   this.grind=this.action=null;this.vx=this.vy=this.y=0;this.air=false;this.say(msg,'摔倒',1.28)
  }
  step(dt){
@@ -186,11 +193,20 @@ export class Ride{
   this.scrape=Math.max(0,this.scrape-dt);this.pop=Math.max(0,this.pop-dt)
   this.manual=dir?1.08:Math.max(0,this.manual-dt)
   this.brake=smooth(this.brake,input('s'),13)
+  if(!this.canStroke())this.stroke=0
+  else if(input('shift'))this.beginStroke()
+  if(this.stroke){
+   this.stroke+=dt*(1.52+this.v*.012)
+   if(this.stroke>=1)this.stroke=0
+  }
+  const contact=clamp((this.stroke-.24)/.38,0,1)
+  this.impulse=Math.sin(contact*Math.PI)**2
+  const boost=this.impulse*34*clamp(1-(this.v/26)**2,.1,1)
   const push=input('w')&&!input('s')&&!this.air&&!this.grind&&!this.slide
   this.kick=push?(this.kick+dt*(1.54+this.v*.022))%1:0
   const thrust=push?(4.4+5.7*Math.max(0,Math.cos((this.kick-.21)*6.283)))*clamp(1.39-this.v*.038,.28,1):0
   const drag=.24+.0122*this.v*this.v+Math.abs(this.turn)*.9
-  const force=9.81*grade+thrust-drag-this.brake*14-(this.slide?5.8:0)
+  const force=9.81*grade+thrust+boost-drag-this.brake*14-(this.slide?5.8:0)
   this.v=clamp(this.v+(this.air?0:force)*dt,0,24)
   if(input("s")&&!this.air&&this.v<.04)this.v=0
   this.z+=this.v*Math.cos(this.turn)*dt

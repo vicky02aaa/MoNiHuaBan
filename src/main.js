@@ -16,8 +16,8 @@ resize();addEventListener('resize',resize)
 const arrows={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
 for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
  if(ev==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey))return
- const k=arrows[e.key.toLowerCase()]||e.key.toLowerCase()
- if(!['w','s','a','d','j','k',' ','escape','backspace'].includes(k))return
+ const k=/^Key[WASDJK]$/.test(e.code)?e.code.slice(3).toLowerCase():arrows[e.key.toLowerCase()]||e.key.toLowerCase()
+ if(!['shift','w','s','a','d','j','k',' ','escape','backspace'].includes(k))return
  e.preventDefault()
  if(e.repeat)return
  if(demo&&k==='backspace'){Object.assign(game,new Ride(3101));return}
@@ -27,7 +27,7 @@ addEventListener('blur',()=>{game.keys.clear();if(game.started&&!window.renderTe
 function paint(time){
  if(game.bank>best){
   best=game.bank
-  if(!window.renderTest)try{localStorage.setItem('shiomi.endless.best',best)}catch{}
+  if(!window.renderTest&&!demo)try{localStorage.setItem('shiomi.endless.best',best)}catch{}
  }
  render.draw(game,time);ui(game,time,best)
 }
@@ -36,6 +36,9 @@ let prev=performance.now(),budget=0,frames=0,fps=0,origin=prev
 function playDemo(){
  if(game.paused)return
  if(!game.keys.has('w'))game.press('w')
+ const active=game.z>22&&game.z<85||game.z>189&&game.z<233||game.z>311&&game.z<358
+ if(active&&!game.keys.has('shift'))game.press('shift')
+ if(!active)game.release('shift')
  const q=game.prompt()
  if(q&&q.delta<.045){
   for(const k of q.key)game.press(k)

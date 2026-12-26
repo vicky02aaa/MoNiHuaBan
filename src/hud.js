@@ -35,7 +35,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#0b356654');dark.addColorStop(1,'#0b356600')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('潮 见 坂   /   2.0',91,43,16,light,'left',true,true)
+  text('潮 见 坂   /   3.0',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -51,13 +51,18 @@ export function overlay(canvas){
   bar(w-274,91,237,36,'#102641dd',7)
   text(g.route.label(g.z),w-254,110,15,mint)
   text(distance,w-47,110,20,light,'right',true)
+  if(g.stroke){
+   bar(w-208,143,170,29,ink,6)
+   text('SHIFT   蹬地  × '+g.strokes,w-120,158,15,g.impulse>.1?gold:mint,'center')
+   bar(w-208,172,170*g.stroke,4,gold,3)
+  }
   if(!g.started){
    let x=mid,y=h-138
    bar(x-144,y,288,55,ink,12);bar(x-144,y,9,55,mint,12)
    chip('W',x-109,y+12,41);text('按住蹬地出发',x-47,y+28,22)
    text('››',x+103+Math.sin(t*5)*3,y+26,28,gold,'center',true)
    bar(x-453,h-61,906,42,'#102641e8',9)
-   text('A / D   转向      S   刹车      空格   蓄力跳      J   翻板      K   横滑 / 抓板 / 磨杆      J + K   转体      Esc   暂停',x,h-39,16,light,'center')
+   text('Shift   蹬地加速      A / D   转向      S   刹车      空格   蓄力跳      J   翻板      K   横滑 / 抓板      J + K   转体',x,h-39,16,light,'center')
   }else if(g.paused){
    bar(0,0,w,h,'#061b36a0')
    bar(mid-234,h*.5-162,468,324,ink,23);bar(mid-213,h*.5-162,462,7,mint,1)
