@@ -1,0 +1,29 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from '../Resources/three.module.min.js'
+import {readFileSync} from 'node:fs'
+import * as ride from '../src/ride.js'
+test('all baked vertices and animated skeleton transforms stay finite',()=>{
+ const src=['world','scene'].map(n=>readFileSync('src/'+n+'.js','utf8').replace(/^export /gm,'').replace(/^import .*$/gm,'')).join('\n')
+ const document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>({addColorStop(){}})})})}
+ let scene,camera
+ const shader={...T,WebGLRenderer:class{render(s,c){scene=s;camera=c;s.updateMatrixWorld();c.updateMatrixWorld()}}}
+ const make=new Function('document',...Object.keys(ride),src+';return view')(document,...Object.values(ride))
+ const renderer=make(shader,{width:1280,height:720}),g=new ride.Ride()
+ renderer.draw(g,0)
+ for(const o of scene.children)if(o.isMesh){
+  assert(o.geometry.attributes.position.array.every(Number.isFinite),'invalid vertex in street mesh')
+  if(o.geometry.attributes.color)assert(o.geometry.attributes.color.array.every(Number.isFinite))
+ }
+ g.press('w')
+ for(let i=0;i<6000&&!g.done;i++){
+  let q=g.prompt();if(q&&q.delta<.08){for(let k of q.key)g.press(k);for(let k of q.key)g.release(k)}
+  g.step(1/120)
+  if(i%15===0){
+   renderer.draw(g,g.time)
+   assert(camera.projectionMatrix.elements.every(Number.isFinite))
+   scene.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite)))
+  }
+ }
+ assert(g.done)
+})

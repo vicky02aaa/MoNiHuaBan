@@ -91,7 +91,7 @@ export class Ride{
   this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
  crash(msg){
-  this.falls++;this.fail=.92;this.keys.clear();this.combo=this.count=this.charge=this.slide=0
+  this.falls++;this.fail=.92;const driving=this.keys.has("w");this.keys.clear();if(driving)this.keys.add("w");this.combo=this.count=this.charge=this.slide=0
   this.grind=this.action=null;this.vx=this.vy=this.y=0;this.air=false;this.say(msg,'摔倒',1.28)
  }
  step(dt){
@@ -101,7 +101,6 @@ export class Ride{
    this.fail=Math.max(0,this.fail-dt)
    if(!this.fail){
     this.z=Math.max(0,this.z-14);this.x=0;this.v=8;this.protected=1.05
-    if(this.failedIndex!=null){this.idx=this.failedIndex;this.failedIndex=null}
    }return
   }
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
@@ -118,6 +117,12 @@ export class Ride{
   this.vx+=((dir*7.8-this.vx)*(this.air?4:8))*dt
   this.x+=this.vx*dt
   if(this.grind||(!dir&&!this.air))this.x+=(target-this.x)*dt*(this.grind?11:2.8)
+  if(!this.grind&&!this.air){
+   for(const s of spots)if(s.len&&this.z>=s.z&&this.z<s.z+s.len){
+    const margin=s.type==='ledge'?.79:.5
+    if(Math.abs(this.x-s.x)<margin)this.x=s.x-Math.sign(s.x)*margin
+   }
+  }
   if(this.grind){
    const g=this.grind,f=clamp((this.z-g.z+2)/6,0,1)
    this.y=f*(g.type==='wall'?1.38:.78)

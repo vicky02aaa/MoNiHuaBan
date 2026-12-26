@@ -36,3 +36,10 @@ test('timing classes, manual air movement and assisted finish without tricks',()
  const g=ride();g.z=51;g.press(' ');g.release(' ');g.press('j');g.press('k');assert.equal(g.action.type,'spin')
  const r=ride();run(r,120*55);assert(r.done);assert.equal(r.hit,0)
 })
+test('missed ledges do not send the skater through solid geometry',()=>{
+ const g=ride(),s=spots.find(s=>s.type==='ledge');g.idx=spots.indexOf(s);g.z=s.z-6;g.x=s.x;g.v=19
+ run(g,43);assert(g.z>s.z);assert(Math.abs(g.x-s.x)>.68)
+})
+test('falling does not discard a physically held acceleration key',()=>{
+ const g=ride();g.crash('test');run(g,125);assert(g.keys.has('w'))
+})
