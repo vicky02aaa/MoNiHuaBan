@@ -165,10 +165,18 @@ export function makeRoute(seed){
    [101,24,1.92,'断杆续接',.78,560]
   ].map(([start,len,x,name,h,base,arc])=>({z:b+start,len,x,name,h,base,arc,type:h<.7?'ledge':'rail',stair:true}))]
  }
- function roof(z){
-  if(z<640||z%1280<640||z%1280>753)return 0
-  const u=z%1280
-  return u<713?5.6*ease((u-675)/26):u>=733?3.5:0
+ // Bounds are in branch coordinates. Geometry and physics share the same spans.
+ const spans=[
+  {id:'ramp',start:675,end:701,left:-1.84,right:5,h:t=>5.6*ease(t)},
+  {id:'garage',start:701,end:713,left:-5,right:5,h:()=>5.6},
+  {id:'walk',start:713,end:733,left:-5,right:-1.25,h:t=>5.6-2.1*ease(t)},
+  {id:'terrace',start:733,end:753,left:-5,right:5,h:()=>3.5},
+  {id:'awning',start:759,end:777,left:-.95,right:4.9,h:()=>2.85}
+ ]
+ const span=z=>spans.find(s=>z%1280>=s.start&&z%1280<s.end)
+ function roof(z,x=0){
+  const s=span(z)
+  return !s||x<s.left||x>s.right?0:s.h((z%1280-s.start)/(s.end-s.start))
  }
  function light(z){
   const u=z%1600
@@ -176,7 +184,7 @@ export function makeRoute(seed){
   const night=ease((u-580)/190)*(1-ease((u-1250)/200))
   return {dusk,night}
  }
- return {roof,light,stairs,street,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ return {roof,span,light,stairs,street,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -402,6 +410,7 @@ export class Ride{
  }
  launch(type,vy,q){
   this.leap=this.coast&&this.roof>=5&&vy>0
+  this.toAwning=this.coast&&this.roof===3.5&&vy>0
   this.fromRail=null
   this.balanceTime=0;this.land=0;this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
@@ -469,6 +478,7 @@ export class Ride{
   const desired=this.grind?0:dir?angle:Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
   this.turn=smooth(this.turn,desired,this.air?9.8:dir?12.8:8.7)
   this.vx=this.v*Math.sin(this.turn)
+  const previousX=this.x
   this.x+=this.vx*dt
   if(this.grind){
    const r=this.grind
@@ -478,7 +488,7 @@ export class Ride{
   if(!this.coast&&this.spots.some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
    if(this.x< -3.8){this.x=-3.8;this.vx=Math.max(0,this.vx);this.turn=Math.max(0,this.turn)}
   }
-  if(surface.joined&&!this.grind&&this.manualLine){
+  if(surface.joined&&!this.grind&&this.manualLine&&this.y<.15){
    const worldX=this.x+(this.coast?surface.gap:0)
    const opening=this.route.fork(this.z+.05)>surface.gap
    const chooseRight=!this.coast&&(opening||worldX>4.65)&&worldX>Math.min(4.64,Math.max(1.6,surface.gap*.5+.24))
@@ -509,8 +519,25 @@ export class Ride{
     if(Math.abs(this.x-s.x)<margin)this.x=s.x-Math.sign(s.x)*margin
    }
   }
-  const deck=this.coast?this.route.roof(this.z):0
-  const surfaceY=deck<=this.y+(this.z%1280<713?.12:0)?deck:0
+  const span=this.coast&&this.route.span(this.z)
+  const stationZ=this.z%1280
+  // Keep airborne height relative to the moving ramp, just as on downhill roads.
+  if(span?.id==='ramp'){
+   const top=span.h((stationZ-span.start)/(span.end-span.start))
+   if(previousX>=span.left&&this.x>=span.left&&this.air){
+    this.y+=top-this.route.roof(old,previousX)
+   }else if(previousX<span.left&&this.y+.12<top){
+    this.x=Math.min(this.x,span.left-.34)
+    if(this.turn>0)this.turn=this.vx=0
+   }
+  }
+  const deck=span?this.route.roof(this.z,this.x):0
+  const surfaceY=deck<=this.y+(!this.air?.12:.001)?deck:0
+  // Reserve headroom on the approach to a covered lane, not alongside it.
+  if(this.coast&&stationZ>726&&stationZ<777&&this.air&&this.y<1.35&&this.vy>0){
+   const clearance=stationZ<753?1.32:this.x>=-.95?.79:Infinity
+   if(this.y>=clearance){this.vy=0;this.lift=0}
+  }
   this.roof=surfaceY
   if(this.grind){
    const g=this.grind,f=clamp((this.z-g.z+2)/6,0,1)
@@ -538,6 +565,8 @@ export class Ride{
    this.vy-=14*dt;this.y+=this.vy*dt
    if(this.y<=surfaceY&&this.vy<=0){
     const transfer=surfaceY===3.5&&this.leap
+    const awning=surfaceY===2.85&&this.toAwning
+    this.toAwning=false
     this.leap=false
     this.impact=this.land=clamp(.12-this.vy*.019,.17,.32)
     this.y=surfaceY;this.vy=0;this.air=false
@@ -549,6 +578,7 @@ export class Ride{
      if(a.q.len&&a.type!=='jump')this.award(free[a.type],a.type==='tre'?560:230,'Clean')
     }
     else if(this.v>=3)this.award(a.type==='spin'&&Math.abs(a.turns)===1?'转体 360°':a.type==='grab'&&a.direction?'侧抓板':free[a.type],a.type==='jump'?75:a.type==='tre'?560:a.type==='spin'?380:230,a.t<a.duration?'Sketchy':'Clean')
+    if(awning)this.award('雨棚落板',690,'Perfect',true)
     if(transfer){this.award('跨层飞跃',820,'Perfect',true);this.v=Math.min(24,this.v+2.6)}
     this.action=null
    }

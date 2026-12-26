@@ -865,38 +865,86 @@ export function buildWorld(T,scene){
       }
      }
      if(z%6===0)path(offset,.014,z,.12,.024,1.9,0x97fff3)
-     const roof=route.roof(z),u=z%1280
-     if(roof){
-      const grade=road,upper=u<713,col=upper?0xff9134:0x55fff0
-      road=d=>grade(d)+route.roof(Math.min(upper?712.99:752.99,Math.max(upper?675:733,d)))
-      path(offset,-.19,z,10.17,.38,2.007,0x424660)
-      path(offset,-.025,z,10.16,.05,2.005,0x80637d)
-      for(const r of [-1,1]){
-       path(offset+r*4.63,.022,z,.15,.033,2.01,col)
-       path(offset+r*5,.16,z,.17,.34,2.01,0x243651)
-       path(offset+r*5,.343,z,.18,.035,2.01,col)
-       if(u===734||u===752){
-        path(offset+r*4.75,1.85,z,.112,3.7,.119,col)
-        path(offset+r*4.75,3.69,z,.28,.24,.28,0xfff1c2)
+     const u=z%1280,span=route.span(z)
+     const mint=0x4ef8dc,orange=0xff9134,pink=0xff5489,steel=0x213658
+     if(u===668){
+      sign(center(z)+offset-3,road(z)+3.9,z,3.51,.92,'←  滨街','#157c87')
+      sign(center(z)+offset+1.55,road(z)+3.9,z,5.2,.92,'P   停车楼   ↑','#bc542d')
+     }
+     if(span){
+      const grade=road,{left,right,id,start:a,end:b}=span
+      const walk=id==='walk',awning=id==='awning',terrace=id==='terrace'
+      const color=awning?pink:walk||terrace?mint:orange
+      const mid=offset+(left+right)/2,width=right-left
+      // Evaluate in the current 1280 m tile. Clamp both ends at each deck seam.
+      road=d=>grade(d)+span.h(clamp((u+d-z-a)/(b-a),0,1))
+      path(mid,-.147,z,width,.284,2.008,steel)
+      path(mid,-.031,z,width,.062,2.006,walk?0x397488:terrace?0x397372:0x515670)
+      if(awning){
+       for(let j=0;j<12;j++){
+        const x=offset+left+width*(j+.5)/12
+        path(x,.008,z,width/12,.017,2.012,j%2?0xff6482:0xffe1ae)
+        if(u===776)path(x,-.13,z+.94,width/12,.29,.12,j%2?pink:white)
        }
-       if(u%6===0)path(offset+r*4.97,-2.96,z,.22,5.92,.29,0x263554)
-       if(u>=704&&u<=712||u===734||u===736)
-        shape(cube,offset+r*.49,.03,z,.25,.035,1.32,col,0,r*.84,0,true)
       }
-      if(u===712||u===734)path(offset,.03,z,9.18,.037,.22,col)
+      for(const side of [-1,1]){
+       const x=mid+side*(width*.5-.122)
+       path(x,.013,z,.19,.028,2.015,color)
+       path(x,-.175,z,.26,.072,2.02,color)
+       if(walk){
+        path(x,.04,z,.28,.082,2.01,steel)
+        path(x,-.31,z,.31,.058,2.01,white)
+        if(side<0){
+         path(x,.53,z,.082,1.05,.077,steel)
+         path(x,1.05,z,.088,.083,2.01,mint)
+        }
+       }
+       if(!walk&&!awning&&u%4===0)path(x-side*.45,-.306,z,.56,.024,.36,0xfff1af)
+       if(u>=702&&u<=712||u>=740&&u<=752){
+        const lane=u>=740?.55:.35
+        shape(cube,offset+lane+side*.42,.033,z,.22,.028,1.19,color,0,side*.8,0,true)
+       }
+      }
+      if(terrace||id==='garage'){
+       if(u%4===0)path(offset+3.64,.013,z,2.38,.022,.105,white)
+       if(u%4===2)path(offset-3.72,.013,z,2.29,.022,.104,white)
+      }
+      if(u===712||u===752||u===734||u===760)path(mid,.038,z,width,.022,.232,color)
+      if(u===706)sign(center(z)+offset-3.12,road(z)+3.82,z,3.29,.75,'连廊  ↖','#167c83')
       road=grade
      }
-     if(u>=682&&u<=754){
-      for(const side of [-1,1]){
-       const x=offset+side*6.4
-       path(x,-1.1,z,2.1,7,2.017,0x333854)
-       for(const h of [.51,1.78])path(x-side*1.06,h,z,.11,.72,1.62,z%8?0xffcb7e:0x447298)
-       path(x,2.47,z,2.34,.17,2.015,0x6394a7)
-       if(u%10===0){
-        path(x,4.23,z,.09,3.58,.09,0x455375)
-        path(x-side*.48,6,z,1.09,.11,.13,0xffffcc)
+     if(u>=680&&u<=752){
+      // Open parking bays: vehicles sit beyond the playable street width.
+      const x=offset+8.21
+      path(x,-2.84,z,5.79,5.59,2.01,steel)
+      for(const level of [0,2.8,5.6]){
+       path(x,level-.166,z,5.89,.32,2.014,0x344364)
+       path(x-2.953,level-.104,z,.048,.104,2.014,level===5.6?orange:mint)
+       if(u%6===0){
+        path(x-2.66,level+1.22,z,.29,2.61,.31,steel)
+        path(x-2.67,level+.56,z,.31,.22,.33,orange)
+        path(x-1.68,level+2.39,z,1.94,.056,.13,white)
+       }
+       if(u%12===2&&Math.floor(u/12)%3===level/2.8){
+        const cab=fleet.get(level===2.8?'taxi':'sedan').clone()
+        cab.position.set(center(z)+x,road(z)+level+.09-target.position.y,-z-target.position.z)
+        cab.rotation.y=Math.PI/2
+        cab.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()})
+        target.add(cab)
        }
       }
+      if(u%18===6)sign(center(z)+x-2.78,road(z)+6.91,z,1.29,1.16,'P','#145798')
+      if(u>=694&&u<=744){
+       path(offset-6.54,-1.3,z,2.5,7.2,2.015,0x374065)
+       path(offset-5.25,1.34,z,.11,1.01,1.66,u%6?0xffbe7a:0x457ea2)
+       path(offset-6.5,2.35,z,2.68,.16,2.012,0x53919e)
+      }
+     }
+     if(u>=756&&u<=776){
+      path(offset+6.36,-.78,z,2.53,7.47,2.018,0x392746)
+      path(offset+5.07,1.37,z,.066,2.24,1.88,0xffbc81)
+      path(offset+5.05,2.77,z,.19,.16,2.012,pink)
+      if(u===764)sign(center(z)+offset+5.86,road(z)+4.1,z,3.24,.82,'花  茶  屋','#bc365f')
      }
      center=mainCenter
     }

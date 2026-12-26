@@ -127,8 +127,8 @@ function playDemo(){
   const {z,coast,air,action}=game
   const error=(coast?0:3.6)-game.x-game.vx*.1
   for(const [k,sign] of [['a',-1],['d',1]])if(sign*error>.12)game.press(k);else game.release(k)
-  if(coast&&z>710&&z<712&&!air){game.press(' ');game.press('j');game.release('j')}
-  if(z>715)game.release(' ')
+  if(coast&&(z>710&&z<712||z>747&&z<749&&game.roof===3.5)&&!air){game.press(' ');game.press('j');game.release('j')}
+  if(z>715&&z<747||z>751)game.release(' ')
   if(air&&action.type==='heel'&&action.t>.42){game.press('k');game.release('k')}
  }else if(game.z>=154){
   game.release('a');game.release('d')

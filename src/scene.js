@@ -53,6 +53,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  stitch(sling,0xffc582,.005,[[-.135,.016,.235],[-.07,.04,.264],[0,.046,.275],[.085,.038,.261],[.13,.019,.239]])
  detail(sling,0xffbc57,.085,.016,.277,.008,.023,.005)
  flower(sling,-.045,-.014,.283,.022,0)
+ // Rounded flap, double edge seam and brass clasp on the moving pack.
+ detail(sling,0x12384b,0,.068,.241,.144,.081,.037)
+ detail(sling,0x31898c,0,.074,.245,.138,.073,.038)
+ stitch(sling,0xffd192,.004,[[-.115,.052,.265],[-.065,.023,.276],[0,.016,.281],[.065,.023,.276],[.115,.052,.265]])
+ detail(sling,0xf7a844,0,.012,.284,.024,.022,.009)
+ detail(sling,0x274057,0,.015,.293,.012,.01,.004)
  sling.scale.set(.85,.9,.92)
  for(const side of sides){
   // Local Y runs shoulder to elbow. Keep the original bone pivots and wrist guards.
@@ -83,6 +89,10 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   side.sock.scale.x=side.sock.scale.z=1.11
   side.stripe.scale.x=side.stripe.scale.z=1.12
   side.stripe.material=new T.MeshLambertMaterial({color:0x18bfae})
+  for(let i=0;i<4;i++){
+   const x=.016+i*.019
+   stitch(side.foot,0xfff1da,.0033,[[x,.044,-.038],[x+.01,.059,0],[x,.044,.038]])
+  }
   // Reinforced heel and contrast stitching on the skate shoes.
   for(const sign of [-1,1]){
    stitch(side.foot,0x57cfc2,.004,[[-.124,.008,sign*.047],[-.098,.027,sign*.059],[-.052,.032,sign*.069],[-.023,.015,sign*.076]])
@@ -139,6 +149,14 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   tint(0x127588,x,-.042,.022,.026,3)
   tint(0x6ae1c6,x,-.055,.017,.011,4)
   tint(0x132943,x,-.036,.013,.021,5)
+  for(let i=0;i<8;i++){
+   const a=.22+i*.385
+   tint(i%2?0x66ded3:0x3592a6,x+.018*Math.cos(a),-.042-.018*Math.sin(a),.0017,.0031,5)
+  }
+  for(let i=0;i<3;i++){
+   const a=r*(.105+i*.004)
+   stitch(head,ink,.0021,[[a,-.021,faceZ(a,-.021)-.008],[a+.008*r,-.014-i*.002,faceZ(a,-.021)-.008],[a+.011*r,-.01-i*.002,faceZ(a,-.021)-.006]])
+  }
   tint(0xffffff,x-.008,-.027,.008,.007,6)
   tint(0xe4fff6,x+.01,-.054,.004,.004,6)
   tint(0xffa491,r*.094,-.081,.024,.006,1,.19*r)
@@ -193,6 +211,13 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    const radius=.208+.014*Math.sin(t*3.1)-.008*taper*taper
    return [r*(radius*Math.cos(b)-.159),-t*(.294-j*.037),.104-radius*Math.sin(b)+t*t*.079]
   })
+ }
+ for(const r of [-1,1]){
+  for(let i=0;i<3;i++){
+   const a=r*(.47+.169*i)
+   stitch(bob,i===1?0xe89d79:0x99505b,.0018,[.22,.31,.42,.5,.6].map(t=>tuft(a,t,0)))
+  }
+  stitch(spine,0x1b4463,.004,[[r*.175,.206,-.127],[r*.176,.145,-.126],[r*.137,.058,-.143],[r*.105,-.045,-.146]])
  }
  flower(bob,.156,-.053,.179,.038,.82)
  flower(bob,.126,-.097,.214,.024,.59)
@@ -419,8 +444,10 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   // Catch the deck on descent before the torso has finished absorbing the jump.
   const loose=g.air?ease((lift-.09)/.44)*(1-ease((-g.vy-1)/3.7)):0
   const balance=gr?.type==='wall'?0:rail*(.11*Math.sin(t*6.7)+.086*dir)
+  const grip=grab?ease(arc*1.33):0
+  const extend=g.air?ease((-g.vy-1.3)/3.6)*(1-grip):0
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)*(1-hang)*(1-manual)
-  const bend=clamp(.08+.126*forward+.185*drive+.115*speed+.31*tuck+.092*rail+.147*hang+.105*Math.abs(dir)+load*1.19+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1,0,.73)
+  const bend=clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.31*tuck+.092*rail+.147*hang+.105*Math.abs(dir)+load*1.19+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1,0,.73)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=gr?.type==='wall'?1:0
   const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
@@ -441,7 +468,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   rider.position.set(x,y+.028,-g.z)
   rider.rotation.order='YXZ'
   const spinAngle=spin?phase*phase*(3-2*phase)*Math.PI*2*(a.turns??1):0
-  const rampPitch=g.roof&&!g.air&&g.z%1280<703?g.route.roof(g.z+1)-g.route.roof(g.z-1):0
+  const span=g.coast&&g.route.span(g.z)
+  const rampPitch=g.roof&&!g.air&&(span?.id==='ramp'||span?.id==='walk')?g.route.roof(g.z+1,g.x)-g.route.roof(g.z-1,g.x):0
   const slope=Math.atan((road(g.z+1)-road(g.z-1)+rampPitch)*.5)
   rider.rotation.set(slope*Math.cos(yaw)+arc*.1,yaw+(a?.turns===.5?0:spinAngle),-dir*.09-tilt*.78+slope*Math.sin(yaw))
   place(rider)
@@ -449,7 +477,6 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   deck.rotation.z=flip?flipProgress(phase)*Math.PI*2*(a.type==='heel'?-1:1):0
   deck.rotation.x=.205*manual-.194*nose+(grab?.34:.12)*arc+g.pop*1.9-.17*gather*(phase-.5)
   deck.rotation.y=tre?flipProgress(phase)*Math.PI*2*(a.direction||1):(a?.turns===.5?spinAngle:0)
-  const grip=grab?ease(arc*1.33):0
   const gripSide=a?.direction||-1
   const pivot=.279*Math.sin(.205*manual+.194*nose)
   deck.position.y=.106+.067*grip+pivot
@@ -508,8 +535,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    hand.lerp(inside?Vec(r*.55,.074,-.14):shoulder.clone().add(Vec(r*.54,.27,.214)),slide*Math.abs(drift))
    if(tilt&&r<0)hand.lerp(shoulder.clone().add(Vec(-.35,-.46,.19)),rail)
    // Open the leading arm to arrest rotation, then draw both arms back.
-   const catchWeight=(g.air?flight*ease(-g.vy/3.5):load*2.6)*(1-grip)*(1-rail)
-   hand.lerp(shoulder.clone().add(Vec(.51*r,back?.245:-.085,.29*r)),clamp(catchWeight,0,1))
+   const catchWeight=(g.air?Math.max(flight,extend)*ease(-g.vy/3.5):load*2.6)*(1-grip)*(1-rail)
+   hand.lerp(shoulder.clone().add(Vec(.51*r,back?.315:-.065,.29*r)),clamp(catchWeight,0,1))
    const reachArm=hand.clone().sub(shoulder).clampLength(.19,.667)
    hand.copy(shoulder).add(reachArm)
    const axisArm=hand.clone().sub(shoulder).normalize()
@@ -558,9 +585,10 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
   const back=5.64-1.607*ease(speed/1.15)+.84*flight+.48*Math.abs(dir)+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
-  const high=g.coast&&g.z%1280>=675&&g.z%1280<785
-  const base=road(g.z)+spring('h',(g.z<edge?2.8:0)+(high?g.y*.92:g.y*.34),high?19:23)
-  const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-745)/14))*ease((g.y-2)/2):0
+  const high=g.coast&&g.z%1280>=675&&g.z%1280<794
+  const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
+  const base=road(g.z)+spring('h',(g.z<edge?2.8:0)+(high?g.y*.88-.34*hang:g.y*.34),high?16:23)
+  const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-776)/14))*ease((g.y-1.65)/2)*(.67+.29*dropLook):0
   const shock=-spring('impact',load,24)*(high?.24:.57)
   camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1+1.32*rooftop-speed*.46-.36*flight+(-slope+rampPitch*.48-.115)*back+shock-.23*slide-.09*rail-.12*manual,-g.z+Math.cos(yawCam)*back)
   if(safe){
@@ -569,6 +597,13 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    camera.position.z+=(-g.z+back-camera.position.z)*safe
   }
   // Bound the boom against the curved street, including jumps and wide orbits.
+  // Keep the follow camera on the rider's side of overhanging decks.
+  if(high&&g.y<1.7){
+   const z=-camera.position.z
+   const ceiling=g.route.roof(z,camera.position.x-center(z))
+   if(ceiling>2.4)camera.position.y=Math.min(camera.position.y,road(z)+ceiling-.51)
+   if(z%1280>=677&&z%1280<701&&g.x< -1.84)camera.position.x=Math.min(camera.position.x,center(z)-2.11)
+  }
   const rear=center(-camera.position.z)
   const room=g.coast?Math.min(g.route.pavement(g.z).branch,g.route.pavement(-camera.position.z).branch)-.48:4.24
   camera.position.x=clamp(camera.position.x,rear-(wall?3.18:room),rear+room)
@@ -577,7 +612,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
   boom.x=world.x+dx*Math.cos(world.angle)-dz*Math.sin(world.angle)
   boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
-  camera.lookAt(aim.x,base+1.29-.14*rooftop-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide,aim.z)
+  camera.lookAt(aim.x,base+1.29-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide,aim.z)
   const bank=damp('bank',dir,13)
   camera.rotateZ(spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
   camera.aspect=aspect;camera.fov=spring('zoom',49+speed*14.3+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45,13);camera.updateProjectionMatrix()
