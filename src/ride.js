@@ -160,11 +160,13 @@ export function makeRoute(seed){
  function park(z,x){
   const u=z%period,w=clamp(Math.abs(x)/3.6,0,1)
   if(u<517||u>=599)return 0
-  if(u<549){
-   const r=Math.hypot(w,(u-533)/14)
-   return 1.65*ease((16-Math.abs(u-533))/5)*ease((r-.21)/.95)*ease(w*4)
+  if(u<587){
+   // One continuous rim. Blend the transverse profiles, never carve a slot down the centre.
+   const blend=ease((u-533)/22)
+   const bowl=1.85*w*w*(.64+.36*w)
+   const pipe=2.05*w**2.35
+   return (bowl+(pipe-bowl)*blend)*ease((u-517)/10)*ease((587-u)/6)
   }
-  if(u<587)return 2.05*w**2.35*ease(Math.min(u-549,587-u)/6)
   return 1.12*((u-587)/12)**2*ease((1.35-Math.abs(x-1.45))/.72)
  }
  function street(z){

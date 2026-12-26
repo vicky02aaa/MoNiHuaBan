@@ -765,6 +765,8 @@ export function buildWorld(T,scene){
   }
   group.position.x=origin.x;group.position.z=origin.z
  }
+ const bankStrip=new T.PlaneGeometry(1,1,1,4).rotateX(-Math.PI/2)
+ const bankCuts=[0,.2,.4,.6,.8,1,1.2,1.4,1.6,1.8,2,2.2,2.35,2.43,2.6,2.8,3,3.18,3.4,3.6]
  function passRoad(z,p,route){
   const u=z%1280,d=z%160,inner=u<480,seaBlue=0x126579,ivory=0xfff2c9,orange=0xff6937
   const bank=inner?-1:1
@@ -787,21 +789,25 @@ export function buildWorld(T,scene){
    const left=p.joined?Math.max(-w,2.0-p.gap):-w
    path((w+left)/2,.002,z,w-left,.022,2.012,inner?0x9e5344:0x257e85)
    const court=u>=518&&u<=586
-   if(court||u>=588&&u<=598){
-    // Tessellate along the same height field as wheel contact.
-    parkSurface=(s,x)=>route.park(Math.min(s,z-u+598.9999),x)
-    const count=court?18:12,dx=court?.4:.225
-    for(let i=0;i<count;i++){
-     const x=(court?-3.6:.1)+(i+.5)*dx
-     const edge=Math.abs(x)>3.15
-     const tint=court?(edge?orange:Math.abs(x)>2.35?0x267898:u<550?0x53b4af:0x4299bc):i===0||i===11?ivory:orange
-     path(x,-.007,z,dx,.084,2,tint)
-    }
-    if(court)for(const side of [-1,1]){
-     path(side*2.39,.049,z,.065,.018,2,ivory)
+   if(court){
+    // Adjacent strips share the same edge coordinates and longitudinal samples.
+    // The painted lines are part of the riding surface, with no stacked boxes.
+    parkSurface=route.park
+    for(const side of [-1,1]){
+     for(let i=1;i<bankCuts.length;i++){
+      const a=bankCuts[i-1],b=bankCuts[i],x=(a+b)*.5
+      const c=x>3.18?orange:x>2.43?0x267898:x>2.35?ivory:0x48a8ac
+      shape(bankStrip,x*side,.024,z,b-a,1,2,c,0,0,0,true)
+     }
      path(side*3.48,.082,z,.116,.115,2,0xffcd66)
+     path(side*3.6,-1.05,z,.025,2.14,2,seaBlue)
     }
-    else for(const side of [-1,1])path(1.45+.61*side,.051,z,.074,.017,2,ivory)
+    parkSurface=null
+   }else if(u>=588&&u<=598){
+    parkSurface=(s,x)=>route.park(Math.min(s,z-u+598.9999),x)
+    for(let i=0;i<12;i++)
+     path(.1+(i+.5)*.225,-.007,z,.225,.084,2,i===0||i===11?ivory:orange)
+    for(const side of [-1,1])path(1.45+.61*side,.051,z,.074,.017,2,ivory)
     parkSurface=null
     if(u===598)path(1.45,.55,z+.962,1.35,1.1,.072,seaBlue)
    }
@@ -841,7 +847,7 @@ export function buildWorld(T,scene){
      for(const r of [-1,1])path(side,1.42+.15*r,z-.071,.59,.165,.05,ivory,r*bank*.62)
      path(side,.87,z,.073,.87,.073,seaBlue)
     }
-    if(d%8===0)for(const r of [-1,1])shape(cube,r*.27,.029,z,.11,.018,.87,0xffedb2,0,r*.69,0,true)
+    if(!court&&d%8===0)for(const r of [-1,1])shape(cube,r*.27,.029,z,.11,.018,.87,0xffedb2,0,r*.69,0,true)
    }
    if(d>=20&&d<=40&&d%4===0)for(const r of [-1,1])shape(cube,.73+r*.26,.033,z,.11,.023,.82,ivory,0,r*.78,0,true)
    center=cx;road=cy

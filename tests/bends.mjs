@@ -85,6 +85,16 @@ test('rendered surfaces coincide with both lines through each reversal',()=>{
    for(let i=0;i<24;i++)world.update(r,station+i/4)
    scene.updateMatrixWorld(true)
    const streets=scene.children.filter(o=>Math.abs(o.userData.street-block)<=1)
+   if(block===6){
+    // Sample the actual rendered triangles between the old two-metre tile boundaries.
+    for(let s=537.25;s<556;s+=.5)for(const x of [-2.86,-1.35,-.72,0,.35,.87,1.94,2.9]){
+     const p=r.map(s,r.center(s)+r.fork(s)+x)
+     const y=r.height(s,true)+r.park(s,x)
+     const ray=new T.Raycaster(new T.Vector3(p.x,y+.24,p.z),new T.Vector3(0,-1,0),0,.32)
+     const hit=ray.intersectObjects(streets,true)[0]
+     assert(hit&&Math.abs(hit.point.y-y)<.035,'bowl contact '+s+' / '+x)
+    }
+   }
    if(block===6||block===7){
     for(let s=Math.max(station,518);s<Math.min(station+80,599);s+=2){
      for(const x of s>=587?[1.45]:[-3,-1.6,1.6,3]){

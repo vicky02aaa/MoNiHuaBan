@@ -90,3 +90,19 @@ test('late park rail catch eases up from the side and never teleports the board'
  }
  assert(Math.abs(g.x-1.45)<.02&&Math.abs(g.y-.78)<.01)
 })
+
+test('540m bowl blends into the halfpipe without a centre notch or a collapsed rim',()=>{
+ const r=makeRoute(3101)
+ for(const lap of [0,1280,2560]){
+  for(let z=lap+530;z<=lap+559;z+=.125){
+   assert(r.park(z,3.6)>1.5,'collapsed rim at '+z)
+   assert(r.park(z,.9)<.17,'centre trench at '+z)
+   for(let i=0;i<=36;i++){
+    const x=i/10,h=r.park(z,x)
+    assert(Math.abs(h-r.park(z+.125,x))<.009,'abrupt longitudinal drop at '+z)
+    assert(Math.abs(h-r.park(z,-x))<1e-6)
+    if(i>0&&i<36)assert(Math.abs(r.park(z,x-.1)+r.park(z,x+.1)-2*h)<.009,'sharp cross-section at '+z)
+   }
+  }
+ }
+})
