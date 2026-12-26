@@ -509,6 +509,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    return rig[key]=target+(offset+k*dt)*e
   }
   const slide=spring('slidePose',g.skid,g.air?33:39)
+  const preload=spring('preload',g.compression,29)
   const load=absorb(g.land,g.impact),drive=out*Math.sin(Math.PI*pull)
   const gather=flip?ease(phase/.32)*(1-ease((phase-.68)/.32)):0
   const rail=damp('rail',gr?1:0,gr?17:12)
@@ -525,9 +526,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const balance=gr?.type==='wall'?0:rail*(.11*Math.sin(t*6.7)+.086*dir)
   const grip=grab?ease(arc*1.33):0
   const catchBoard=g.air?ease((.31-remaining)/.23)*ease(-g.vy/2.6):0
-  const extend=spring('extension',Math.max(catchBoard,g.air?ease((-g.vy-1.3)/3.6):0)*(1-grip),36)
+  const extend=spring('extension',Math.max(catchBoard,g.air?ease((-g.vy-.9)/3.35):0)*(1-grip),36)
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)*(1-hang)*(1-manual)
-  const bend=clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.31*tuck+.092*rail+.147*hang+.105*Math.abs(dir)+load*1.19+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1,0,.73)
+  const bend=clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+load*1.19+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1,0,.73)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=gr?.type==='wall'?1:0
   const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
@@ -574,7 +575,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const gripSide=a?.direction||-1
   const pivot=.279*Math.sin(.205*manual+.194*nose)
   deck.position.y=.106+.067*grip+pivot
-  body.position.set(-.035+dir*.172-.114*out+.195*slide*drift,.993-bend*.603-.034*slide+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.165*out+.076*pull*out+.077*tuck-.035*hang+.106*slide+.085*load)
+  body.position.set(-.035+dir*.172-.114*out+.195*slide*drift,.993-bend*.603-.034*slide-.047*preload+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.165*out-.085*preload+.076*pull*out+.077*tuck-.035*hang+.106*slide+.085*load)
   body.rotation.set(-.102-bend*1.02-.126*tuck-.157*drive-.126*slide,-.77+.37*tuck+.28*out+.32*out*(pull-.5)+(a?.turns===.5?.6*arc:0)-drift*slide*.85-.65*rail+.76*tilt,-.052-dir*.42-drift*slide*.36+balance)
   body.position.z+=.144*manual-.17*nose
   body.position.y+=pivot*.54-.072*grip
@@ -684,10 +685,10 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const back=5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
   const high=g.coast&&g.z%1280>=675&&g.z%1280<794
   const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
-  const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.34),high?16:23)
+  const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
   const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-776)/14))*ease((g.y-1.65)/2)*(.67+.29*dropLook):0
-  const shock=-spring('impact',load,21)*(high?.24:.46)
-  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1+1.32*rooftop-speed*.46-.32*flight+.115*extend+(-slope+rampPitch*.48-.115)*back+shock-.23*slide-.12*pivotArc-.09*rail-.12*manual,-g.z+Math.cos(yawCam)*back)
+  const shock=-spring('impact',load,17)*(high?.24:.56)-preload*.105
+  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1+1.32*rooftop-speed*.46-.32*flight+.115*extend+(-slope+rampPitch*.48-.115)*back+shock-.26*slide-.12*pivotArc-.09*rail-.12*manual,-g.z+Math.cos(yawCam)*back)
   if(safe){
    const follow=center(g.z-back)+g.x+1.38
    camera.position.x+=(follow-camera.position.x)*safe
@@ -721,7 +722,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   camera.lookAt(aim.x,base+1.29-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide-.085*hang,aim.z)
   const bank=damp('bank',dir,13)
   camera.rotateZ(spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
-  camera.aspect=aspect;camera.fov=spring('zoom',49+speed*14.3+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45,13);camera.updateProjectionMatrix()
+  camera.aspect=aspect;camera.fov=spring('zoom',49+speed*14.3+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
   wheelLight(g,dt,light.dusk)
   rig.time=g.time;rig.z=g.z;rig.route=g.route
   skyMap.repeat.set(.84,.59);skyMap.offset.set(.08-.04*Math.cos(world.angle)+turn*.051+.012*Math.sin(t*.023),.016)

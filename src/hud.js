@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   6.7',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   6.8',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -55,7 +55,11 @@ export function overlay(canvas){
   const uSea=g.z%1280
   text(g.coast&&uSea>=800?(uSea<880?'潮汐商街':uSea<960?'海湾地铁站':uSea<1120?'鲸落隧道':uSea<1190?'海岸铁路':'跨海大桥'):g.coast?(g.route.pavement(g.z).bend?(g.z%1280<480?"内环近道":"观景外环"):g.route.pavement(g.z).shop?"潮见横丁":"湖上支线"):g.route.label(g.z),w-254,110,15,mint)
   text(distance,w-47,110,20,light,'right',true)
-  if(g.stroke){
+  if(g.pump||g.charge){
+   bar(w-208,143,170,29,ink,6)
+   text(g.pump?'压坡加速':g.charge>=1?'蓄满   ·   空格起跳':'蓄力  '+Math.round(g.charge*100)+'%',w-123,158,15,g.pump?mint:gold,'center')
+   bar(w-208,172,170*g.charge,4,gold,3)
+  }else if(g.stroke){
    bar(w-208,143,170,29,ink,6)
    text('SHIFT   蹬地  × '+g.strokes,w-120,158,15,g.impulse>.1?gold:mint,'center')
    bar(w-208,172,170*g.stroke,4,gold,3)
@@ -71,7 +75,7 @@ export function overlay(canvas){
    chip('W',x-109,y+12,41);text('按住滑行出发',x-47,y+28,22)
    text('››',x+103+Math.sin(t*5)*3,y+26,28,gold,'center',true)
    bar(x-453,h-61,906,42,'#242541e8',9)
-   text('Shift   蹬地加速      A / D   转向      S   刹车      空格   轻点跳 / 按住高跳      左键   翻板      右键   横滑 / 抓板      双键   转体',x,h-39,16,light,'center')
+   text('Shift   蹬地加速      A / D   转向      S   刹车      C   压坡 / 蓄力    空格   跳跃      左键   翻板      右键   横滑 / 抓板      双键   转体',x,h-39,16,light,'center')
   }else if(g.paused){
    bar(0,0,w,h,'#061b36a0')
    bar(mid-234,h*.5-162,468,324,ink,23);bar(mid-213,h*.5-162,462,7,mint,1)

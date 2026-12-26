@@ -31,8 +31,8 @@ resize();addEventListener('resize',resize)
 const arrows={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
 for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
  if(ev==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey))return
- const k=/^Key[WASD]$/.test(e.code)?e.code.slice(3).toLowerCase():arrows[e.key.toLowerCase()]||e.key.toLowerCase()
- if(!['shift','w','s','a','d',' ','escape','backspace'].includes(k))return
+ const k=/^Key[WASDC]$/.test(e.code)?e.code.slice(3).toLowerCase():arrows[e.key.toLowerCase()]||e.key.toLowerCase()
+ if(!['c','shift','w','s','a','d',' ','escape','backspace'].includes(k))return
  e.preventDefault()
  if(e.repeat)return
  if(demo&&k==='backspace'){Object.assign(game,new Ride(3101));return}
@@ -48,7 +48,7 @@ for(const ev of ['mousedown','mouseup'])addEventListener(ev,e=>{
 addEventListener('contextmenu',e=>{
  if(e.target===hud&&game.started&&!game.paused)e.preventDefault()
 })
-addEventListener('blur',()=>{game.keys.clear();if(game.started&&!window.renderTest)game.pause()})
+addEventListener('blur',()=>{game.keys.clear();game.pumpWork=game.charge=game.compression=0;if(game.started&&!window.renderTest)game.pause()})
 function paint(time){
  if(game.bank>best){
   best=game.bank
@@ -102,6 +102,10 @@ function playDemo(){
  const active=game.z>22&&game.z<85||game.z>189&&game.z<233||game.z>311&&game.z<358||game.z>642&&game.z<789
  if(active&&!game.keys.has('shift'))game.press('shift')
  if(!active)game.release('shift')
+ const station=game.z%1280
+ if(station>539.6&&station<543||station>1132&&station<1143)game.press('c')
+ else game.release('c')
+ if(station>1142&&station<1143&&!game.air){game.press(' ');game.release(' ');game.press('j');game.release('j')}
  // Steer through a pair of linked bends, then set up the rail line.
  if(game.z>24&&game.z<154){
   const {z,coast,air,grind,action}=game

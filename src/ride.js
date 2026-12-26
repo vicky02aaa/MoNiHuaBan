@@ -216,7 +216,7 @@ const free={tre:'360 翻板',flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转
 export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0){
   this.route=makeRoute(seed)
-  this.expressAt=null;this.arrival=null;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
+  this.charge=0;this.pump=0;this.pumpWork=0;this.compression=0;this.pumpLock=0;this.landingLoss=0;this.expressAt=null;this.arrival=null;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
   this.balanceTime=0;this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
@@ -338,13 +338,13 @@ export class Ride{
   if(u<800||u>=1000)return null
   return this.z-u+881+((this.time-(this.arrival??this.time))*6.2)%80
  }
- canStroke(){return this.balanceTime<.15&&!this.air&&!this.grind&&!this.slide&&!this.lift&&!this.keys.has('s')}
+ canStroke(){return !this.keys.has("c")&&this.balanceTime<.15&&!this.air&&!this.grind&&!this.slide&&!this.lift&&!this.keys.has('s')}
  beginStroke(){
   if(!this.stroke&&this.canStroke()){
    this.stroke=.00001;this.strokes++;this.kick=0
   }
  }
- pause(){this.stroke=this.impulse=0;this.keys.clear();this.lift=0;this.paused=true}
+ pause(){this.pumpWork=this.charge=this.compression=0;this.stroke=this.impulse=0;this.keys.clear();this.lift=0;this.paused=true}
  press(k){
   if(k==='backspace'){Object.assign(this,new Ride());return}
   if(k==='escape'){if(this.paused)this.paused=false;else if(this.started)this.pause();return}
@@ -401,7 +401,7 @@ export class Ride{
   }
   const u=this.z%period
   const wall=this.coast&&u>518&&u<581&&this.roof>.51&&Math.abs(this.x)>1.94&&this.v>6
-  if(wall&&!this.air&&!this.grind){
+  if(wall&&!this.air&&!this.grind&&!(k===' '&&this.charge>.1)){
    const side=Math.sign(this.x)
    if(k===' '){
     this.launch('jump',5.63)
@@ -426,7 +426,7 @@ export class Ride{
    return
   }
   if(this.grind)return
-  if(k===' '&&!this.air){this.launch('jump',4.65);this.lift=.175}
+  if(k===' '&&!this.air){const load=this.charge;this.launch('jump',4.65+2.83*load);this.lift=.175*(1-.6*load)}
   if((k==='j'||k==='k')&&this.air){
    let both=this.keys.has('j')&&this.keys.has('k')
    const a=this.action
@@ -458,7 +458,7 @@ export class Ride{
  launch(type,vy,q){
   this.leap=this.coast&&this.roof>=5&&vy>0
   this.toAwning=this.coast&&this.roof===3.5&&vy>0
-  this.fromRail=null
+  this.charge=this.compression=0;this.fromRail=null
   this.balanceTime=0;this.land=0;this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
@@ -473,7 +473,7 @@ export class Ride{
   if(this.slide){
    if(!this.pivotTime&&this.skid<.08)this.driftSide=this.side=dir||Math.sign(this.turn)||Math.sign(curvature(this.z))||1
    if(dir)this.side=dir
-   this.driftSide+=(this.side-this.driftSide)*(1-Math.exp(-14*dt))
+   this.driftSide+=(this.side-this.driftSide)*(1-Math.exp(-(17-.27*this.v)*dt))
   }
   this.skid+=(Number(!!this.slide)-this.skid)*(1-Math.exp(-dt*(this.slide?14:8)))
   if(this.lift>0){
@@ -483,6 +483,14 @@ export class Ride{
   const old=this.z
   const smooth=(a,b,rate)=>a+(b-a)*(1-Math.exp(-rate*dt))
   const grade=(this.route.height(old-1,this.coast)-this.route.height(old+1,this.coast))*.5
+  // C compresses the legs. A downward transition can do work only during compression.
+  const freeRoll=!this.air&&!this.grind&&!input('s')&&!this.slide
+  const pressing=freeRoll&&input('c')
+  this.charge=pressing?Math.min(1,this.charge+dt/.46):0
+  const previousLoad=this.compression
+  this.compression=smooth(previousLoad,pressing?1:0,pressing?8:12)
+  this.pump=Math.max(0,this.pump-dt)
+  this.pumpLock=Math.max(0,this.pumpLock-dt)
   this.scrape=Math.max(0,this.scrape-dt);this.pop=Math.max(0,this.pop-dt)
   this.manual=dir?1.08:Math.max(0,this.manual-dt)
   this.brake=smooth(this.brake,input('s'),13)
@@ -497,13 +505,15 @@ export class Ride{
   const contact=clamp((this.stroke-.24)/.38,0,1)
   this.impulse=Math.sin(contact*Math.PI)**2
   const boost=this.impulse*34*clamp(1-(this.v/26)**2,.1,1)
-  const push=this.balanceTime<.15&&input('w')&&!input('s')&&!this.air&&!this.grind&&!this.slide
+  const push=!pressing&&this.balanceTime<.15&&input('w')&&!input('s')&&!this.air&&!this.grind&&!this.slide
   this.kick=push?(this.kick+dt*(1.54+this.v*.022))%1:0
   const thrust=push?(4.4+5.7*Math.max(0,Math.cos((this.kick-.21)*6.283)))*clamp(1.39-this.v*.038,.28,1):0
-  const drag=.24+.0122*this.v*this.v+Math.abs(this.turn)*.9
+  const drag=.24+.0122*(1-.32*this.compression)*this.v*this.v+Math.abs(this.turn)*.9
   const bend=curvature(old),station=old%period
   const carving=this.slide&&(station>=174&&station<317||Math.abs(bend)>.003)
-  const force=9.81*grade+thrust+boost-drag-this.brake*14-(this.slide?(carving?1.1:5.8):0)
+  const sideways=Math.abs(Math.sin(this.turn))
+  const scrub=this.slide?(carving?.78:2.9)+sideways*this.v*.34:0
+  const force=9.81*grade/Math.hypot(1,grade)+thrust+boost-drag-this.brake*14-scrub
    +(carving&&input('w')?clamp((24-this.v)*.84,1.8,5.5):0)
   this.v=clamp(this.v+(this.air?0:force)*dt,0,24)
   if(input("s")&&!this.air&&this.v<.04)this.v=0
@@ -527,9 +537,11 @@ export class Ride{
   const carry=this.crossWall&&this.air?-this.crossWall*clamp(5.65/this.v,.22,.46):this.pivotTime?this.side*.345*clamp(this.pivotTime/.105,0,1):0
   const desired=this.grind?0:dir?angle:carry||Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
   const pull=this.coast&&!this.air&&!dir&&station>517&&station<587?this.route.park(old,this.x+.1)-this.route.park(old,this.x-.1):0
-  this.turn=smooth(this.turn,desired-.78*pull,this.air?9.8:carving&&dir*this.turn<0?17:dir?12.8:8.7)
+  // In a slide the deck yaws before the direction of travel catches up.
+  const grip=this.slide?(dir*this.turn<0?17:dir?10.6:6.1-.09*this.v):dir?12.8:8.7
+  this.turn=smooth(this.turn,desired-.78*pull,this.air?9.8:grip)
   this.vx=this.v*Math.sin(this.turn)
-  const previousX=this.x
+  const previousX=this.x,previousRoof=this.roof
   this.x+=this.vx*dt
   if(this.grind){
    const r=this.grind
@@ -586,6 +598,27 @@ export class Ride{
   }
   const deck=span?this.route.roof(this.z,this.x):0
   const bank=this.coast?this.route.park(this.z,this.x):0
+  if(!this.air&&!this.grind&&this.coast&&this.v>2){
+   const delta=previousRoof-bank
+   const banked=station>=517&&station<587||station>=960&&station<1120
+   // Exchange kinetic and potential energy across the bank, excluding deck steps.
+   if(banked&&Math.abs(delta)<.55)this.v=Math.min(24,Math.sqrt(Math.max(0,this.v*this.v+19.62*delta)))
+  }
+  if(pressing&&this.v>5&&this.charge<.34&&!this.pumpLock){
+   const descent=this.coast&&bank>0?(previousRoof-bank)/dt:0
+   const flatten=(this.route.height(old-4,this.coast)+this.route.height(old+4,this.coast)-2*this.route.height(old,this.coast))
+   const work=clamp(Math.max(descent/5,flatten/.18),0,1)
+   if(work>.3){
+    this.pumpWork=56*work
+    this.pump=.48;this.pumpLock=.86
+   }
+  }
+  if(this.air||this.grind||input('s')||this.scrape)this.pumpWork=0
+  if(this.pumpWork>0){
+   const portion=this.pumpWork*Math.min(1,dt/Math.max(dt,this.pump-.30))
+   this.v=Math.min(24,Math.sqrt(this.v*this.v+portion))
+   this.pumpWork-=portion
+  }
   if(stationZ<1100||stationZ>=1250)this.expressAt=null
   else this.expressAt??=this.time
   if(stationZ<860||stationZ>=980)this.arrival=null
@@ -640,6 +673,9 @@ export class Ride{
     this.toAwning=false
     this.leap=false
     this.impact=this.land=clamp(.12-this.vy*.019,.17,.32)
+    // A straight landing preserves horizontal speed. Scrub only lateral slip and hard drops.
+    this.landingLoss=clamp(.28*Math.sin(this.turn)**2+Math.max(0,-this.vy-8.5)*.005,0,.1)
+    this.v*=1-this.landingLoss
     this.y=surfaceY;this.vy=0;this.air=false
     const crossed=this.crossWall*this.x<-.4
     this.crossWall=0
