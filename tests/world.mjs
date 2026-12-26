@@ -16,6 +16,10 @@ test('all baked vertices and animated skeleton transforms stay finite',()=>{
   if(o.geometry.attributes.color)assert(o.geometry.attributes.color.array.every(Number.isFinite))
  }
  const trails=scene.children.filter(o=>o.isPoints&&o.material.blending===T.AdditiveBlending)
+ const bands=scene.children.filter(o=>o.name==='Prism wake')
+ assert.equal(bands.length,4)
+ assert.ok(scene.getObjectByName('Harbour'))
+ assert.ok(scene.getObjectByName('Silk'))
  assert.equal(trails.length,4)
  assert.ok(trails.every(o=>!o.visible))
  let afterDark=false
@@ -27,6 +31,12 @@ test('all baked vertices and animated skeleton transforms stay finite',()=>{
    renderer.draw(g,g.time)
    if(g.z>800&&g.z<1200&&g.v>5){
     afterDark=true
+    for(const band of bands){
+     assert.ok(band.visible&&band.geometry.attributes.position.array.every(Number.isFinite))
+     assert.equal(band.geometry.attributes.uv.count,64)
+     const c=band.geometry.attributes.color
+     assert.ok(c.getX(0)>c.getX(63))
+    }
     assert.ok(trails.every(o=>o.visible&&o.geometry.drawRange.count>0&&o.geometry.drawRange.count<=32))
    }
    assert(camera.projectionMatrix.elements.every(Number.isFinite))

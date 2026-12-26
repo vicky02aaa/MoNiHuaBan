@@ -87,6 +87,40 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   bob.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:[0x251b38,0x342442,0x38284a][(i+9)%3]})))
   if(i%2===0)stitch(bob,0x725179,.0018,[4,5,6,7].map(j=>[p[j*9+3],p[j*9+4],p[j*9+5]+.002]))
  }
+ // Overlapping crown sections share a curved profile and fan out at the temples.
+ const silk=group(head);silk.name='Silk'
+ detail(silk,0x251c39,0,.103,.006,.205,.148,.201)
+ for(let i=-10;i<=10;i++){
+  const vertices=[],faces=[],strand=[]
+  for(let j=0;j<=16;j++){
+   const u=j/16
+   for(let k=-2;k<=2;k++){
+    const a=i*.154+.21*(1-u)-.18*Math.sin(u*3)+k*.055*(1-.9*u**8)
+    const theta=u*(1.529+.31*Math.abs(i/10)**2+.066*Math.cos(i*2.8))
+    const r=(.223+.009*Math.cos(k*.86)+.004*Math.cos(i*4))*Math.sin(theta)
+    const x=Math.sin(a)*r,y=.254*Math.cos(theta)+.008,z=-r*Math.cos(a)
+    vertices.push(x,y,z)
+    if(!k&&j>=7&&j<=11)strand.push([x*1.012,y,z*1.012])
+    if(j&&k>-2){const q=vertices.length/3-1;faces.push(q-6,q-5,q,q-6,q,q-1)}
+   }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(faces);g.computeVertexNormals()
+  silk.add(new T.Mesh(g,new T.MeshLambertMaterial({color:[0x302542,0x28203d,0x392b49][(i+10)%3]})))
+  stitch(silk,i%3?0x685275:0x9581a2,.00125,strand)
+ }
+ for(const r of [-1,1]){
+  stitch(head,0x372947,.0038,[[.034*r,-.02,-.181],[.065*r,-.011,-.17],[.099*r,-.015,-.145],[.113*r,-.011,-.132]])
+  detail(head,0xffc873,r*.159,-.107,-.06,.011,.013,.011)
+  stitch(bow,0xff8880,.0024,[[r*.021,.009,-.027],[r*.066,.033,-.029],[r*.11,.04,-.021],[r*.126,.026,-.012]])
+  stitch(bow,0x981539,.003,[[r*.019,-.01,-.027],[r*.073,-.013,-.027],[r*.115,.003,-.017]])
+  stitch(sling,0x67c6bd,.003,[[r*.123,.09,.235],[r*.15,.052,.22],[r*.15,-.024,.211],[r*.083,-.079,.215]])
+  for(let k=0;k<6;k++)detail(sling,0xffda9b,r*(.02+.015*k),-.046+.006*k*k/9,.279-.017*(k/6)**2,.004,.002,.002)
+ }
+ detail(bow,0xffb34d,0,0,-.052,.021,.026,.006)
+ detail(bow,0x137d8e,0,0,-.058,.015,.019,.005)
+ detail(bow,0xcffff3,.005,.008,-.063,.004,.005,.002)
+ flower(head,-.181,.042,-.135,.033,Math.PI+.7)
  const animated=new Set([...windLocks,...wheels,...sides.flatMap(Object.values)])
  const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
  mats.trim=solid
@@ -121,16 +155,21 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const d=b.clone().sub(a);obj.scale.y=d.length()+.009
   obj.quaternion.setFromUnitVectors(up,d.normalize())
  }
- // Cel ramps with warm rim and cool shade.
+ // Use the animated sky tint for the rim without adding per-pixel lights.
+ const twilight={value:0}
+
  for(const m of Object.values(mats)){
   m.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+   shader.uniforms.twilight=twilight
+   shader.fragmentShader='uniform float twilight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
     float key = dot(normalize(normal),normalize(mat3(viewMatrix)*vec3(.5,.75,.4)));
-    float rim = 1.-smoothstep(.08,.32,abs(normal.z));
+    float rim = pow(max(0.,1.-abs(normal.z)),2.4);
     vec3 shade=mix(vec3(.47,.44,.66),vec3(1.,.93,.88),smoothstep(-.32,.38,key));
     float band=pow(max(0.,1.-abs(normal.y-.37)),16.);
     float edgeInk=smoothstep(.025,.18,abs(normal.z));
-    outgoingLight=(diffuseColor.rgb*(shade+.2*smoothstep(.62,.65,key)) + vec3(.37,.17,.12)*rim*max(.13,key)+band*.038)*(.58+.42*edgeInk);
+    vec3 edge=mix(vec3(.58,.38,.24),mix(vec3(.12,.58,1.),vec3(.93,.16,.52),smoothstep(-.55,.55,normal.x)),twilight);
+    vec3 fabric=diffuseColor.rgb*(shade+.18*smoothstep(.22,.88,key));
+    outgoingLight=(fabric*mix(vec3(1.),vec3(.64,.74,1.),twilight)+edge*rim*(.19+.45*twilight+.35*max(0.,key))+band*.024)*(.76+.24*edgeInk);
     #include <opaque_fragment>`)
   }
  }
@@ -171,38 +210,73 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   for(let j=0;j<31;j++){const k=j*2;indices.push(k,k+1,k+2,k+2,k+1,k+3)}
   geo.setIndex(indices)
   for(const key of ['position','color'])geo.setAttribute(key,new T.BufferAttribute(new Float32Array(192),3))
-  const band=new T.Mesh(geo,new T.MeshBasicMaterial({...blend,side:T.DoubleSide,vertexColors:true}))
-  const dust=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({...blend,map:glowMap,size:.135,vertexColors:true}))
+  const uv=[]
+  for(let j=0;j<32;j++)uv.push(-1,j/31,1,j/31)
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  const glass=new T.ShaderMaterial({...blend,side:T.DoubleSide,vertexColors:true,
+   vertexShader:`varying vec3 hue;varying vec2 ribbon;
+    void main(){hue=color;ribbon=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec3 hue;varying vec2 ribbon;
+    void main(){
+     float w=abs(ribbon.x),u=ribbon.y;
+     float core=exp(-w*w*108.);
+     float rim=exp(-pow(abs(w-.49-.12*sin(13.*u))*16.,2.));
+     float veil=(1.-smoothstep(.04,1.,w));
+     gl_FragColor=vec4(hue*(.92*core+.32*rim+.36*veil)+vec3(.28*core*length(hue)),1.);
+    }`})
+  glass.forceSinglePass=true
+  const band=new T.Mesh(geo,glass);band.name='Prism wake'
+  const dust=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({...blend,map:glowMap,size:.083,vertexColors:true}))
   for(const key of ['position','color'])dust.geometry.setAttribute(key,new T.BufferAttribute(new Float32Array(96),3))
   band.frustumCulled=dust.frustumCulled=false;scene.add(band,dust)
-  return {wheel,glow,band,dust,history:[]}
+  const history=Array.from({length:32},()=>({p:new T.Vector3(),t:0}))
+  return {wheel,glow,band,dust,history,count:0}
  })
+ const hue=new T.Color(),axis=new T.Vector3(),sample=new T.Vector3(),tangent=new T.Vector3()
  function wheelLight(g,dt,level){
   const intensity=level*clamp(g.v/10,0,1)
+  const life=.174+.067*g.skid+.033*g.impulse
   rider.updateMatrixWorld(true)
-  trails.forEach(({wheel,glow,band,dust,history},i)=>{
-   if(dt>1||!intensity)history.length=0
+  trails.forEach((trail,i)=>{
+   const {wheel,glow,band,dust,history}=trail
+   if(dt>1||intensity<=.002)trail.count=0
    glow.visible=band.visible=dust.visible=intensity>.002
    if(!glow.visible)return
    wheel.getWorldPosition(glow.position)
-   glow.scale.setScalar(.43+.09*g.impulse);glow.material.opacity=intensity
-   if(dt>0)history.unshift({p:glow.position.clone(),t:g.time})
-   while(history.length>32||history.length&&g.time-history.at(-1).t>.24)history.pop()
+   glow.scale.setScalar(.34+.12*g.impulse+.08*g.skid);glow.material.opacity=.76*intensity
+   if(dt>0||!trail.count){
+    const slot=history.pop();slot.p.copy(glow.position);slot.t=g.time;history.unshift(slot)
+    trail.count=Math.min(trail.count+1,32)
+   }
    const strip=band.geometry,points=dust.geometry,sign=i%2?1:-1
    const {position,color}=strip.attributes
-   history.forEach(({p,t},j)=>{
-    const u=(g.time-t)/.24
-    const distance=p.distanceTo(glow.position)
-    const f=(1-u)*intensity*clamp((3.25-distance)/1.55,0,1),w=.071*f
-    const a=i*1.7+u*4+g.time*3.1,rand=Math.sin(t*341+i)
-    const x=p.x+sign*u*.73,y=p.y+.033+.09*u*Math.sin(a),z=p.z
-    const c=new T.Color().setHSL(.5+.34*u+.07*Math.sin(a),1,.6).multiplyScalar(f)
-    position.setXYZ(j*2,x-w,y-w*.5,z);position.setXYZ(j*2+1,x+w,y+w*.5,z)
-    for(let k=0;k<2;k++)color.setXYZ(j*2+k,c.r,c.g,c.b)
-    points.attributes.position.setXYZ(j,x+rand*u*.41,y+u*(.57+.48*Math.cos(t*171)),z+rand*.19)
-    points.attributes.color.setXYZ(j,c.r+.35*f,c.g+.46*f,c.b+.35*f)
-   })
-   strip.setDrawRange(0,Math.max(0,history.length-1)*6);points.setDrawRange(0,history.length)
+   const span=Math.min(life,g.time-history[trail.count-1].t)
+   let k=1
+   for(let j=0;j<32;j++){
+    const u=j/31,t=g.time-u*span
+    while(k<trail.count-1&&history[k].t>t)k++
+    const a=history[k-1],b=history[Math.min(k,trail.count-1)]
+    sample.lerpVectors(a.p,b.p,clamp((a.t-t)/Math.max(.00001,a.t-b.t),0,1))
+    tangent.subVectors(b.p,a.p)
+    axis.set(tangent.z,0,-tangent.x)
+    if(axis.lengthSq()<1e-7)axis.set(1,0,0)
+    axis.normalize()
+    const flared=(.105+.044*g.skid+.024*g.impulse)*(1-u*u*.83)
+    sample.addScaledVector(axis,sign*u*(.15+.27*g.skid))
+    sample.y+=.026+.028*u*Math.sin(11*u+i)
+    const fade=intensity*(1-u)**1.36*(g.air?.57:1)*(i<2?.41:.91)
+    hue.setHSL(.516+.258*u+sign*.049+.032*Math.sin(g.time*3+u*8),.96,.61).multiplyScalar(fade)
+    const {x,y,z}=sample
+    for(const r of [-1,1]){
+     const v=j*2+(r+1)/2
+     position.setXYZ(v,x+r*flared*axis.x,y+r*flared*.21,z+r*flared*axis.z)
+     color.setXYZ(v,hue.r,hue.g,hue.b)
+    }
+    const seed=Math.floor(g.time*61)-j+i*139,rand=Math.sin(seed*342.71)
+    points.attributes.position.setXYZ(j,x+rand*u*.46,y+u*(.33+.44*g.skid+.32*Math.cos(seed*71)),z+rand*.11)
+    points.attributes.color.setXYZ(j,hue.r+.24*fade,hue.g+.3*fade,hue.b+.2*fade)
+   }
+   strip.setDrawRange(0,span>0?186:0);points.setDrawRange(0,span>0?32:1)
    for(const geo of [strip,points])geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true
   })
  }
@@ -217,7 +291,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    o.rotateOnWorldAxis(up,-f.angle)
   }
   const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
-  lighting(light)
+  lighting(light);twilight.value=light.night
   const a=g.action,speed=g.v/20,dir=g.lean,slide=g.skid,gr=g.grind
   const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*lift))/14
   const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',flip=['flip','heel'].includes(a?.type)

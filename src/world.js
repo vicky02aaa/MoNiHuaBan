@@ -87,7 +87,9 @@ export function buildWorld(T,scene){
    base=mix(base,vec3(.115,.197,.45),night);
    float lamp=smoothstep(.6,.95,lit.r)*smoothstep(.31,.65,lit.g);
    float strip=smoothstep(.46,.76,lit.g)*smoothstep(.35,.68,lit.b);
-   diffuseColor.rgb=lit*base+night*(vec3(.64,.34,.092)*lamp+vec3(.03,.24,.31)*strip);
+   float distanceFade=smoothstep(36.,305.,gl_FragCoord.z/gl_FragCoord.w);
+   vec3 air=mix(vec3(.61,.73,.84),vec3(.065,.082,.235),night);
+   diffuseColor.rgb=mix(lit*base,air,distanceFade*.49)+night*(vec3(.57,.31,.105)*lamp+vec3(.035,.22,.34)*strip);
   `)
  }
  plain.onBeforeCompile=print.onBeforeCompile=tint
@@ -131,7 +133,9 @@ export function buildWorld(T,scene){
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(cols,3))
+  const colors=new Uint8Array(cols.length)
+  for(let i=0;i<cols.length;i++)colors[i]=Math.min(255,Math.round(cols[i]*255))
+  g.setAttribute('color',new T.BufferAttribute(colors,3,true))
   const mat=fog?plain:plain.clone();mat.fog=fog;mat.onBeforeCompile=tint
   const mesh=new T.Mesh(g,mat);target.add(mesh);pos=[];cols=[]
  }
@@ -169,7 +173,7 @@ export function buildWorld(T,scene){
    gl_FragColor=vec4(mix(c,vec3(.91,.84,.82),smoothstep(165.,580.,d))*mix(vec3(1.),vec3(.9,.56,.75),dusk)*mix(vec3(1.),vec3(.34,.39,.62),night),1.);
   }`}))
  sea.name="Ocean";sea.rotation.x=-Math.PI/2;sea.position.y=-79;scene.add(sea)
- const foothill=new T.IcosahedronGeometry(.5,1)
+ const foothill=new T.SphereGeometry(.5,15,8),windows=new T.PlaneGeometry()
  for(let i=0;i<29;i++){
   let x=-500+i*38,z=448+rnd()*110
   shape(foothill,x,-84,z,160+rnd()*120,36+rnd()*81,155,pick([0xaca6bd,0x9d9bb3,0xbdb4bf]))
@@ -179,6 +183,19 @@ export function buildWorld(T,scene){
   let x=35+rnd()*105,z=90+rnd()*165
   box(x,-78.5,z,3,.7,7,0x294d72);box(x,-75,z,.12,7,.12,0xfffcde)
   shape(new T.ConeGeometry(1,1,3),x+1,-75,z,1.6,6,2.3,i%3?0xfffef5:0xff895e)
+ }
+ // Layered coastal skyline, baked once with low-cost illuminated window rows.
+ skyline.name='Harbour'
+ for(let i=-42;i<=42;i++){
+  const a=i*.075,r=326+43*Math.cos(i*11),x=r*Math.sin(a),z=r*Math.cos(a)
+  const h=33+30*Math.sin(i*11)**2+(i%9===0?46:0)
+  box(x,h*.5-82,z,15,h,15,[0x7891a7,0x8fa2b2,0xa5acbb][Math.abs(i)%3],0,-a)
+  box(x,h-82,z,11,4,11,0x9caabb,0,-a)
+  if(i%9===0)pipe(x,h-73,z,.57,17,0xc2b6bb)
+  for(let j=0;j<h/5;j++){
+   const d=r-7.56
+   shape(windows,d*Math.sin(a),h-86-j*4.6,d*Math.cos(a),12,1.19,1,(i+j)%5===0?0xffdfad:0x556685,0,-a)
+  }
  }
  flush(false)
  // Bake one mesh per vehicle type, then reuse it for each active road user.
@@ -198,6 +215,7 @@ export function buildWorld(T,scene){
   return g
  }
  const shell=bodyShell(1.83,.67,3.82,.18,0),cabin=bodyShell(1.65,.64,2.72,.088,.31),lid=bodyShell(1.46,.105,1.89,.05,0)
+ const coach=bodyShell(1.83,.61,3.82,.132,0),coachTop=bodyShell(1.67,1,3.7,.116,0)
  const fleet=new Map(),agents=new Map(),walkers=[]
  const tire=0x212530,windowBlue=0x374e5e
  for(const [type,color] of Object.entries({taxi:0xe9ad3d,sedan:0x9eabb2,van:0xeadfc9,bus:0x347974,bike:0x9c4735})){
@@ -218,8 +236,8 @@ export function buildWorld(T,scene){
    const roof=type==='bus'?2.76:big?2.02:1.48
    box(0,.29,0,1.72,.27,length-.12,tire)
    if(big){
-    box(0,.62,0,1.83,.61,length,color)
-    box(0,(roof+.88)/2,0,1.67,roof-.86,length-.12,windowBlue)
+    shape(coach,0,.62,0,1,1,length/3.82,color)
+    shape(coachTop,0,(roof+.88)/2,0,1,roof-.86,(length-.12)/3.7,windowBlue)
     box(0,roof,0,1.71,.096,length-.08,color)
    }else{
     shape(shell,0,.62,0,1,1,1,color)
@@ -237,7 +255,12 @@ export function buildWorld(T,scene){
    if(type==='bus')box(0,1.15,0,1.84,.47,length,0xe2e3da)
    for(const r of [-1,1]){
     for(let j=big?-1:0;j<=(big?1:0);j++)box((big?.834:.786)*r,(roof+.89)/2,j*length*.35-.08,.054,roof-.84,.076,color,0,0,big?0:r*.14)
-    box(.94*r,1.11,big?length*.44:.81,.18,.12,.185,color)
+    oval(.94*r,1.11,big?length*.44:.81,.208,.132,.196,color)
+    box(.852*r,.94,0,.044,.036,length*.75,0xd0d5cf)
+    for(const s of [-1,1]){
+     oval(.917*r,.84,s*.47,.032,.047,.204,0xe7e5db)
+     box(.68*r,.782,s*(length/2+.077),.312,.019,.017,s===1?0xfffedd:0xff5850)
+    }
     // Layered optics, grille, bumper, licence surround and side indicators.
     box(.37*r,.61,length/2+.03,.57,.23,.057,tire)
     for(let j=0;j<3;j++)box(.31*r,.54+j*.063,length/2+.063,.57,.017,.022,0x9daeb9)
@@ -353,6 +376,14 @@ export function buildWorld(T,scene){
   mesh.position.set(x,y-target.position.y,-z-target.position.z);mesh.rotation.y=angle;target.add(mesh)
  }
  const white=0xfff6db,metal=0x426081,glass=0x4281a1,ink=0x273954
+ function hedge(x,y,z,w,h,d,c){
+  sheet(1,8,4,(u,v)=>{
+   const a=u*6.283185,b=(v-.5)*Math.PI
+   const r=.57*Math.cos(b)*(1+.09*Math.sin(5*a+z))
+   return [x+w*r*Math.cos(a),y+h*.56*Math.sin(b),-z+d*r*Math.sin(a),.63+.47*v+.19*Math.cos(a)]
+  },c)
+ }
+ const cubeLeaf=new T.PlaneGeometry(.84,.56)
  function tree(x,y,z,pink){
   pipe(x,y+2,z,.29,4.2,0x85604a)
   box(x+.36,y+2.77,z,.19,1.87,.19,0x704452,0,0,-.45)
@@ -371,12 +402,18 @@ export function buildWorld(T,scene){
      sakura?[0xffb4c9,0xffe4d6,0xee91a4][k%3]:[0x8ab961,0x487b56,0xb2d369][k%3],b,0,j*.86)
    }
   }
+  // Loose sprays catch light beyond the textured crown. Keep one batch per block.
+  for(let j=0;j<96;j++){
+   const a=j*2.4,rad=2.21+.57*Math.sin(j*7.72),h=4.84+.68*Math.cos(j*1.784)
+   const c=sakura?[0xffcdc5,0xf7a4b1,0xffe8d7,0xd78897]:[0x89b571,0x506f56,0xc6da70,0x638259]
+   shape(cubeLeaf,x+rad*Math.cos(a),y+h,z+rad*Math.sin(a),.14,.09,.14,c[j%4],a,j,j*.27)
+  }
   for(let j=0;j<15;j++){
    const a=j*2.4,l=Math.sqrt(rnd())*2.13,b=Math.cos(a)*l,c=Math.sin(a)*l
    const top=5.95-l*.8+rnd()*.49
-   const tint=sakura?(j%3?0xffeee7:0xffc8ce):0x79ce79
+   const tint=sakura?(j%3?0xffede7:0xffbdc6):0x87d784
    // Six square UV charts avoid the pinching at a spherical texture's poles.
-   for(let face=0;face<6;face++)sheet(1,4,4,(u,v)=>{
+   for(let face=0;face<6;face++)sheet(1,3,3,(u,v)=>{
     const h=u*2-1,k=v*2-1,r=face%2?1:-1
     const [dx,dy,dz]=face<2?[r,h,k]:face<4?[h,r,k]:[h,k,r]
     const f=(1.06+.085*Math.sin(dx*7+dy*4+j)+.09*Math.cos(dz*7-dy*9+j))/Math.hypot(h,k,1)
@@ -441,12 +478,22 @@ export function buildWorld(T,scene){
   if(i%3===1){
    for(let r of [-1,1])box(x+r*1.86,y+h+.65,z,4.2,.22,10.24,roof,0,0,-r*.36)
   }else{box(x+.5,y+h+.7,z,2.5,1.4,3.4,color);pipe(x-1.8,y+h+1,z,.06,2,metal)}
+  // Recessed stairwell, sill shadows, braces and balcony planters.
+  for(const k of [-1,1]){
+   const edge=z+k*4.02
+   box(x-side*3.57,y+h*.49,edge,.18,h,.24,white)
+   box(x-side*3.55,y+h*.49,edge-k*.24,.07,h,.21,0x687288)
+   box(x-side*3.98,y+h-.48,edge,.72,.088,.105,metal,0,0,-side*.61)
+   box(x-side*4.04,y+2.86,z+k*2.25,.38,.22,1.16,0xb46553)
+   for(let m=-2;m<=2;m++)orb(x-side*4.04,y+3.07+.043*Math.cos(m),z+k*2.25+m*.22,.34,.36,.31,m%2?0x50715c:0x91b252)
+  }
   const rows=h>7?2:1
   for(let k=0;k<rows;k++){
    const lo=y+k*h/rows,span=h/rows-.28
    sheet(2,1,1,(u,v)=>[x-side*3.525,lo+span*v,-z+side*(u-.5)*9.38,.93],i%2?0xffebe1:0xf0faff)
    sheet(2,1,1,(u,v)=>[x+(u-.5)*6.52,lo+span*v,-z+4.85,.76])
    for(const t of [.38,.91])box(x-side*3.71,lo+t*span,z,.55,.095,7.3,roof)
+   for(let m=-2;m<=2;m++)box(x-side*3.61,lo+.62*span,z+m*1.53,.12,.49*span,.065,0x38435b)
    const railX=x-side*4.14
    box(x-side*3.86,lo+.57*span,z,.84,.12,7.3,white)
    box(railX,lo+.57*span+.77,z,.062,.064,7.24,metal)
@@ -842,16 +889,16 @@ export function buildWorld(T,scene){
     }
    }
    if((mountain||area===0&&!bridge)&&z%4===0){
-    path(-11,-.24,z,12,1.5,4.1,0x76b856,-.19)
+    path(-11,-.24,z,12,1.5,4.1,0x548762,-.19)
     for(let j=0;j<9;j++){
      let k=z+rnd()*4,x=center(k)-5.8-rnd()*2
-     orb(x,road(k)+.48,k,.74,.62+rnd(),.82,pick([0x479255,0x67bd51,0xb7df51]))
+     hedge(x,road(k)+.48,k,.74,.62+rnd(),.82,pick([0x479255,0x67bd51,0xb7df51]))
      for(let m=0;m<3;m++)orb(x+m*.09,road(k)+.96,k+.1*m,.14,.14,.14,m?0xfffbee:0xffbf29)
     }
     if(z%12===0)tree(center(z)-8,road(z)+.55,z,false)
    }
    if(mountain&&z%6===0){
-    orb(center(z)-15,road(z)+2,z,16,19+(z%7),16,0x609a70)
+    shape(foothill,center(z)-15,road(z)+2,z,16,19+(z%7),16,0x609a70)
     tree(center(z)+6.3,road(z),z,true)
    }
    if(crossing&&local===42){
@@ -942,8 +989,8 @@ export function buildWorld(T,scene){
     let r=!split&&z%12===0?1:-1
     for(let j=0;j<4;j++){
      let k=z+j*.9,x=center(k)+r*6.7
-     orb(x,road(k)+.4,k,1.22,.91,1.42,0x54845f)
-     orb(x,road(k)+.76,k,.81,.66,.86,pick([0xcb8780,0x948eba,0xd3ac62,0xe5ced9]))
+     hedge(x,road(k)+.4,k,1.22,.91,1.42,0x54845f)
+     hedge(x,road(k)+.76,k,.81,.66,.86,pick([0xcb8780,0x948eba,0xd3ac62,0xe5ced9]))
     }
    }
    if(!bends&&!bridge&&!tunnel&&z%20===0){
@@ -1064,6 +1111,8 @@ export function buildWorld(T,scene){
   }
   flush()
   center=streetX
+  // Shadow-map frustum culls distant batches. Atlas foliage casts onto dry asphalt.
+  for(const child of target.children)if(child.material===print)child.castShadow=true
   curveBlock(route,target,start)
   scene.add(target)
   return target
