@@ -137,7 +137,13 @@ export function makeRoute(seed){
   if(shop||fork(base+80)>0)links.push(link(switchback(z)?(z%period<480?'inside':'panorama'):shop?'market':'lake',true))
   return {from,to,links}
  }
- return {seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ const stairs=z=>{
+  if(!market(z))return []
+  const base=Math.floor(z/160)*160
+  return [{z:base+79,len:28,x:-.85,name:'阶梯滑杆',type:'rail',base:360,stair:true},
+          {z:base+97,len:32,x:.85,name:'下层滑杆',type:'rail',base:420,stair:true}]
+ }
+ return {stairs,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -257,8 +263,24 @@ export class Ride{
    const g=this.grind
    this.grind=null
    const meters=clamp((this.z-g.z)/g.len,0,1)
+   if(g.stair){
+    this.pending.push([g.name,g.base*(.48+.52*clamp((this.z-g.entry)/12,0,1))])
+    this.launch('jump',5.65);this.fromRail=g.z
+    return
+   }
    this.launch('jump',5.65,{...g,base:g.base*(.36+.64*meters),grade:meters>.92?'Perfect':'Clean'})
    return
+  }
+  if(k==='k'&&this.coast&&this.air&&!this.keys.has('j')&&this.v>4&&this.vy<=0){
+   const swap=this.fromRail!=null
+   const rail=this.route.stairs(this.z).find(r=>r.z!==this.fromRail&&this.z>=r.z&&this.z<r.z+r.len-1&&Math.abs(this.x-r.x)<(swap?.46:.86))
+   const a=this.action
+   if(rail&&this.y> (swap?.53:.25)&&this.y<(swap?1.48:1.6)&&(a.type==='jump'||a.type==='grab'||a.t>=a.duration*.8)){
+    this.storeMove()
+    this.grind={...rail,name:swap?'空中换杆':rail.name,entry:this.z,base:rail.base+(swap?260:0)}
+    this.air=false;this.action=null;this.vy=this.turn=this.vx=0
+    this.say(this.grind.name,swap?'TRANSFER':'ON LINE',.6);return
+   }
   }
   if(k==='k'&&!this.coast&&!this.keys.has('j')&&this.v>4&&!this.grind){
    const rail=this.spots.find(q=>q.len&&this.z>=q.z&&this.z<q.z+q.len-1&&Math.abs(q.x-this.x)<.88)
@@ -311,6 +333,7 @@ export class Ride{
   if(k===' ')this.lift=0
  }
  launch(type,vy,q){
+  this.fromRail=null
   this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
@@ -403,7 +426,7 @@ export class Ride{
    const g=this.grind,f=clamp((this.z-g.z+2)/6,0,1)
    if(g.entry!=null)this.y=smooth(this.y,g.type==='wall'?1.38:.78,22)
    else this.y=f*(g.type==='wall'?1.38:.78)
-   if(this.z>g.z+g.len+this.v*.17){
+   if(this.z>g.z+g.len+(g.stair?0:this.v*.17)){
     this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',1)
    }
   }else if(!this.air){

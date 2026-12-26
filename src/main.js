@@ -104,11 +104,20 @@ function playDemo(){
  if(!active)game.release('shift')
  // Steer through a pair of linked bends, then set up the rail line.
  if(game.z>24&&game.z<154){
-  const x=game.z<34&&!game.coast?3.25:game.coast?(game.z<66?.55:game.z<97?-.7:.3):game.z<116?-1:2.45
+  const {z,coast,air,grind,action}=game
+  const x=z<34&&!coast?3.25:coast?(z<53?.55:z<94?-.85:.85):z<116?-1:2.45
   const error=x-game.x-game.vx*.115
   for(const [key,sign] of [['a',-1],['d',1]]){
    if(sign*error>.11)game.press(key)
    else game.release(key)
+  }
+  if(coast){
+   const tap=k=>{game.press(k);game.release(k)}
+   if(z>=73&&z<76&&!air&&!grind)game.press(' ')
+   if(z>78)game.release(' ')
+   if(grind?.stair&&z>=(grind.x<0?94:121)){tap(' ');tap('j')}
+   else if(air&&z<120&&game.vy<0&&game.y<1.33&&action.type!=='grab')tap('k')
+   else if(air&&z>=121&&action.type==='heel'&&action.t>.41)tap('k')
   }
  }else if(game.z>=154){
   game.release('a');game.release('d')

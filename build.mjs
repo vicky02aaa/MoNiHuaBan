@@ -11,7 +11,7 @@ const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").
 const html=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾速滑行.html',html)
 
-write('dist/疾速滑行-v5.4-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v5.5-实时演示.html',html.replace('<title>','<title>实时演示 · '))
 
 // Focused wall replay, driven by the regular 120 Hz game loop.
 const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
@@ -27,12 +27,12 @@ const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
   if(cue&&cue.delta<.04)for(const key of cue.key){game.press(key);game.release(key)}
  }
  function loop(now){`)
-write('dist/疾速滑行-v5.4-贴墙复测.html',wall)
+write('dist/疾速滑行-v5.5-贴墙复测.html',wall)
 
 // Deterministic late turn just beyond the lake turnoff, with normal controls.
 const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
  .replace(/function playDemo\(\)\{[\s\S]*?function loop\(now\)\{/,`function startFork(){
-  Object.assign(game,new Ride(3101),{z:3859,x:3.8,idx:11,v:15.48,distance:3859,manualLine:true})
+  Object.assign(game,new Ride(3101),{z:3859,x:3.8,idx:11,v:15.58,distance:3859,manualLine:true})
   game.press('w')
  }
  startFork()
@@ -48,15 +48,16 @@ const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
   }
  }
  function loop(now){`)
-write('dist/疾速滑行-v5.4-岔路复测.html',forkRun)
+write('dist/疾速滑行-v5.5-岔路复测.html',forkRun)
 
-// Reproducible corner session. Keep the release game and its records separate.
-const practice=html.replace('<title>','<title>弯道练习 · ')
- .replace('let best=0',`function startCorner(){
-  Object.assign(game,new Ride(3101),{z:172,distance:172,v:20,idx:4,manualLine:true,spawnAt:206})
+// Reproducible rail session. Keep the release game and its records separate.
+const practice=html.replace('<title>','<title>换杆练习 · ')
+ .replace(/Shift   蹬地加速.*?双键   转体/,'Shift 冲刺   ·   橙线末端空格起跳   ·   下降右键接杆   ·   空格 + 短按 D 换线   ·   再点右键')
+ .replace('let best=0',`function startAlley(){
+  Object.assign(game,new Ride(3101),{z:54,distance:54,v:18,idx:1,manualLine:true,coast:true,x:-.85,spawnAt:206})
  }
- startCorner()
+ startAlley()
  let best=0`)
- .replace("if(demo&&k==='backspace')","if(k==='backspace'){startCorner();return}if(demo&&k==='backspace')")
+ .replace("if(demo&&k==='backspace')","if(k==='backspace'){startAlley();return}if(demo&&k==='backspace')")
  .replace('if(!window.renderTest&&!demo)try{localStorage.setItem(\'shiomi.endless.best\',best)}catch{}','')
-write('dist/疾速滑行-v5.4-弯道练习.html',practice)
+write('dist/疾速滑行-v5.5-换杆练习.html',practice)

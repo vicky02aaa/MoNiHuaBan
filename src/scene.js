@@ -98,7 +98,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const leaf=new T.Mesh(petalShape,petals[i%3])
   leaf.scale.set(.017+i%4*.003,.006,.038);scene.add(leaf);return leaf
  })
- const cameraRig={time:0,route:null,x:0,h:0,yaw:0,roll:0,orbit:0,rail:0,zoom:0,sun:1}
+ const cameraRig={time:0,route:null,x:0,h:0,yaw:0,roll:0,orbit:0,boardYaw:0,flight:0,rail:0,zoom:0,sun:1}
  const shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x18203a,transparent:true,opacity:.47,depthWrite:false}))
  shade.rotation.x=-Math.PI/2-.115;scene.add(shade)
  const spray=new T.MeshBasicMaterial({color:0xc6f1ff,transparent:true,opacity:.74})
@@ -138,15 +138,16 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const forward=Math.sin(u*Math.PI)
   const rig=cameraRig,dt=rig.route!==g.route||Math.abs(rig.z-g.z)>6?2:Math.max(0,Math.min(.1,g.time-rig.time))
   const damp=(field,value,hz)=>rig[field]+=(value-rig[field])*(1-Math.exp(-hz*dt))
-  const rail=damp('rail',gr?1:0,19)
+  const rail=damp('rail',gr?1:0,15)
+  const flight=damp('flight',g.air?clamp((g.y-.3)*.83,0,1):0,12)
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)
-  const bend=clamp(.08+.19*forward+.115*speed+.283*tuck+.105*Math.abs(dir)+g.land*.86+slide*.29+arc*(grab?.49:.28)+g.brake*.1,0,.65)
+  const bend=clamp(.08+.19*forward+.115*speed+.31*tuck+.092*rail+.072*flight+.105*Math.abs(dir)+g.land*.86+slide*.29+arc*(grab?.49:.28)+g.brake*.1,0,.65)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=gr?.type==='wall'?1:0
   const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
   const turn=Math.atan2(center(g.z+2)-center(g.z-2),4*metric)
   const drift=g.driftSide??g.side
-  const yaw=-turn-g.turn+drift*1.03*slide+(/rail|ledge/.test(gr?.type)?1.18:0)
+  const yaw=-turn-g.turn+drift*1.03*slide+damp('boardYaw',/rail|ledge/.test(gr?.type)?1.18:0,16)
   const x=center(g.z)+g.x,ground=floor(g.z),y=ground+g.y
   const blossom=!['tunnel','bridge'].includes(g.route.landmark(g.z))
   fallingPetals.forEach((leaf,i)=>{
@@ -163,7 +164,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const slope=Math.atan((road(g.z+1)-road(g.z-1))*.5)
   rider.rotation.set(slope*Math.cos(yaw)+arc*.1,yaw+(a?.turns===.5?0:spinAngle),-dir*.09-tilt*.78+slope*Math.sin(yaw))
   place(rider)
-  deck.rotation.z=flip?phase*Math.PI*2*(a.type==='flip'?1:-1):0
+  deck.rotation.z=flip?ease(phase)*Math.PI*2*(a.type==='flip'?1:-1):0
   deck.rotation.x=(grab?.34:.12)*arc+g.pop*1.9
   deck.rotation.y=(a?.turns===.5?spinAngle:0)
   const grip=grab?ease(arc*1.33):0
@@ -184,7 +185,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   for(const l of sides){
    const r=l.r,back=r===1,foot=l.foot
    const heel=Vec(.012+r*.04+(back?Math.abs(push)*.205:0),.2+(back?Math.max(0,-push)*.125-Math.max(0,push)*.094:0)+arc*(flip||a?.turns===.5?.19:.045)-r*.266*Math.sin(deck.rotation.x),r*.279+(back?push*.214:0))
-   heel.y+=.067*grip
+   heel.y+=.067*grip+.056*flight*(1-arc)
    if(back&&u){
     heel.x+=.244*out
     heel.z+=out*(-.49+.765*pull)
@@ -207,6 +208,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    hand.lerp(shoulder.clone().add(Vec(.23*r,-.19,.57+.049*r)),tuck*.94)
    hand.lerp(shoulder.clone().add(Vec(.192*r,-.384,r*(.46-.86*pull))),out)
    hand.lerp(shoulder.clone().add(Vec(.594*r,.045+r*.085*Math.sin(t*5),.18*r)),rail)
+   if(!back)hand.lerp(shoulder.clone().add(Vec(-.41,.43,-.26)),flight*(1-grip))
    if(grab&&r===gripSide)hand.lerp(Vec(r*.139,.066,-.124).applyEuler(deck.rotation).add(deck.position),grip)
    if(r*drift>0)hand.lerp(Vec(r*.488,.092,.02),slide*Math.abs(drift))
    else hand.y+=.235*slide
@@ -254,13 +256,13 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   // The wall is on the left. Blend onto a street-side tracking line before entry.
   const wall=g.coast?null:g.spots.find(s=>s.type==='wall'&&g.z>s.z-16&&g.z<s.z+s.len+22)
   const safe=wall?ease((g.z-wall.z+16)/13)*ease((wall.z+wall.len+22-g.z)/13)*ease((-.45-g.x)/2.1):0
-  const orbit=damp('orbit',(grab?.96:spin?.59:flip?.38:.13)*arc*(a?.direction||1)+rail*.34*(1-tilt),grab?14:8)
+  const orbit=damp('orbit',(grab?.57:spin?.43:flip?.31:.13)*arc*(a?.direction||1)+rail*.26*(1-tilt),grab?14:8)
   const preview=clamp((g.route.map(g.z+10).angle-world.angle)*.39,-.19,.19)*(1-safe)
   const yawCam=damp('yaw',turn+g.turn*.24+curve*.068+preview,8.7)+orbit
-  const back=5.64-1.62*ease(speed/1.15)+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
-  const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+g.y*.79,16)
+  const back=5.64-1.46*ease(speed/1.15)+.57*flight+.36*Math.abs(dir)+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+g.y*.52,16)
   const shock=.072*Math.sin(g.land*26)*g.land/.32
-  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.14-speed*.37+(-slope-.115)*back+shock-.16*slide+.18*rail,-g.z+Math.cos(yawCam)*back)
+  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1-speed*.46-.17*flight+(-slope-.115)*back+shock-.16*slide+.18*rail,-g.z+Math.cos(yawCam)*back)
   if(safe){
    const follow=center(g.z-back)+g.x+1.38
    camera.position.x+=(follow-camera.position.x)*safe
@@ -282,7 +284,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
   boom.x=world.x+dx*Math.cos(world.angle)-dz*Math.sin(world.angle)
   boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
-  camera.lookAt(aim.x,base+1.29-.072*speed+.19*g.y-.095*slide,aim.z)
+  camera.lookAt(aim.x,base+1.29-.072*speed+.26*g.y-.095*slide,aim.z)
   camera.rotateZ(damp('roll',clamp((-dir*.23-curve*.15)*(1-slide)-slide*.263*g.side,-.29,.29),8))
   camera.aspect=aspect;camera.fov=damp('zoom',50+speed*11.8+slide*1.5+g.impulse*1.42+forward,6);camera.updateProjectionMatrix()
   rig.time=g.time;rig.z=g.z;rig.route=g.route

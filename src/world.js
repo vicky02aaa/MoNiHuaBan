@@ -356,7 +356,7 @@ export function buildWorld(T,scene){
   }
  }
  // The arcade is built in link coordinates. Road and shop vertices sample the same grade.
- function arcade(link,z,surface){
+ function arcade(link,z,surface,route){
   const mainX=center,mainY=road,u=z%160
   const teal=0x087c83,cream=0xffe9ba,red=0xc64835,night=0x223a54
   if(u===26){
@@ -369,11 +369,42 @@ export function buildWorld(T,scene){
   if(!surface.gap)return
   center=s=>link.point(s).x;road=s=>link.point(s).y
   const w=link.width
-  path(0,-.26,z,w*2,.49,2.014,0x435467)
-  path(0,-.056,z,w*2,.105,2.018,0xa87355)
-  for(let i=-2;i<=2;i++){
-   const left=Math.max(i*1.24-.609,2.1-surface.gap),right=i*1.24+.609
-   if(right>left)path((right+left)/2,.004,z,right-left,.015,1.973,i%2?0xd39c71:0xdba97d)
+  if(u>=80&&u<=124&&u!==100&&u!==102){
+   // Horizontal treads over a continuous riding surface.
+   const grade=road
+   for(const d of [-1,-.5,0,.5,1]){
+    const edge=Math.abs(d)===1,mid=z+d-(edge?d*.125:0),depth=edge?.251:.501
+    const level=grade(z+d)
+    road=()=>level
+    path(0,-.37,mid,w*2,.74,depth,0x465569)
+    path(0,-.055,mid,w*2,.12,depth,Number.isInteger(d)?0xb6b6ab:0xb1afa4)
+    if(d!==1)path(0,.009,z+d+.19,w*2-.34,.011,.11,cream)
+   }
+   road=grade
+  }else{
+   path(0,-.26,z,w*2,.49,2.014,0x435467)
+   path(0,-.056,z,w*2,.105,2.018,0xa87355)
+   for(let i=-2;i<=2;i++){
+    const left=Math.max(i*1.24-.609,2.1-surface.gap),right=i*1.24+.609
+    if(right>left)path((right+left)/2,.004,z,right-left,.015,1.973,i%2?0xd39c71:0xdba97d)
+   }
+  }
+  for(const rail of route.stairs(z)){
+   if(z<rail.z||z>=rail.z+rail.len)continue
+   const x=rail.x,color=x<0?0xff771c:0x00cabd
+   path(x,.706,z,.155,.138,2.012,color)
+   path(x,.781,z,.106,.018,2.015,cream)
+   path(x,.41,z,.063,.055,2.015,night)
+   if((z-rail.z)%4===1||z===rail.z+rail.len-1){
+    path(x,.265,z,.09,.82,.102,night)
+    path(x,.056,z,.24,.16,.24,color)
+   }
+  }
+  if(u>=60&&u<=76){
+   for(const r of [-1,1]){
+    path(r*2.23,.024,z,.08,.016,2.01,cream)
+    if(u%4===0)path(-.85+r*.21,.024,z,.104,.015,.69,0xff9822)
+   }
   }
   for(const r of [-1,1]){
    if(surface.joined&&r<0)continue
@@ -415,6 +446,12 @@ export function buildWorld(T,scene){
      path(side*2.98,2.98,d,1.07,.098,.51,c,side*.28)
      path(side*2.48,2.73,d,.082,.24,.51,c)
     }
+   }
+   if(u>=56&&u<=76){
+    path(-side*3.64,1.98,z,.85,4.45,2.016,0xb76b4f)
+    path(-side*3.04,3.98,z,1.56,.17,2.02,night)
+    path(-side*3.2,1.65,z,.13,2.58,1.81,0x31535b)
+    for(const h of [.46,1.66,2.85])path(-side*3.11,h,z,.12,.08,2.02,cream)
    }
    if(u===60||u===116){
     const x=center(z),y=road(z)
@@ -555,7 +592,7 @@ export function buildWorld(T,scene){
    const local=z-start
    const split=bends||(pavement.shop?z%160>=20:bridge&&z>=640)
    if(bends)passRoad(z,pavement,route)
-   else if(split&&pavement.shop)arcade(graph.links[1],z,pavement)
+   else if(split&&pavement.shop)arcade(graph.links[1],z,pavement,route)
    else if(split){
     const offset=route.fork(z)
     if(offset>.001){

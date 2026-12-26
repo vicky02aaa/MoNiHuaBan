@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Ride} from '../src/ride.js'
 test('real-time edition auto-rides past 638m and pauses and resumes',()=>{
- const page=readFileSync('dist/疾速滑行-v5.4-实时演示.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v5.5-实时演示.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -13,12 +13,15 @@ test('real-time edition auto-rides past 638m and pauses and resumes',()=>{
  const play=n=>{for(let i=0;i<n;i++){clock+=1000/60;next(clock)}}
  play(180);assert(g.z>10);events.blur();const z=g.z;play(40);assert.equal(g.z,z)
  events.keydown({key:'Escape',preventDefault(){}});play(30);assert(g.z>z);assert(g.keys.has('w'))
- play(2520);assert(g.z>638&&g.hit>=11&&!g.falls)
+ const moves=new Set()
+ for(let i=0;i<2520;i++){play(1);if(g.grind)moves.add(g.grind.name)}
+ assert.ok(moves.has('阶梯滑杆')&&moves.has('空中换杆'),[...moves].join(','))
+ assert(g.z>638&&g.hit>=11&&!g.falls)
  console.log({meters:g.z,hits:g.hit,draws})
 })
 
 test('wall replay enters and exits twice',()=>{
- const page=readFileSync('dist/疾速滑行-v5.4-贴墙复测.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v5.5-贴墙复测.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -38,7 +41,7 @@ test('wall replay enters and exits twice',()=>{
 })
 
 test('late right turn, lake crossing and merge in the actual demo',()=>{
- const page=readFileSync('dist/疾速滑行-v5.4-岔路复测.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v5.5-岔路复测.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
