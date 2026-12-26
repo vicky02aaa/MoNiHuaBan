@@ -18,7 +18,11 @@ export const spots=[
 ].map(([z,x,name,key,type,base,len=0,min=0])=>({z,x,name,key,type,base,len,min}))
 export const cars=[[87,-3.25],[136,3.45],[200,-3.05],[248,3.2],[315,3.3],[378,-3.1],[449,3.4],[502,-3.25],[572,3.5],[614,-3.25]].map(([z,x])=>({z,x}))
 export const ramps=spots.filter(q=>q.type==='spin')
-export const ramp=(z,x)=>ramps.some(s=>Math.abs(s.x-x)<1.65&&z>=s.z-4&&z<s.z)?(z-(ramps.find(s=>z>=s.z-4&&z<s.z).z-4))*.18:0
+const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
+export function ramp(z,x){
+ const s=ramps.find(s=>onRamp(s,x)&&z>=s.z-4&&z<s.z)
+ return s?(z-s.z+4)*.18:0
+}
 const free={flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转体 180°',slide:'横滑',jump:'豚跳'}
 export class Ride{
  constructor(){
@@ -31,6 +35,7 @@ export class Ride{
   if(!this.started||this.done||this.fail)return null
   let q=this.grind?{...this.grind,z:this.grind.z+this.grind.len,name:'离杆起跳',key:' ',exit:true}:spots[this.idx]
   if(!q||this.v<q.min||Math.abs(q.x-this.x)>2.35||this.air)return null
+  if(q.type==='spin'&&!onRamp(q,this.x))return null
   let delta=(q.z-this.z)/Math.max(5,this.v)
   return delta<1.46&&delta>=-.17?{...q,delta}:null
  }
@@ -142,7 +147,7 @@ export class Ride{
     this.y=this.vy=0;this.air=false;this.land=.23
     if(a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8){this.crash('转体未完成 · 提早出招');return}
     if(a.q)this.award(a.q.name,a.q.base,a.q.grade,true)
-    else this.award(free[a.type],a.type==='jump'?75:230,a.t<a.duration?'Sketchy':'Clean')
+    else if(this.v>=3)this.award(free[a.type],a.type==='jump'?75:230,a.t<a.duration?'Sketchy':'Clean')
     this.action=null
    }
   }

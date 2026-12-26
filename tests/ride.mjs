@@ -43,3 +43,8 @@ test('missed ledges do not send the skater through solid geometry',()=>{
 test('falling does not discard a physically held acceleration key',()=>{
  const g=ride();g.crash('test');run(g,125);assert(g.keys.has('w'))
 })
+test('spin requires actual horizontal ramp alignment',()=>{
+ const g=ride(),s=spots.find(q=>q.type==='spin')
+ g.idx=spots.indexOf(s);g.v=18;g.z=s.z-1;g.x=s.x+2
+ assert(!g.prompt());g.press('j');g.press('k');assert(!g.action?.q)
+})

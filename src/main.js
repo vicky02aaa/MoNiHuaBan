@@ -14,14 +14,14 @@ function resize(){
 resize();addEventListener('resize',resize)
 const arrows={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
 for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
- if(e.altKey||e.metaKey||e.ctrlKey)return
+ if(ev==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey))return
  const k=arrows[e.key.toLowerCase()]||e.key.toLowerCase()
  if(!['w','s','a','d','j','k',' ','escape','backspace'].includes(k))return
  e.preventDefault()
  if(e.repeat)return
  if(ev==='keydown')game.press(k);else game.release(k)
 })
-addEventListener('blur',()=>{if(game.started&&!game.done&&!window.renderTest)game.pause()})
+addEventListener('blur',()=>{game.keys.clear();if(game.started&&!game.done&&!window.renderTest)game.pause()})
 function paint(time){
  if(game.done&&!stored){
   best=Math.max(best,game.total);stored=true
