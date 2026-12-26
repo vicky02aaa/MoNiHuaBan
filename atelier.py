@@ -122,7 +122,7 @@ for b1,b2,a,b,c in chains:
     axis=(c-a).normalized();u=axis.orthogonal().normalized();v=axis.cross(u)
     for t,radius in [(-.38,.89),(-.26,1),(-.17,1.04),(-.11,.98),(-.055,1.03),(0,1.01),(.075,.99),(.12,1.035),(.22,1),(.34,.86)]:
         p=b.lerp(a if t<0 else c,abs(t))
-        rings.append([p+(u*cos(i*pi/12)+v*sin(i*pi/12))*radius*(.098 if arm else .095) for i in range(24)])
+        rings.append([p+(u*cos(i*pi/12)+v*sin(i*pi/12))*radius*(.082 if arm else .081) for i in range(24)])
         weights.extend([min(1,max(0,.5+t*2.8))]*24)
     surface(b1+'.Flex',0,0x193762 if arm else 0x252949,rings,[b1,b2],weights)
 
@@ -156,5 +156,17 @@ for r,l in zip([-1,1],refs['sides']):
       for j in range(2):
         sweep('Wheel hub',deck,0xff8739,[(r*.185,-.057+(.022+.009*j)*cos(i*pi/12),.335*s+(.022+.009*j)*sin(i*pi/12)) for i in range(25)],.0025)
 Path('dist/detail.json').write_text(json.dumps(parts))
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('dist/Sora-v4.2.blend').resolve()),compress=True)
+# Editable reference poses for the push and tuck. Game IK keeps shoes on the board.
+scene=bpy.context.scene
+scene.render.fps=30
+scene.frame_end=49
+for frame,pitch,thigh,shin,arm in [(1,0,0,0,0),(7,-.16,.39,-.21,-.46),(12,-.24,.12,.07,-.22),(17,-.22,-.54,.16,.44),(21,-.14,-.27,.59,.27),(25,0,0,0,0),(37,-.58,.22,-.54,.51),(49,0,0,0,0)]:
+    for name,value in [('Spine',pitch),('Head',-pitch*.71),('R_thigh',thigh),('R_calf',shin),('L_upper',arm),('R_upper',-arm),('Bob',pitch*.3),('Bow',-.4*pitch)]:
+        pb=obj.pose.bones[name]
+        pb.rotation_mode='XYZ'
+        pb.rotation_euler.x=value
+        pb.keyframe_insert(data_path='rotation_euler',frame=frame)
+obj.animation_data.action.name='Push and tuck'
+scene.frame_set(1)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('dist/Sora-v5.0.blend').resolve()),compress=True)
 print(len(parts),'Blender parts',len(rig.bones),'bones')

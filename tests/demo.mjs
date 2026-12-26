@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Ride} from '../src/ride.js'
 test('real-time edition auto-rides past 638m and pauses and resumes',()=>{
- const page=readFileSync('dist/疾速滑行-v4.2-实时演示.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v5.0-实时演示.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -18,7 +18,7 @@ test('real-time edition auto-rides past 638m and pauses and resumes',()=>{
 })
 
 test('wall replay enters and exits twice',()=>{
- const page=readFileSync('dist/疾速滑行-v4.2-贴墙复测.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v5.0-贴墙复测.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -35,4 +35,23 @@ test('wall replay enters and exits twice',()=>{
   assert(!g.falls)
  }
  assert(entries>=2&&exits>=2)
+})
+
+test('late right turn, lake crossing and merge in the actual demo',()=>{
+ const page=readFileSync('dist/疾速滑行-v5.0-岔路复测.html','utf8')
+ assert(page.includes('<title>实时演示'))
+ const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
+ let next,clock=0,draws=0
+ const events={},canvas={getContext(){return {save(){},restore(){},setTransform(){},scale(){},fillRect(){},fillText(){}}}}
+ const run=new Function('T','Ride','view','overlay','location','document','window','performance','requestAnimationFrame','addEventListener','sea','hud','innerWidth','innerHeight','devicePixelRatio',code.replace('await window.renderTest.start','window.renderTest.start')+';return game')
+ const g=run({},Ride,()=>({resize(){},draw(){draws++}}),()=>()=>{},{hash:''},{title:'实时演示',getElementById:()=>({})},{},{now:()=>0},fn=>next=fn,(k,fn)=>events[k]=fn,canvas,canvas,1280,720,1)
+ const play=n=>{for(let i=0;i<n;i++){clock+=1000/60;next(clock)}}
+ let right=false,merged=false
+ for(let i=0;i<800;i++){
+  play(1)
+  right||=g.coast
+  merged||=right&&!g.coast&&g.z>=3994
+  assert.equal(g.falls,0)
+ }
+ assert(right&&merged)
 })

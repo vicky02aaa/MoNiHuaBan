@@ -47,6 +47,44 @@ function paint(time){
  }
  render.draw(game,time);ui(game,time,best)
 }
+// Record only the game canvases, without requesting screen or microphone access.
+let captureFrame
+if(demo&&window.MediaRecorder&&hud.captureStream){
+ const button=document.createElement('button')
+ button.textContent='录制 15 秒'
+ button.style.cssText='position:fixed;bottom:14px;right:18px;background:#102641;color:#bdf6e7;border:0;padding:8px 14px;border-radius:6px;cursor:pointer'
+ document.body.appendChild(button)
+ button.onclick=()=>{
+  if(button.disabled)return
+  const output=document.createElement('canvas')
+  output.width=hud.width&~1;output.height=hud.height&~1
+  const ctx=output.getContext('2d'),chunks=[]
+  let stream
+  try{
+   stream=output.captureStream(30)
+   const rec=new MediaRecorder(stream,{videoBitsPerSecond:7000000})
+   const finish=()=>{
+    captureFrame=null;stream.getTracks().forEach(track=>track.stop())
+    button.disabled=false;button.textContent='录制 15 秒'
+   }
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+   rec.onstop=()=>{
+    finish()
+    if(!chunks.length)return
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}))
+    link.download='晴海长坡-'+Date.now()+(rec.mimeType.includes('mp4')?'.mp4':'.webm')
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+   }
+   captureFrame=()=>{for(const source of [sea,hud])ctx.drawImage(source,0,0,output.width,output.height)}
+   rec.start();button.disabled=true;button.textContent='游戏画面录制中…'
+   setTimeout(()=>{if(rec.state==='recording')rec.stop()},15000)
+  }catch{
+   captureFrame=null;stream?.getTracks().forEach(track=>track.stop())
+   button.textContent='浏览器不支持录制'
+  }
+ }
+}
 let prev=performance.now(),budget=0,frames=0,fps=0,origin=prev
 
 function playDemo(){
@@ -86,6 +124,7 @@ function loop(now){
   c.fillStyle='#102641';c.fillRect(20,675,244,29)
   c.fillStyle='#60ffe5';c.font='bold 15px Microsoft YaHei';c.fillText('实时演示    '+fps+' FPS    ·    自动按键',34,695);c.restore()
  }
+ captureFrame?.()
  requestAnimationFrame(loop)
 }
 paint(0);document.getElementById('loading').hidden=true

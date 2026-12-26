@@ -5,60 +5,67 @@ export function buildWorld(T,scene){
  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const pick=a=>a[Math.floor(rnd()*a.length)]
  const C=c=>new T.Color(c)
- scene.fog=new T.FogExp2(0xb4e3f6,.0071)
+ scene.fog=new T.FogExp2(0xc6d7df,.0068)
  const sky=document.createElement('canvas');sky.width=2560;sky.height=1280
- const p=sky.getContext('2d'),grad=p.createLinearGradient(0,0,0,630)
- grad.addColorStop(0,'#124eaf');grad.addColorStop(.39,'#318ee8');grad.addColorStop(.76,'#99d9ff');grad.addColorStop(1,'#e8f9ff')
- p.fillStyle=grad;p.fillRect(0,0,2560,1280)
- function cloud(x,y,s){
-  for(let j=0;j<72;j++){
-   const a=rnd()*2-1,r=(.085+rnd()*.23)*(1-.54*Math.abs(a))*s
-   const xx=x+a*s,yy=y-(1-a*a)*s*(.23+.37*rnd())
-   for(const [t,col] of [[0,'#a8c8ef'],[-.15,'#d8eeff'],[-.36,'#fefeff']]){
-    p.fillStyle=col;p.beginPath();p.ellipse(xx+r*t*.56,yy+t*r,r*1.13,r,.1,0,7);p.fill()
-   }
+ // Precompute a fractal cloud field once. Drift follows wind, not the ground.
+ const p=sky.getContext('2d'),w=1024,h=512
+ const pixels=p.createImageData(w,h)
+ if(pixels?.data){
+  const field=Float32Array.from({length:65536},rnd)
+  function noise(x,y){
+   const a=Math.floor(x),b=Math.floor(y)
+   let u=x-a,v=y-b;u*=u*(3-2*u);v*=v*(3-2*v)
+   const row=j=>field[(a+j*256)&65535]*(1-u)+field[(a+1+j*256)&65535]*u
+   return row(b)*(1-v)+row(b+1)*v
   }
- }
- for(let i=0;i<22;i++)cloud(rnd()*2560,412+rnd()*90,40+100*rnd())
- for(const [x,y,r] of [[477,365,363],[2060,456,484],[1525,396,216],[964,420,312],[828,219,119],[1850,294,195]])cloud(x,y,r)
- p.strokeStyle='#ffffffcb';p.lineWidth=3;p.beginPath();p.moveTo(1180,210);p.lineTo(1800,-10);p.stroke()
- for(let i=0;i<10;i++){
-  let x=1330+310*rnd(),y=122+140*rnd(),w=4+rnd()*8
-  p.beginPath();p.moveTo(x-w,y-3);p.quadraticCurveTo(x,y-2,x+1,y+3);p.quadraticCurveTo(x+w*.4,y-1,x+w,y);p.lineWidth=1.7;p.strokeStyle='#285e8d';p.stroke()
+  function cloud(x,y){
+   let v=0,k=.53
+   for(let i=0;i<7;i++){v+=noise(x,y)*k;x=x*2.07+43;y=y*2.03+24;k*=.49}
+   return Math.min(1,Math.max(0,(v-.49)*5.7))
+  }
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const t=Math.min(1,y/258),u=x/158,v=y/(84-53*t)
+   const density=cloud(u,v),shine=cloud(u-.023,v-.13)
+   const haze=Math.pow(t,1.82),opacity=density*(.89-.45*haze)
+   const light=249-36*shine+6*density
+   const offset=(x+y*w)*4
+   pixels.data[offset]=(43+181*haze)*(1-opacity)+light*opacity
+   pixels.data[offset+1]=(111+126*haze)*(1-opacity)+(light+4)*opacity
+   pixels.data[offset+2]=(172+69*haze)*(1-opacity)+(light+11)*opacity
+   pixels.data[offset+3]=255
+  }
+  const layer=document.createElement('canvas');layer.width=w;layer.height=h
+  layer.getContext('2d').putImageData(pixels,0,0)
+  p.drawImage(layer,0,0,2560,1280)
  }
  const skyMap=new T.CanvasTexture(sky);skyMap.colorSpace=T.SRGBColorSpace;scene.background=skyMap
  const plain=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
- // Wet asphalt samples the sky along the reflected view direction.
- plain.onBeforeCompile=shader=>{
-  shader.uniforms.skyWet={value:skyMap}
-  shader.vertexShader='varying vec3 streetP; varying float wetMask;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+ const asphalt=new T.MeshStandardMaterial({color:0x63666a,roughness:.96,metalness:0,side:T.DoubleSide})
+ asphalt.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 streetP;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   streetP=(modelMatrix*vec4(position,1.)).xyz;
-   wetMask=1.-step(.002,distance(color.rgb,vec3(.0934,.147,.232)));
-  `)
-  shader.fragmentShader='varying vec3 streetP; varying float wetMask; uniform sampler2D skyWet;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-   if(wetMask>.99){
-    vec2 p=streetP.xz;
-    float n=sin(p.y*.53+sin(p.x*1.6))+sin(p.x*1.21+p.y*.26)+.16*sin(5.*p.x+7.*p.y);
-    float water=smoothstep(-.5,.28,n);
-    vec3 ray=normalize(streetP-cameraPosition);
-    vec3 reflected=reflect(ray,normalize(vec3(0.,1.,-.115)));
-    vec2 uv=vec2(.5+.36*reflected.x,.57+.89*reflected.y+.003*sin(p.y*41.));
-    vec3 clouds=texture2D(skyWet,uv).rgb;
-    float grit=fract(52.982*fract(dot(floor(p*65.),vec2(.06711,.005837))));
-    outgoingLight=mix(outgoingLight*(.65+.3*grit),clouds*.79,.075+.72*water);
-   }
-   #include <opaque_fragment>
-  `)
+   streetP=(modelMatrix*vec4(position,1.)).xyz;`)
+  shader.fragmentShader='varying vec3 streetP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec2 cell=floor(streetP.xz*85.);
+   float grain=fract(52.982*fract(dot(cell,vec2(.06711,.005837))));
+   float worn=.035*sin(streetP.z*.91+streetP.x*2.);
+   diffuseColor.rgb*=.79+worn+.36*mix(grain,.5,smoothstep(5.,29.,distance(streetP,cameraPosition)));`)
  }
  const cache=new Map(),cube=new T.BoxGeometry(),ball=new T.IcosahedronGeometry(.5,0),rod=new T.CylinderGeometry(.5,.5,1,7)
  const m=new T.Matrix4(),t=new T.Vector3(),v=new T.Vector3(),n=new T.Vector3(),scale=new T.Vector3(),q=new T.Quaternion(),eu=new T.Euler()
  const sun=new T.Vector3(.53,.77,.36).normalize()
  const skyline=new T.Group()
  scene.add(skyline)
- let pos=[],cols=[],target=skyline,center,road
+ let paving=[],pos=[],cols=[],target=skyline,center,road
  function flush(fog=true){
   if(!pos.length)return
+  if(paving.length){
+   const surface=new T.BufferGeometry()
+   surface.setAttribute('position',new T.Float32BufferAttribute(paving,3));surface.computeVertexNormals()
+   const street=new T.Mesh(surface,asphalt);street.receiveShadow=true;street.name='Dry asphalt'
+   target.add(street);paving=[]
+  }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('color',new T.Float32BufferAttribute(cols,3))
@@ -74,11 +81,13 @@ export function buildWorld(T,scene){
    const b=idx?idx.getX(i):i
    v.fromBufferAttribute(position,b).applyMatrix4(m)
    if(warp){v.x+=center(-v.z);v.y+=road(-v.z)}
+   if(warp&&c===0x536680&&normal.getY(b)>.9){
+    paving.push(v.x,v.y-target.position.y,v.z-target.position.z);continue
+   }
    pos.push(v.x,v.y-target.position.y,v.z-target.position.z)
    n.fromBufferAttribute(normal,b).applyQuaternion(q)
    const dot=n.dot(sun),f=flat?1:(dot>.65?1.08:dot>.22?.94:dot>0?.79:.59)
-   if(c===0x536680&&n.y>.9)cols.push(.0934,.147,.232)
-   else cols.push(col.r*f,col.g*(f+.025),col.b*(1-(1-f)*.44))
+   cols.push(col.r*f,col.g*(f+.025),col.b*(1-(1-f)*.44))
   }
  }
  const box=(...a)=>shape(cube,...a)
@@ -99,7 +108,7 @@ export function buildWorld(T,scene){
  sea.rotation.x=-Math.PI/2;sea.position.y=-79;scene.add(sea)
  for(let i=0;i<29;i++){
   let x=-500+i*38,z=448+rnd()*110
-  orb(x,-84,z,160+rnd()*120,42+rnd()*96,155,pick([0x91bed6,0x73b2ca,0x90c6da]))
+  orb(x,-84,z,160+rnd()*120,42+rnd()*96,155,pick([0x89a4b2,0x7899a3,0x829daa]))
  }
  for(let i=0;i<14;i++)orb(147+rnd()*110,-86,i*45,113,rnd()*73+27,180,0x82c5cd)
  for(let i=0;i<17;i++){
@@ -108,6 +117,94 @@ export function buildWorld(T,scene){
   shape(new T.ConeGeometry(1,1,3),x+1,-75,z,1.6,6,2.3,i%3?0xfffef5:0xff895e)
  }
  flush(false)
+ // Bake one mesh per vehicle type, then reuse it for each active road user.
+ const fleet=new Map(),agents=new Map(),walkers=[]
+ const tire=0x212530,windowBlue=0x374e5e
+ for(const [type,color] of Object.entries({taxi:0xe9ad3d,sedan:0x9eabb2,van:0xeadfc9,bus:0x347974,bike:0x9c4735})){
+  target=new T.Group()
+  const length=type==='bus'?6.5:3.82,big=type==='van'||type==='bus'
+  if(type==='bike'){
+   for(const r of [-1,1]){
+    shape(new T.TorusGeometry(.31,.035,6,18),0,.33,r*.57,1,1,1,tire,0,Math.PI/2)
+    box(0,.56,r*.34,.055,.66,.065,color,r*.67)
+    box(.14*r,.68,0,.108,.68,.135,tire,-r*.48)
+    box(.14*r,1.23,.33,.1,.55,.095,0xdaac8b,.88)
+   }
+   box(0,.85,0,.06,.07,.92,color)
+   orb(0,1.25,-.07,.46,.69,.39,0xbf5938)
+   orb(0,1.67,.09,.26,.32,.27,0xd6a783)
+   orb(0,1.77,.09,.31,.18,.34,0xe5e8d4)
+  }else{
+   const roof=type==='bus'?2.76:big?2.02:1.48
+   box(0,.29,0,1.72,.27,length-.12,tire)
+   box(0,.62,0,1.83,.61,length,color)
+   box(0,(roof+.88)/2,big?0:-.13,1.67,roof-.86,big?length-.12:2.34,windowBlue)
+   box(0,roof,big?0:-.13,1.71,.096,big?length-.08:2.39,color)
+   if(type==='taxi')box(0,roof+.15,0,.56,.22,.21,0xffedb4)
+   if(type==='bus')box(0,1.15,0,1.84,.47,length,0xe2e3da)
+   for(const r of [-1,1]){
+    for(let j=-1;j<=1;j++)box(.834*r,(roof+.89)/2,j*(big?length*.35:1.08)-.08,.045,roof-.84,.075,color)
+    box(.94*r,1.11,big?length*.44:.81,.18,.12,.185,color)
+    box(.62*r,.72,length/2,.44,.17,.048,0xfff6cf)
+    box(.67*r,.73,-length/2,.35,.23,.055,0xe53429)
+    box(0,.49,r*(length/2+.016),.57,.184,.036,0xeae6d7)
+    for(const k of [-1,1]){
+     const z=k*(length/2-.68)
+     shape(rod,.86*r,.317,z,.637,.224,.637,tire,0,0,Math.PI/2)
+     shape(rod,.978*r,.317,z,.38,.033,.38,0xb0b5bb,0,0,Math.PI/2)
+    }
+   }
+  }
+  flush();fleet.set(type,target)
+ }
+ function walker(i){
+  const root=new T.Group(),coat=[0xd07549,0xded6bf,0x578e95,0x486183,0x964d54][i%5]
+  target=root
+  box(0,1.1,0,.4,.62,.275,coat)
+  orb(0,1.56,0,.265,.33,.265,0xd7a687)
+  orb(0,1.665,-.02,.29,.204,.3,tire)
+  box(0,1.16,-.167,.32,.43,.18,0x35455c)
+  flush()
+  const limbs=[]
+  for(const r of [-1,1])for(const leg of [true,false]){
+   target=new T.Group();root.add(target);limbs.push(target)
+   box(0,leg?-.38:-.27,0,leg?.148:.107,leg?.76:.54,.14,leg?0x333e4c:coat)
+   if(leg)box(0,-.75,.045,.155,.128,.267,0xf1ebdf)
+   else orb(0,-.56,0,.096,.144,.107,0xd7a687)
+   flush();target.position.set(r*(leg?.097:.251),leg?.815:1.345,0)
+  }
+  root.scale.setScalar(.92+i%4*.037);root.visible=false;scene.add(root)
+  return {root,limbs}
+ }
+ for(let i=0;i<15;i++)walkers.push(walker(i))
+ function animateCity(game){
+  const {traffic,route,z,time}=game
+  for(const [id,o] of agents)if(!traffic.some(c=>c.id===id)){scene.remove(o);agents.delete(id)}
+  for(const c of traffic){
+   if(!agents.has(c.id)){
+    const o=fleet.get(c.kind).clone();o.name=c.kind
+    o.traverse(a=>a.castShadow=true);agents.set(c.id,o);scene.add(o)
+   }
+   const o=agents.get(c.id),s=c.z
+   o.position.set(route.center(s)+c.x,route.road(s)+.02,-s)
+   const slope=(route.road(s+1)-route.road(s-1))*.5
+   o.rotation.set(-c.dir*Math.atan(slope),Math.PI*(c.dir>0?1:0)-Math.atan((route.center(s+1)-route.center(s-1))*.5),0,'YXZ')
+  }
+  let used=0
+  for(let i=Math.max(1,Math.floor((z-12)/12));i<=(z+138)/12;i++){
+   const stride=i%5===0?2.25:1.13,walk=(time*stride+i*1.71)%18
+   const s=i*12+(i%4===0?3:9-Math.abs(walk-9)),zone=route.landmark(s)
+   if(zone==='tunnel'||zone==='bridge'||zone==='mountain'||s<16)continue
+   const {root,limbs}=walkers[used++],side=i%2?1:-1
+   root.visible=true
+   const swing=Math.sin(time*stride*4.7+i)*(i%4===0?0:.48)
+   root.position.set(route.center(s)+side*(side>0?5.14:5.08),route.road(s)+.16+.04*Math.abs(swing),-s)
+   root.rotation.y=walk>9?0:Math.PI
+   limbs.forEach((l,k)=>l.rotation.x=(k===0||k===3?1:-1)*swing)
+  }
+  for(;used<walkers.length;used++)walkers[used].root.visible=false
+ }
+ target=skyline
  // Shop lettering is shared across the route.
  const signs=new Map()
  function sign(x,y,z,width,height,label,col,angle=0){
@@ -130,7 +227,7 @@ export function buildWorld(T,scene){
   for(let j=0;j<19;j++){
    const a=j*2.4,l=rnd()*1.46
    orb(x+Math.cos(a)*l,y+4.9-l+rnd()*.81,z+Math.sin(a)*l,1.92,1.51,2.23,
-    pink?pick([0xff9ab8,0xffcee1,0xffadb9]):pick([0x338648,0x52ae52,0x91cd48,0x116358]))
+    pink?pick([0xbe8892,0xd6b8bf,0xd7999d]):pick([0x487256,0x63875a,0x91a263,0x255648]))
   }
  }
  function house(side,z,i){
@@ -209,7 +306,8 @@ export function buildWorld(T,scene){
   target.position.set(0,road(start),-start)
   for(let z=n===0?-16:start;z<end;z+=2){
    path(0,-2.55,z,17,5,2.012,0x687389)
-   path(0,-.046,z,9.6,.092,2.01,tunnel?0x323f55:0x536680)
+   const pavement=route.pavement(z)
+   path(0,-.046,z,2*pavement.main,.092,2.01,tunnel?0x323f55:0x536680)
    const local=z-start
    const split=bridge&&z>=640
    if(split){
@@ -218,10 +316,10 @@ export function buildWorld(T,scene){
      const mainCenter=center
      center=d=>mainCenter(d)+route.fork(d)-offset
      path(offset,-.33,z,10.3,.64,2.06,0x446580)
-     path(offset,-.045,z,10.2,.088,2.04,0x536680)
+     path(offset,-.045,z,2*pavement.branch,.088,2.04,0x536680)
      for(const r of [-1,1]){
       path(offset+4.34*r,.015,z,.11,.022,2.05,0xf5fbfb)
-      if(offset>10.7||r>0){
+      if(!pavement.joined||r>0){
        path(offset+5*r,.61,z,.08,1.22,.09,white)
        path(offset+5*r,1.16,z,.11,.09,2.05,0x07b6bd)
       }
@@ -288,10 +386,11 @@ export function buildWorld(T,scene){
    }
    if(z%8===0&&!tunnel&&!bridge){
     const r=z%16===0?1:-1
-    for(let m=0;m<4;m++)path(r*(4.33-m*.37),.014,z+m*.29,1.74-m*.3,.009,2.4-m*.31,0x455772)
+    for(let m=0;m<4;m++)path(r*(4.33-m*.37),.014,z+m*.29,1.74-m*.3,.009,2.4-m*.31,0x60646a)
    }
    for(let r of [-1,1]){
-    if(split&&r===1)continue
+    if(split&&r===1&&pavement.joined)continue
+    if(split&&r===1)path(4.7,.58,z,.13,1.12,2.01,0x708997)
     path(r*5.98,.05,z,2.56,.17,2.01,0xd9cdc0)
     path(r*4.32,.009,z,.12,.017,2.01,white)
     path(r*4.67,.067,z,.22,.16,1.984,0xf0e3c7)
@@ -299,6 +398,26 @@ export function buildWorld(T,scene){
     if(z%10===0){
      for(let j=0;j<4;j++)path(r*4.51,.024,z+j*.13,.19,.016,.058,metal)
     }
+   }
+   if(z%18===0&&z>14){
+    const side=z%36===0?1:-1
+    for(let i=0;i<6;i++)path(side*(2.9+.055*Math.sin(i*2)),.006,z+i*.26,.021,.009,.29,0x41464d)
+   }
+   if(z%24===8&&!bridge){
+    const x=z%48===8?3.75:-3.75
+    shape(rod,x,.015,z,.68,.02,.68,0x343b41,0,0,0,true)
+    for(let k=-2;k<=2;k++)path(x+k*.085,.028,z,.032,.009,.39,0x636567)
+   }
+   if(!bridge&&!tunnel&&z%160===32){
+    for(const r of [-1,1]){
+     path(5.48*r,1.97,z,.095,3.96,.095,metal)
+     path(5.48*r,3.65,z,.43,1.04,.29,ink)
+     for(let k=0;k<3;k++)path(5.48*r,3.97-k*.32,z-.16,.24,.24,.064,k===2?0x54dc90:0x513838)
+    }
+    path(-6.24,2.62,z-6,1.95,.16,4.6,0x3d6367)
+    path(-7,1.34,z-6,.095,2.51,4.4,0x678b93)
+    path(-6.67,.56,z-6,.59,.14,3.46,0xa57249)
+    sign(center(z-6)-6.24,road(z-6)+2.31,z-6,1.82,.44,'晴海  BUS','#22695f')
    }
    if(z%32===0){
     for(let j=-4;j<=4;j++)path(j*.91,.015,z,.5,.018,1.8,0xfff7dd)
@@ -328,9 +447,9 @@ export function buildWorld(T,scene){
    if(!bridge&&!tunnel&&z%4===0){
     let r=z%12===0?1:-1
     for(let j=0;j<4;j++){
-     let k=z+j*.9,x=center(k)+r*5.42
-     orb(x,road(k)+.4,k,1.22,.91,1.42,0x50ad66)
-     orb(x,road(k)+.76,k,.81,.66,.86,pick([0xff9aa0,0x97a5fc,0xffdf60,0xffddf6]))
+     let k=z+j*.9,x=center(k)+r*6.7
+     orb(x,road(k)+.4,k,1.22,.91,1.42,0x54845f)
+     orb(x,road(k)+.76,k,.81,.66,.86,pick([0xcb8780,0x948eba,0xd3ac62,0xe5ced9]))
     }
    }
    if(!bridge&&!tunnel&&z%20===0){
@@ -472,7 +591,7 @@ export function buildWorld(T,scene){
  function update(route,z){
   const current=Math.floor(z/blockSize)
   // Move the distant coast with the descent. Never bring water through the street.
-  sea.position.set(0,route.road(z)-55,-z)
+  sea.position.set(0,route.road(z)-82,-z)
   skyline.position.set(0,sea.position.y+79,-z)
   for(const [i,b] of blocks)for(const child of b.children)if(child.userData.detail)child.visible=i<=current+1
   if(current===last&&activeRoute===route){
@@ -501,5 +620,5 @@ export function buildWorld(T,scene){
   last=current
   activeRoute=route
  }
- return {skyMap,update}
+ return {skyMap,update,animateCity}
 }

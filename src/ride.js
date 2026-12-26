@@ -36,8 +36,19 @@ export function makeRoute(seed){
   const fade=u*u*(3-2*u)
   return original*(1-fade)+value*fade
  }
- const center=z=>profile(z,false)
- const road=z=>-z*.115+profile(z,true)
+ const center=z=>profile(z,false)+5.7*Math.sin(z*.036)+2.8*Math.sin(z*.062)
+ // Integrated grade bands. Smooth transitions prevent a step at each crest.
+ const bands=[[0,.165],[112,.257],[192,.132],[272,.046],[304,-.043],[320,.165]]
+ function elevation(z){
+  let h=-Math.floor(z/320)*50.38400000000001,u=((z%320)+320)%320
+  for(let i=0;i<5;i++){
+   const [start,a]=bands[i],[end,b]=bands[i+1],span=end-start
+   const t=clamp(u-start,0,span),d=Math.max(0,t-span+8)
+   h-=a*t+(b-a)*d*d/16
+  }
+  return h
+ }
+ const road=z=>elevation(z)+.21*profile(z,true)
  const floor=z=>road(z)+(z<edge?2.8:0)
  const district=n=>{
   const zone=Math.floor(n/2)
@@ -74,7 +85,11 @@ export function makeRoute(seed){
   const d=z%160
   return 14*Math.sin(Math.PI*clamp((Math.min(d,160-d)-6)/112,0,.5))**2
  }
- return {seed,center,road,floor,fork,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ const pavement=z=>{
+  const gap=fork(z)
+  return {gap,main:4.8,branch:5.1,joined:gap>0&&gap<9.6}
+ }
+ return {seed,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -89,10 +104,46 @@ export class Ride{
   this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
+  this.traffic=[]
+  this.nextVehicle=0
+  this.spawnAt=38
   this.nextBlock=8
   Object.assign(this,{keys:new Set,z:0,x:0,v:0,vx:0,y:0,vy:0,time:0,started:false,paused:false,
    bank:0,combo:0,count:0,hit:0,falls:0,fail:0,idx:0,charge:0,protected:0,msg:'',ttl:0,flash:0,
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
+ }
+ trafficStep(dt){
+  while(this.spawnAt<this.z+175){
+   const id=this.nextVehicle++,dir=id%2?-1:1
+   const kind=['taxi','sedan','van','bus','bike','sedan'][id%6]
+   const speed=kind==='bike'?5:kind==='bus'?9:dir===1?10:12
+   if(this.spawnAt>this.z+8&&!this.cars.some(c=>c.x*dir>0&&Math.abs(c.z-this.spawnAt)<9))this.traffic.push({id,dir,kind,z:this.spawnAt,x:dir*2.27,speed,v:speed,len:kind==='bus'?3.25:kind==='bike'?.88:1.91,width:kind==='bike'?.34:.88})
+   this.spawnAt+=43+mixSeed(this.route.seed,id)%31
+  }
+  for(let i=this.traffic.length-1;i>=0;i--){
+   const c=this.traffic[i],dist=c.z-this.z
+   if(dist< -28||dist>230){this.traffic.splice(i,1);continue}
+   let limit=c.speed,lane=2.27
+   for(const other of this.traffic){
+    const ahead=(other.z-c.z)*c.dir
+    if(other.dir===c.dir&&ahead>0)limit=Math.min(limit,Math.max(0,(ahead-c.len-other.len-3)*.66))
+   }
+   for(const parked of this.cars)if(parked.x*c.dir>0)lane=Math.min(lane,1.13+clamp((Math.abs(parked.z-c.z)-5)/13,0,1)*1.14)
+   for(const s of this.spots)if(s.len&&s.x*c.dir>0&&c.z>s.z-16&&c.z<s.z+s.len+16)lane=Math.min(lane,.96)
+   if(!this.coast&&dist>0&&dist<24&&this.x*c.dir>1.1){
+    if(c.dir<0)limit=Math.min(limit,Math.max(0,dist-9))
+    lane=this.x*c.dir>2.55?1.02:Math.min(lane+.86,3.35)
+   }
+   c.x+=(lane*c.dir-c.x)*(1-Math.exp(-4*dt))
+   c.v+=clamp(limit-c.v,-10*dt,3*dt)
+   c.z+=c.dir*c.v*dt
+   const dx=Math.abs(c.x-this.x)
+   if(!this.coast&&!this.air&&!this.protected&&!this.grind&&!this.fail&&Math.abs(dist)<c.len+.22&&dx<c.width+.26){
+    this.v=Math.min(this.v*.78,Math.max(4,c.v))
+    this.x=c.x+Math.sign(this.x-c.x||-c.dir)*(c.width+.31)
+    this.scrape=.32;this.protected=.7;this.say('车辆擦碰','BRAKE',.6)
+   }
+  }
  }
  stream(){
   while(this.nextBlock*blockSize<=this.z+160){
@@ -252,10 +303,8 @@ export class Ride{
   this.z+=this.v*Math.cos(this.turn)*dt
   this.distance=Math.max(this.distance,this.z)
   this.stream()
-  if(!this.route.fork(old)&&this.route.fork(this.z)&&this.x>1.6&&this.manualLine&&!this.grind){
-   this.coast=true;this.say('湖上支线','LAKE',1.2)
-  }
-  if(this.coast&&!this.route.fork(this.z))this.coast=false
+  const surface=this.route.pavement(this.z)
+  if(!surface.gap)this.coast=false
   let q=this.spots[this.idx]
   if(q&&this.z>q.z+Math.max(1,this.v*.17)&&!this.grind){this.idx++;}
   const target=this.grind?.x??(q?q.x*clamp(1-(q.z-this.z-12)/35,0,1):0)
@@ -270,6 +319,16 @@ export class Ride{
   if(!this.coast&&this.spots.some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
    this.x=Math.max(-3.8,this.x)
   }
+  if(surface.joined&&!this.grind&&this.manualLine){
+   const worldX=this.x+(this.coast?surface.gap:0)
+   const chooseRight=!this.coast&&worldX>Math.min(4.64,Math.max(1.6,surface.gap*.5+.24))
+   const chooseLeft=this.coast&&worldX<Math.min(4.64,surface.gap*.5-.18)&&this.x<-.35&&dir<0
+   if(chooseRight||chooseLeft){
+    this.coast=chooseRight;this.x=worldX-(chooseRight?surface.gap:0)
+    this.say(chooseRight?'湖上支线':'回到主路','LINE',.75)
+   }
+  }
+  this.trafficStep(dt)
   this.lean=smooth(this.lean,clamp(this.turn*2.4,-1,1),11)
   if(!this.coast&&!this.grind&&!this.air){
    for(const s of this.spots)if(s.len&&this.z>=s.z&&this.z<s.z+s.len){
@@ -307,9 +366,13 @@ export class Ride{
    }
   }
   if(!this.protected&&!this.grind){
-   if(Math.abs(this.x)>4.65){
+   const offset=this.coast?surface.gap:0
+   const side=this.coast?surface.branch:surface.main
+   const lo=(surface.joined?-surface.main-offset:-side)+.15
+   const hi=(surface.joined?surface.gap+surface.branch-offset:side)-.15
+   if(this.x<lo||this.x>hi){
     if(Math.abs(this.vx)>3.7){this.crash('冲出路肩');return}
-    this.x=Math.sign(this.x)*4.49;this.turn=-Math.sign(this.x)*.095
+    this.x=clamp(this.x,lo+.16,hi-.16);this.turn=-Math.sign(this.x)*.095
     this.v*=.82;this.scrape=.32;this.say('擦到路肩','',.6)
    }
    if(!this.coast)for(const c of this.cars){

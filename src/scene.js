@@ -4,12 +4,20 @@ import {clamp,edge} from './ride.js'
 export function view(T,canvas,actorData=globalThis.soraGLB){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
- const {skyMap,update}=buildWorld(T,scene)
+ const {skyMap,update,animateCity}=buildWorld(T,scene)
  scene.add(new T.HemisphereLight(0xfffaf1,0x98afff,1.84))
  const sunlight=new T.DirectionalLight(0xffecd8,2.14);sunlight.position.set(5,7,3);scene.add(sunlight)
  const group=parent=>{const g=new T.Group();parent.add(g);return g}
  const {rider,body,head,deck,spine,skirt,windLocks,wheels,bob,bow,sides,materials:mats}=readActor(T,actorData)
  scene.add(rider)
+ if(renderer.shadowMap){
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+  sunlight.castShadow=true;scene.add(sunlight.target)
+  Object.assign(sunlight.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:.5,far:75})
+  sunlight.shadow.camera.updateProjectionMatrix()
+  sunlight.shadow.mapSize.set(1024,1024);sunlight.shadow.bias=-.00045
+  rider.traverse(o=>o.castShadow=true)
+ }
  // Draw rigid trim in one vertex-coloured mesh per moving parent.
  const animated=new Set([...windLocks,...wheels,...sides.flatMap(Object.values)])
  const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -31,7 +39,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const merged=new T.BufferGeometry()
   for(const [name,values] of Object.entries({position:pos,normal:norm,color:rgb}))merged.setAttribute(name,new T.Float32BufferAttribute(values,3))
-  merged.setIndex(idx);p.add(new T.Mesh(merged,solid))
+  merged.setIndex(idx);const batch=new T.Mesh(merged,solid);batch.castShadow=true;p.add(batch)
  }
  const Vec=(...a)=>new T.Vector3(...a),up=Vec(0,1,0)
  const cube=new T.BoxGeometry(),basic=new Map()
@@ -50,10 +58,10 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
     float key = dot(normalize(normal),normalize(mat3(viewMatrix)*vec3(.5,.75,.4)));
     float rim = 1.-smoothstep(.08,.32,abs(normal.z));
-    vec3 shade=mix(vec3(.43,.48,.68),vec3(.92,.91,.93),smoothstep(-.04,.04,key));
+    vec3 shade=mix(vec3(.43,.48,.68),vec3(.92,.91,.93),smoothstep(-.32,.38,key));
     float band=pow(max(0.,1.-abs(normal.y-.37)),16.);
     float edgeInk=smoothstep(.025,.18,abs(normal.z));
-    outgoingLight=(diffuseColor.rgb*(shade+.2*smoothstep(.62,.65,key)) + vec3(.14,.09,.046)*rim*max(0.,key)+band*.038)*(.35+.65*edgeInk);
+    outgoingLight=(diffuseColor.rgb*(shade+.2*smoothstep(.62,.65,key)) + vec3(.14,.09,.046)*rim*max(0.,key)+band*.038)*(.58+.42*edgeInk);
     #include <opaque_fragment>`)
   }
  }
@@ -76,13 +84,17 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  function draw(g,t){
   const {road,floor}=g.route
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
-  update(g.route,g.z)
+  update(g.route,g.z);animateCity(g)
   const a=g.action,speed=g.v/20,dir=g.lean,slide=g.skid,gr=g.grind
   const phase=a?clamp(a.t/a.duration,0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',flip=['flip','heel'].includes(a?.type)
   const u=g.stroke
   const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
   const out=ease(u/.24)*(1-ease((u-.62)/.38))
-  const pull=ease((u-.24)/.38)
+  // Heel travel, toe roll and recovery height in normalized stroke time.
+  const keys=[[0,0,0,0],[.14,0,.17,.058],[.24,0,0,0],[.42,.43,0,0],[.62,1,0,0],[.78,1,.54,.176],[.91,.86,.18,.082],[1,.82,0,0]]
+  const seg=Math.max(1,keys.findIndex(k=>k[0]>=u)),from=keys[seg-1],to=keys[seg]
+  const sample=i=>from[i]+(to[i]-from[i])*ease((u-from[0])/(to[0]-from[0]))
+  const pull=sample(1)
   const forward=Math.sin(u*Math.PI)
   const rig=cameraRig,dt=rig.route!==g.route||Math.abs(rig.z-g.z)>6?2:Math.max(0,Math.min(.1,g.time-rig.time))
   const damp=(field,value,hz)=>rig[field]+=(value-rig[field])*(1-Math.exp(-hz*dt))
@@ -125,10 +137,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    if(back&&u){
     heel.x+=.244*out
     heel.z+=out*(-.49+.765*pull)
-    const rise=Math.sin(Math.PI*clamp((u-.62)/.38,0,1))
-    heel.y+=(.041-heel.y)*out+.174*rise
+    heel.y+=(.041-heel.y)*out+sample(3)
    }
-   foot.position.copy(heel);foot.rotation.set(deck.rotation.x,back?-.21+1.68*out:.84+.27*out,back?-.48*Math.sin(Math.PI*clamp((u-.62)/.38,0,1)):0)
+   foot.position.copy(heel);foot.rotation.set(deck.rotation.x,back?-.21+1.68*out:.84+.27*out,back?-sample(2):0)
    const hip=body.position.clone().add(Vec(r*.084,-.052,r*.112))
    const axis=heel.clone().sub(hip),pole=Vec(.78-.48*tuck,0,r*.59-.62*tuck)
    const reach=Math.sqrt(Math.max(.003,.395**2-axis.lengthSq()*.25))
@@ -137,7 +148,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    link(l.thigh,hip,knee);l.knee.position.copy(knee);link(l.calf,knee,heel)
    link(l.sock,heel,knee.clone().lerp(heel,.45))
    link(l.stripe,knee.clone().lerp(heel,.51),knee.clone().lerp(heel,.59))
-   const shoulder=Vec(r*.224,.234,0).applyEuler(spine.rotation)
+   const shoulder=Vec(r*.192,.234,0).applyEuler(spine.rotation)
    shoulder.y+=.21;shoulder.applyEuler(body.rotation).add(body.position)
    const spread=Math.max(Math.abs(dir)*.8,slide,rail,arc)
    const hand=shoulder.clone().add(Vec(r*(.16+.405*spread),
@@ -183,6 +194,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   if(marker.visible)marker.position.set(center(next.z)+next.x,floor(next.z)+1.54+.22*Math.sin(t*5),-next.z)
   const aspect=canvas.width/canvas.height
   const curve=clamp((center(g.z+15)-2*center(g.z)+center(g.z-15))*.16,-1,1)
+  // Changing lanes changes the coordinate origin, not the camera position.
+  if(rig.route===g.route&&rig.coast!==g.coast)rig.x+=(g.coast?-1:1)*g.route.fork(g.z)
+  rig.coast=g.coast
   const lateral=damp('x',g.x-.165*dir-.13*curve,14)
   // The wall is on the left. Blend onto a street-side tracking line before entry.
   const wall=g.coast?null:g.spots.find(s=>s.type==='wall'&&g.z>s.z-16&&g.z<s.z+s.len+22)
@@ -192,7 +206,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const back=3.77-speed*.19+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
   const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+g.y*.72,12)
   const shock=.072*Math.sin(g.land*26)*g.land/.32
-  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+1.89-speed*.31+shock-.16*slide+.18*rail,-g.z+Math.cos(yawCam)*back)
+  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+1.89-speed*.31+(-slope-.115)*back+shock-.16*slide+.18*rail,-g.z+Math.cos(yawCam)*back)
   if(safe){
    const follow=center(g.z-back)+g.x+1.38
    camera.position.x+=(follow-camera.position.x)*safe
@@ -200,14 +214,24 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   // Bound the boom against the curved street, including jumps and wide orbits.
   const rear=center(-camera.position.z)
+  // Lift the boom over a car directly behind the deck.
+  for(const c of [...g.cars,...g.traffic]){
+   const d=g.z-c.z
+   if(g.coast||d<0||d>back+(c.len||2))continue
+   const along=clamp(d/back,0,1)
+   const separation=Math.abs((x+(camera.position.x-x)*along)-g.route.center(c.z)-c.x)
+   if(separation<1.43)camera.position.y+=ease((1.43-separation)/.68)*(c.kind==='bus'?2.45:1.06)
+  }
   camera.position.x=clamp(camera.position.x,rear-(wall?3.18:4.24),rear+4.24)
   camera.lookAt(center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe,base+1.04-.058*speed+.17*g.y-.095*slide,-g.z)
   camera.rotateZ(damp('roll',clamp((-dir*.23-curve*.15)*(1-slide)-slide*.263*g.side,-.29,.29),8))
   camera.aspect=aspect;camera.fov=damp('zoom',50+speed*11.8+slide*1.5+g.impulse*1.42+forward,6);camera.updateProjectionMatrix()
   rig.time=g.time;rig.z=g.z;rig.route=g.route
-  skyMap.repeat.set(.72,.83);skyMap.offset.set(.14+turn*.22,.164)
+  skyMap.repeat.set(.72,.83);skyMap.offset.set(.14+turn*.103+.032*Math.sin(t*.023),.164)
   const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
   sunlight.intensity=2.14*damp('sun',shadeFactor,7)
+  sunlight.target.position.set(x,ground,-g.z-6)
+  sunlight.position.set(x+13,ground+22,-g.z+4)
   renderer.render(scene,camera)
  }
  return {draw,resize(w,h){renderer.setSize(w,h,false)}}

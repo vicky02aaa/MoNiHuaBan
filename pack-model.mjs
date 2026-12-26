@@ -26,7 +26,7 @@ if(!base){
   objects[target].add(mesh);objects.push(mesh)
  }
 }
-const doc={asset:{version:'2.0',generator:'Shiomi Studio 4.2'},scene:0,scenes:[{nodes:[0]}],nodes:[],meshes:[],materials:[],skins:[],accessors:[],bufferViews:[]}
+const doc={asset:{version:'2.0',generator:'Shiomi Studio 5.0'},scene:0,scenes:[{nodes:[0]}],nodes:[],meshes:[],materials:[],skins:[],accessors:[],bufferViews:[]}
 const chunks=[],geos=new Map(),mats=new Map()
 let cursor=0
 function attr(array,width,bounds=false){

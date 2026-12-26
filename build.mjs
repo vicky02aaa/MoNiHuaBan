@@ -11,7 +11,7 @@ const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").
 const html=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾速滑行.html',html)
 
-write('dist/疾速滑行-v4.2-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v5.0-实时演示.html',html.replace('<title>','<title>实时演示 · '))
 
 // Focused wall replay, driven by the regular 120 Hz game loop.
 const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
@@ -27,4 +27,25 @@ const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
   if(cue&&cue.delta<.04)for(const key of cue.key){game.press(key);game.release(key)}
  }
  function loop(now){`)
-write('dist/疾速滑行-v4.2-贴墙复测.html',wall)
+write('dist/疾速滑行-v5.0-贴墙复测.html',wall)
+
+// Deterministic late turn just beyond the lake turnoff, with normal controls.
+const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
+ .replace(/function playDemo\(\)\{[\s\S]*?function loop\(now\)\{/,`function startFork(){
+  Object.assign(game,new Ride(3101),{z:3859,x:3.8,idx:11,v:15.28,distance:3859,manualLine:true})
+  game.press('w')
+ }
+ startFork()
+ function playDemo(){
+  if(game.paused)return
+  if(game.z>4001||game.z<3859)startFork()
+  if(game.time<.25)game.press('d')
+  else game.release('d')
+  if(game.time>.7){
+   const error=game.x+.11*game.vx
+   if(error>.22)game.press('a')
+   else game.release('a')
+  }
+ }
+ function loop(now){`)
+write('dist/疾速滑行-v5.0-岔路复测.html',forkRun)
