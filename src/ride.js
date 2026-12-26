@@ -13,7 +13,7 @@ export const spots=[
  [526,2.55,'港口滑杆','k','rail',6100,28],
  [599,.2,'潮汐大翻板',' j','flip',6800]
 ].map(([z,x,name,key,type,base,len=0,min=0])=>({z,x,name,key,type,base,len,min}))
-export const cars=[[87,-3.25],[136,3.45],[200,-3.05],[248,3.2],[315,3.3],[378,-3.1],[449,3.4],[502,-3.25],[572,3.5],[614,-3.25]].map(([z,x])=>({z,x}))
+export const cars=[[87,-3.25],[136,-3.45],[200,-3.05],[248,3.2],[315,3.3],[378,-3.1],[449,3.4],[502,-3.25],[572,3.5],[614,-3.25]].map(([z,x])=>({z,x}))
 // One seed defines both the visual meshes and the collision course.
 export function mixSeed(seed,n){
  let k=(seed^Math.imul(n,0x9e3779b1))>>>0
@@ -80,16 +80,32 @@ export function makeRoute(seed){
   return ''
  }
  const names={bridge:'晴海大桥',mountain:'山樱坡道',tunnel:'白石隧道',crossing:'电车道口'}
- const fork=z=>{
-  if(z<640||district(Math.floor(z/blockSize))!==0)return 0
+ // Each pair of links shares two nodes. Stations are in metres along the downhill axis.
+ const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
+ const market=z=>z>=0&&(z<160||Math.floor(z/160)%16===12)
+ function fork(z){
   const d=z%160
+  if(market(z))return 15*ease((Math.min(d-20,156-d))/55)
+  if(z<640||district(Math.floor(z/blockSize))!==0)return 0
   return 14*Math.sin(Math.PI*clamp((Math.min(d,160-d)-6)/112,0,.5))**2
  }
+ const rise=z=>market(z)?3.65*ease((Math.min(z%160-20,156-z%160)-33)/25):0
+ const height=(z,branch)=>road(z)+(branch?rise(z):0)
  const pavement=z=>{
-  const gap=fork(z)
-  return {gap,main:4.8,branch:5.1,joined:gap>0&&gap<9.6}
+  const gap=fork(z),shop=market(z),branch=shop?3.25:5.1
+  return {gap,main:4.8,branch,joined:gap>0&&gap<4.8+branch-.3,rise:rise(z),shop}
  }
- return {seed,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ function network(z){
+  const base=Math.floor(z/160)*160,shop=market(base)
+  const from=base+(shop?20:6),to=base+(shop?156:154)
+  const link=(id,branch)=>({id,from,to,
+   point:s=>({x:center(s)+(branch?fork(s):0),y:height(s,branch),z:-s}),
+   width:branch?(shop?3.25:5.1):4.8})
+  const links=[link('main',false)]
+  if(shop||fork(base+80)>0)links.push(link(shop?'market':'lake',true))
+  return {from,to,links}
+ }
+ return {seed,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -270,7 +286,7 @@ export class Ride{
   }
   const old=this.z
   const smooth=(a,b,rate)=>a+(b-a)*(1-Math.exp(-rate*dt))
-  const grade=(this.route.road(old-1)-this.route.road(old+1))*.5
+  const grade=(this.route.height(old-1,this.coast)-this.route.height(old+1,this.coast))*.5
   this.scrape=Math.max(0,this.scrape-dt);this.pop=Math.max(0,this.pop-dt)
   this.manual=dir?1.08:Math.max(0,this.manual-dt)
   this.brake=smooth(this.brake,input('s'),13)
@@ -299,7 +315,10 @@ export class Ride{
   if(q&&this.z>q.z+Math.max(1,this.v*.17)&&!this.grind){this.idx++;}
   const target=this.grind?.x??(q?q.x*clamp(1-(q.z-this.z-12)/35,0,1):0)
   const assist=this.manualLine||this.manual||this.air?0:clamp((target-this.x)*2.25,-4.9,4.9)
-  const angle=dir*(.58-.009*this.v)*(this.slide?1.18:1)
+  // Progressive steering. A short tap changes the line, a sustained input deepens the carve.
+  this.steerTime=dir&&dir===this.prevDir?this.steerTime+dt:0
+  this.prevDir=dir
+  const angle=dir*(.58-.009*this.v+clamp((this.steerTime-.16)*.56,0,.32))*(this.slide?1.32:1)
   const desired=this.grind?0:dir?angle:Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
   this.turn=smooth(this.turn,desired,this.air?9.8:dir?12.8:8.7)
   this.vx=this.v*Math.sin(this.turn)
@@ -307,15 +326,16 @@ export class Ride{
   if(this.grind)this.x=smooth(this.x,target,15)
   // Keep the board on the street side even during an early dismount.
   if(!this.coast&&this.spots.some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
-   this.x=Math.max(-3.8,this.x)
+   if(this.x< -3.8){this.x=-3.8;this.vx=Math.max(0,this.vx);this.turn=Math.max(0,this.turn)}
   }
   if(surface.joined&&!this.grind&&this.manualLine){
    const worldX=this.x+(this.coast?surface.gap:0)
-   const chooseRight=!this.coast&&worldX>Math.min(4.64,Math.max(1.6,surface.gap*.5+.24))
+   const opening=this.route.fork(this.z+.05)>surface.gap
+   const chooseRight=!this.coast&&(opening||worldX>4.65)&&worldX>Math.min(4.64,Math.max(1.6,surface.gap*.5+.24))
    const chooseLeft=this.coast&&worldX<Math.min(4.64,surface.gap*.5-.18)&&this.x<-.35&&dir<0
    if(chooseRight||chooseLeft){
     this.coast=chooseRight;this.x=worldX-(chooseRight?surface.gap:0)
-    this.say(chooseRight?'湖上支线':'回到主路','LINE',.75)
+    this.say(chooseRight?(surface.shop?'潮见横丁':'湖上支线'):'回到主路','LINE',.75)
    }
   }
   this.trafficStep(dt)
@@ -360,12 +380,13 @@ export class Ride{
    const offset=this.coast?surface.gap:0
    const side=this.coast?surface.branch:surface.main
    const lo=(surface.joined?-surface.main-offset:-side)+.15
-   const hi=(surface.joined?surface.gap+surface.branch-offset:side)-.15
+   const hi=(surface.joined?Math.max(surface.main,surface.gap+surface.branch)-offset:side)-.15
    if(this.x<lo||this.x>hi){
     const away=this.x<lo?1:-1
-    this.x=clamp(this.x,lo+.16,hi-.16)
-    this.turn=away*.095
-    if(!this.scrape)this.v*=.89
+    // Remove only the incoming normal component. No spring impulse back into traffic.
+    this.x=clamp(this.x,lo+.001,hi-.001)
+    if(!this.scrape)this.v*=Math.max(.72,.96*Math.cos(this.turn))
+    if(away*this.turn<0){this.turn=0;this.vx=0}
     this.scrape=.32
    }
    if(!this.coast)for(const c of this.cars){
@@ -386,7 +407,7 @@ export class Ride{
      const pass=c.x+side*1.29
      if(pass<lo+.1||pass>hi-.1)side=-side
      this.x=clamp(c.x+side*1.29,lo+.05,hi-.05)
-     this.turn=side*.09
+     if(side*this.turn<0){this.turn=0;this.vx=0}
      if(!this.scrape)this.v*=.86
      this.scrape=.38
     }

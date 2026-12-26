@@ -243,7 +243,7 @@ export function buildWorld(T,scene){
   for(let i=Math.max(1,Math.floor((z-12)/12));i<=(z+138)/12;i++){
    const stride=i%5===0?2.25:1.13,walk=(time*stride+i*1.71)%18
    const s=i*12+(i%4===0?3:9-Math.abs(walk-9)),zone=route.landmark(s)
-   if(zone==='tunnel'||zone==='bridge'||zone==='mountain'||s<16)continue
+   if((s<80&&i%2===1)||zone==='tunnel'||zone==='bridge'||zone==='mountain'||s<16)continue
    const {root,limbs}=walkers[used++],side=i%2?1:-1
    root.visible=true
    const swing=Math.sin(time*stride*4.7+i)*(i%4===0?0:.48)
@@ -351,10 +351,97 @@ export function buildWorld(T,scene){
    for(let j=0;j<2;j++)for(let k=0;k<5;k++)box(a-side*.61,y+1.45+j*.4,z-2.44+k*.22,.06,.24,.12,pick([0x26b4ec,0xff763e,0x3477cc]))
   }
  }
+ // The arcade is built in link coordinates. Road and shop vertices sample the same grade.
+ function arcade(link,z,surface){
+  const mainX=center,mainY=road,u=z%160
+  const teal=0x087c83,cream=0xffe9ba,red=0xc64835,night=0x223a54
+  if(u===26){
+   path(5.66,2.38,z,.12,4.84,.12,night)
+   sign(center(z)+4.35,road(z)+4.04,z,3.9,1,'横丁   ↗','#086e78')
+  }
+  if(u===34||u===38||u===42){
+   for(const r of [-1,1])shape(cube,surface.gap+.55+r*.29,.042,z,.14,.014,.96,cream,0,r*.73,0,true)
+  }
+  if(!surface.gap)return
+  center=s=>link.point(s).x;road=s=>link.point(s).y
+  const w=link.width
+  path(0,-.26,z,w*2,.49,2.014,0x435467)
+  path(0,-.056,z,w*2,.105,2.018,0xa87355)
+  for(let i=-2;i<=2;i++){
+   const left=Math.max(i*1.24-.609,2.1-surface.gap),right=i*1.24+.609
+   if(right>left)path((right+left)/2,.004,z,right-left,.015,1.973,i%2?0xd39c71:0xdba97d)
+  }
+  for(const r of [-1,1]){
+   if(surface.joined&&r<0)continue
+   const edge=surface.joined?Math.max(w,4.8-surface.gap):w
+   path(r*(edge-.37),.021,z,.095,.022,2.018,cream)
+   path(r*(edge-.04),.13,z,.16,.28,2.02,night)
+   path(r*edge,.65,z,.093,1.28,.095,night)
+   for(const h of [.49,1.12])path(r*edge,h,z,.12,.095,2.025,h>1?teal:cream)
+  }
+  if(!surface.joined){
+   if(u%8===0)path(0,-5.3,z,1.6,10.1,1.41,0x445b70)
+   const shop=Math.floor((u-2)/8),tone=[red,teal,0x315485,0xc68833][shop%4]
+   const side=shop%3?1:-1
+   if(u>=58&&u<=118){
+    path(side*5.26,2.21,z,3.76,6.8,2.025,0xf6d7b0)
+    path(side*5.26,-1.14,z,3.82,.48,2.03,night)
+    path(side*5.26,-6.38,z,3.57,10.1,2.025,0x687389)
+    path(side*7.19,1.63,z,.18,1.97,1.77,0x406175)
+    path(side*7.19,4.31,z,.18,1.99,1.77,0x406175)
+    if(u===58||u%8===2){
+     const end=z-1.025,x=center(end)+side*5.26,y=road(end)
+     sheet(2,1,1,(a,b)=>[x+(a-.5)*3.67,y+5.5*b,-end,.93])
+     path(side*5.26,2.68,end,4.04,.22,.55,tone)
+    }
+    path(side*3.36,1.45,z,.13,2.84,2.02,night)
+    path(side*3.27,1.43,z,.06,1.68,1.83,0x739995)
+    const pane=(a,b)=>{
+     const d=z+(a-.5)*1.91
+     return [center(d)+side*3.215,road(d)+.22+b*5.23,-d,.89]
+    }
+    sheet(2,2,1,pane)
+    for(let k=-1;k<=1;k++)path(side*3.18,1.43,z+k*.67,.05,2.48,.059,night)
+    path(side*3.25,1.39,z,.08,.075,1.95,cream)
+    path(side*3.36,4.29,z,.14,1.43,1.68,0x34516b)
+    path(side*3.23,3.48,z,.44,.11,2.04,night)
+    path(side*5.1,5.72,z,4.66,.24,2.05,night)
+    for(let j=0;j<4;j++){
+     const d=z-.75+j*.5,c=j%2?tone:cream
+     path(side*2.98,2.98,d,1.07,.098,.51,c,side*.28)
+     path(side*2.48,2.73,d,.082,.24,.51,c)
+    }
+   }
+   if(u===60||u===116){
+    const x=center(z),y=road(z)
+    for(const r of [-1,1]){
+     path(r*3.15,2.78,z,.2,5.56,.22,red)
+     path(r*3.15,.38,z,.28,.76,.28,night)
+    }
+    path(0,4.3,z,6.9,.24,.25,red)
+    path(0,5.24,z,7.45,.39,.54,red)
+    path(0,5.48,z,7.8,.15,.72,night)
+    sign(x,y+4.79,z-.3,3.18,.98,u===60?'潮 見 横 丁':'海 岸 通 り','#153b55')
+   }
+   if(u%8===6){
+    const x=center(z),y=road(z)
+    path(0,4.68,z,6.64,.041,.04,night)
+    for(let j=-2;j<=2;j++){
+     const h=y+4.36+.046*j*j
+     shape(lantern,x+j*1.19,h,z,.21,.31,.21,j%2?0xff6b37:0xffde95)
+     for(const cap of [-1,1])box(x+j*1.19,h+cap*.29,z,.2,.08,.21,night)
+    }
+    if(u>=62&&u<=110)sign(x+side*2.53,y+3.49,z,.95,1.38,['茶','氷','湯','魚'][shop%4],'#ac3f32')
+   }
+  }
+  center=mainX;road=mainY
+ }
+ const lantern=new T.SphereGeometry(1,10,7)
  function* buildBlock(route,n){
   const start=n*blockSize,end=start+blockSize
   const {spots,cars,area}=route.section(n)
   const region=route.landmark(start),label=route.label(start)
+  const graph=route.network(start)
   const bridge=region==='bridge',tunnel=region==='tunnel',mountain=region==='mountain',crossing=region==='crossing'
   seed=mixSeed(route.seed,n+812)
   target=new T.Group()
@@ -367,8 +454,9 @@ export function buildWorld(T,scene){
    const pavement=route.pavement(z)
    path(0,-.046,z,2*pavement.main,.092,2.01,tunnel?0x323f55:0x536680)
    const local=z-start
-   const split=bridge&&z>=640
-   if(split){
+   const split=pavement.shop?z%160>=20:bridge&&z>=640
+   if(split&&pavement.shop)arcade(graph.links[1],z,pavement)
+   else if(split){
     const offset=route.fork(z)
     if(offset>.001){
      const mainCenter=center
@@ -449,7 +537,7 @@ export function buildWorld(T,scene){
    for(let r of [-1,1]){
     if(split&&r===1&&pavement.joined)continue
     if(split&&r===1)path(4.7,.58,z,.13,1.12,2.01,0x708997)
-    path(r*5.98,.05,z,2.56,.17,2.01,0xd9cdc0)
+    if(!split||r<0)path(r*5.98,.05,z,2.56,.17,2.01,0xd9cdc0)
     path(r*4.32,.009,z,.12,.017,2.01,white)
     path(r*4.67,.067,z,.22,.16,1.984,0xf0e3c7)
     if(z%6===0)path(r*.105,.01,z,.065,.022,1.95,0xffbe54)
@@ -466,7 +554,7 @@ export function buildWorld(T,scene){
     shape(rod,x,.015,z,.68,.02,.68,0x343b41,0,0,0,true)
     for(let k=-2;k<=2;k++)path(x+k*.085,.028,z,.032,.009,.39,0x636567)
    }
-   if(!bridge&&!tunnel&&z%160===32){
+   if(!split&&!bridge&&!tunnel&&z%160===32){
     for(const r of [-1,1]){
      path(5.48*r,1.97,z,.095,3.96,.095,metal)
      path(5.48*r,3.65,z,.43,1.04,.29,ink)
@@ -500,10 +588,10 @@ export function buildWorld(T,scene){
     else tree(center(z)-7.1,road(z),z,z%40===0)
     if(area===2||area===1&&!mountain&&z%30!==0)house(1,z,z/10)
     if(z%20===0)tree(center(z)-5.9,road(z),z,z%60===0)
-    if(z%40===0&&z>0)tree(center(z)+5.87,road(z),z,z%80===0)
+    if(!split&&z%40===0&&z>0)tree(center(z)+5.87,road(z),z,z%80===0)
    }
    if(!bridge&&!tunnel&&z%4===0){
-    let r=z%12===0?1:-1
+    let r=!split&&z%12===0?1:-1
     for(let j=0;j<4;j++){
      let k=z+j*.9,x=center(k)+r*6.7
      orb(x,road(k)+.4,k,1.22,.91,1.42,0x54845f)
@@ -570,6 +658,8 @@ export function buildWorld(T,scene){
    sign(x,y+5.07,z,10.3,1.32,label+'   ↑',area===2?'#d85332':'#096799')
    for(let j=-8;j<=8;j++)for(let k=0;k<2;k++)path(j*.53,.027,z+k*.52,.53,.04,.52,(j+k)%2?white:ink)
   }
+  const streetX=center
+  if(n===0)center=z=>streetX(z)+13
   // Commuter railway on a viaduct above the water.
   if(!bridge&&!tunnel)for(let z=n===0?-14:start;z<end;z+=2){
    path(10,-1.83,z,4,.56,2.04,0x80959d)
@@ -593,10 +683,12 @@ export function buildWorld(T,scene){
    }
    sign(center(start+7)+13.95,road(start+7)+2.65,start+6.8,4.1,1.01,'潮見坂駅','#155778')
   }
+  center=streetX
   if(!bridge&&!tunnel){
    flush()
    for(let k=6;k<blockSize;k+=16){
     const z=start+k
+    if(n===0&&z>=20)continue
     path(5.67,2.25,z,.075,4.5,.075,metal)
     path(5.27,4.38,z,.97,.06,.06,white)
     path(5.22,3.36,z,.78,1.92,.035,k%32===6?0xff533e:0x059fbc)
@@ -606,6 +698,7 @@ export function buildWorld(T,scene){
    flush()
    target.children.at(-1).userData.detail=true
   }
+  if(n===0)center=z=>streetX(z)+13
   if(area===3||n===0){
    const f=start+15+Math.floor(rnd()*19)
    for(let i=0;i<3;i++){
@@ -621,6 +714,7 @@ export function buildWorld(T,scene){
    }
   }
   flush()
+  center=streetX
   scene.add(target)
   return target
  }

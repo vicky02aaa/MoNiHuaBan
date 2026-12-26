@@ -104,7 +104,7 @@ function playDemo(){
  if(!active)game.release('shift')
  // Steer through a pair of linked bends, then set up the rail line.
  if(game.z>24&&game.z<154){
-  const x=game.z<32?1.7:game.z<46?-1.5:game.z<58?1.28:game.z<69?1.2:game.z<79?-.3:game.z<116?-1:2.45
+  const x=game.z<34&&!game.coast?3.25:game.coast?(game.z<66?.55:game.z<97?-.7:.3):game.z<116?-1:2.45
   const error=x-game.x-game.vx*.115
   for(const [key,sign] of [['a',-1],['d',1]]){
    if(sign*error>.11)game.press(key)

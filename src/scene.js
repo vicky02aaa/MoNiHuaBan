@@ -115,7 +115,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   box(marker,0xffdb33,i*.16,0,0,.42,.095,.106).rotation.z=i*.57
  }
  function draw(g,t){
-  const {road,floor}=g.route
+  const road=z=>g.route.height(z,g.coast),floor=z=>road(z)+(z<edge?2.8:0)
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
   update(g.route,g.z);animateCity(g)
   const a=g.action,speed=g.v/20,dir=g.lean,slide=g.skid,gr=g.grind
@@ -264,7 +264,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    const separation=Math.abs((x+(camera.position.x-x)*along)-g.route.center(c.z)-c.x)
    if(separation<1.43)camera.position.y+=ease((1.43-separation)/.68)*(c.kind==='bus'?2.45:1.06)
   }
-  camera.position.x=clamp(camera.position.x,rear-(wall?3.18:4.24),rear+4.24)
+  const room=g.coast?g.route.pavement(g.z).branch-.48:4.24
+  camera.position.x=clamp(camera.position.x,rear-(wall?3.18:room),rear+room)
   camera.lookAt(center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe,base+1.29-.072*speed+.19*g.y-.095*slide,-g.z)
   camera.rotateZ(damp('roll',clamp((-dir*.23-curve*.15)*(1-slide)-slide*.263*g.side,-.29,.29),8))
   camera.aspect=aspect;camera.fov=damp('zoom',50+speed*11.8+slide*1.5+g.impulse*1.42+forward,6);camera.updateProjectionMatrix()
