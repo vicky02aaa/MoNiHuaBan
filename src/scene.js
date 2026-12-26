@@ -485,7 +485,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    o.rotateOnWorldAxis(up,-f.angle)
   }
   const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
-  lighting(light);twilight.value=light.night
+  lighting(light,g);twilight.value=light.night
   const a=g.action,speed=g.v/20,dir=g.lean,gr=g.grind
   const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*lift))/14
   const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',tre=a?.type==='tre',flip=['flip','heel','tre'].includes(a?.type)
@@ -536,7 +536,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const tangent=gr?.arc?Math.atan(g.route.railX(gr,g.z+.5)-g.route.railX(gr,g.z-.5)):0
   const yaw=-spring('railTurn',tangent,32)-turn-g.turn+spring('slideYaw',drift*(1.03*slide+.41*pivotArc),29)+spring('boardYaw',gr?.style==='board'?Math.PI/2:0,gr?25:20)
   const x=center(g.z)+g.x,ground=road(g.z),y=ground+g.y
-  const blossom=!['tunnel','bridge'].includes(g.route.landmark(g.z))
+  const blossom=!(g.coast&&g.z%1280>=836&&g.z%1280<1120)&&!['tunnel','bridge'].includes(g.route.landmark(g.z))
   fallingPetals.forEach((leaf,i)=>{
    leaf.visible=blossom
    if(!blossom)return
@@ -549,7 +549,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   rider.rotation.order='YXZ'
   const spinAngle=spin?phase*phase*(3-2*phase)*Math.PI*2*(a.turns??1):0
   const span=g.coast&&g.route.span(g.z)
-  const park=g.coast&&g.z%1280>=517&&g.z%1280<599
+  const park=g.coast&&(g.z%1280>=517&&g.z%1280<599||g.z%1280>=960&&g.z%1280<1120)
   const contact=park&&!g.air
   const bankTarget=contact?Math.atan((g.route.park(g.z,g.x+.1)-g.route.park(g.z,g.x-.1))*5):0
   const bankSlope=spring('wallRoll',bankTarget,contact?64:24)

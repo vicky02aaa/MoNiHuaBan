@@ -143,6 +143,18 @@ function playDemo(){
   if(coast&&(z>710&&z<712||z>747&&z<749&&game.roof===3.5)&&!air){game.press(' ');game.press('j');game.release('j')}
   if(z>715&&z<747||z>751)game.release(' ')
   if(air&&action.type==='heel'&&action.t>.42){game.press('k');game.release('k')}
+ }else if(game.z>=794&&game.z%1280>=794){
+  const u=game.z%1280
+  const goal=!game.coast&&u<830?3.6:u<884?-1.55:u<905?1.06:u<933?3.1:u<1043?-1.55:u<1110?2.8:0
+  const delta=goal-game.x-game.vx*.11
+  for(const [k,s] of [['a',-1],['d',1]])if(!game.grind&&s*delta>.11)game.press(k);else game.release(k)
+  for(const start of [858,880,899,932,977,1006,1039,1056,1090]){
+   if(u>=start&&u<start+.6&&!game.air&&!game.keys.has(' '))game.press(' ')
+   if(u>start+5&&u<start+6)game.release(' ')
+  }
+  if(game.air&&game.vy<0&&(u>=866&&u<880||u>=984&&u<1039||u>=1050&&u<1090)){
+   game.press('k');game.release('k')
+  }
  }else if(game.z>=154){
   game.release('a');game.release('d')
   game.manualLine=false

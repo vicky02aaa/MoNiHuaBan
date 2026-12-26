@@ -328,7 +328,84 @@ export function buildWorld(T,scene){
   return {root,limbs}
  }
  for(let i=0;i<15;i++)walkers.push(walker(i))
+ // Assemble cars and wildlife once. Positions use the same longitudinal frame as contact.
+ function prefab(build){
+  const saved=target
+  target=new T.Group();build();flush()
+  const model=target;target=saved
+  return model
+ }
+ const trains=[0xff6435,0x28d9dc].flatMap((stripe,line)=>{
+  const car=prefab(()=>{
+   box(0,-.51,0,3.22,2.96,11.23,0xdce9ee)
+   for(const side of [-1,1])box(side*1.48,1.031,0,.105,.013,11.23,stripe)
+   box(0,1,0,3.09,.04,11.26,0xabc6d6)
+   box(0,.08,0,3.24,.12,11.29,stripe)
+   box(0,.48,0,3.25,.74,11.28,0x11263f)
+   box(0,-1.31,0,3.26,.19,11.3,stripe)
+   for(const side of [-1,1]){
+    for(let j=-4;j<=4;j++){
+     box(1.63*side,.48,j*1.19,.026,.59,.97,j%3?0xffecb6:0x7cdeee)
+     if(j%3===0)box(1.65*side,-1,j*1.19,.03,1.95,.056,0x43536a)
+    }
+    for(const end of [-1,1]){
+     box(side*1.18,.44,end*5.64,.51,.12,.07,0xfffddb)
+     box(side*1.14,-1.56,end*5.64,.29,.16,.07,0xff4644)
+    }
+   }
+   for(let k=-4;k<=4;k++)box(0,1.025,k*1.16,2.98,.012,.052,0x708da4)
+  })
+  return Array.from({length:line?5:3},()=>{const o=car.clone();scene.add(o);return o})
+ })
+ const shark=prefab(()=>{
+  oval(0,0,0,7.8,1.64,2.24,0x215780)
+  oval(.38,-.31,0,6.84,1.18,2.14,0xabe6ea)
+  oval(-3.25,.02,0,3.72,.65,.8,0x28768d)
+  for(const side of [-1,1]){
+   oval(-5,side*.65,0,.65,2.42,.17,0x268598,0,0,side*.58)
+   oval(-.32,-.34,side*1.3,1.28,.17,2.81,0x21899c,0,-side*.58)
+   orb(3.02,.04,side*.68,.18,.18,.18,0x112139)
+  }
+  oval(-.64,.86,0,.98,1.65,.24,0x286987,0,0,.44)
+  for(let i=0;i<62;i++){
+   const a=i*2.4,x=5.6*(i/62-.5),w=Math.sqrt(1-x*x/15.21)
+   orb(x,.82*Math.sin(a)*w,1.12*Math.cos(a)*w,.13,.12,.12,0xcafcff)
+  }
+ })
+ const school=prefab(()=>{
+  for(let i=0;i<17;i++){
+   const x=3.1*Math.sin(i*4.7),y=Math.cos(i*1.4),z=i*.46
+   oval(x,y,z,.62,.22,.18,i%3?0x8af8ff:0xffcf64)
+   orb(x-.33,y,z,.23,.28,.07,0xffbf42)
+  }
+ })
+ const shoals=Array.from({length:10},(_,i)=>{const o=(i%5===0?shark:school).clone();scene.add(o);return o})
+ function transit(game){
+  const {route,z,time}=game,u=z%1280,b=z-u
+  const x=s=>route.center(s)+route.fork(s),y=s=>route.height(s,true)
+  function locate(o,s,dx,dy){
+   const f=route.map(s,x(s)+dx)
+   o.position.set(f.x,y(s)+dy,f.z)
+   o.rotation.set(Math.atan((y(s+4)-y(s-4))/8),-f.angle-Math.atan((x(s+4)-x(s-4))/8),0,'YXZ')
+  }
+  const tail=game.train()
+  trains.forEach((o,i)=>{
+   const express=i>=3
+   const s=express?b+1070+(((time-(game.expressAt??time))*23)%200)+(i-3)*11.35:(tail??0)+5.67+i*11.35
+   o.visible=express?u>970&&s>b+1123&&s<b+1236:tail!==null&&s<b+956
+   if(o.visible)locate(o,s,express?9:3,express?3.78:0)
+  })
+  shoals.forEach((o,i)=>{
+   o.visible=u>=830&&u<1130
+   if(!o.visible)return
+   const whale=i%5===0,phase=time*.46+i*2.3
+   const s=b+976+i*13+(whale?22:0)+3*Math.cos(phase)
+   locate(o,s,Math.sin(phase)*(whale?4.7:6),whale?10.3+.42*Math.sin(phase*2):9.18+Math.cos(phase))
+   o.rotation.y+=Math.sin(phase)*1.48;o.rotation.z=.13*Math.sin(phase*3)
+  })
+ }
  function animateCity(game){
+  transit(game);tide.value=game.time
   const {traffic,route,z,time}=game
   for(const [id,o] of agents)if(!traffic.some(c=>c.id===id)){scene.remove(o);agents.delete(id)}
   for(const c of traffic){
@@ -347,12 +424,14 @@ export function buildWorld(T,scene){
   for(let i=Math.max(1,Math.floor((z-12)/12));i<=(z+138)/12;i++){
    const stride=i%5===0?2.25:1.13,walk=(time*stride+i*1.71)%18
    const s=i*12+(i%4===0?3:9-Math.abs(walk-9)),zone=route.landmark(s)
-   if(route.pavement(s).bend||(s<80&&i%2===1)||zone==='tunnel'||zone==='bridge'||zone==='mountain'||s<16)continue
+   const metro=s%1280>=844&&s%1280<949
+   if(!metro&&(route.pavement(s).bend||(s<80&&i%2===1)||zone==='tunnel'||zone==='bridge'||zone==='mountain'||s<16))continue
    const {root,limbs}=walkers[used++],side=i%2?1:-1
    root.visible=true
    const swing=Math.sin(time*stride*4.7+i)*(i%4===0?0:.48)
    root.position.set(route.center(s)+side*(side>0?5.14:5.08-.29*Math.exp(-Math.pow((s-20*Math.round(s/20))/.97,2))),route.road(s)+.16+.04*Math.abs(swing),-s)
-   root.position.y+=.033*Math.abs(swing)*2
+   if(metro)root.position.set(route.center(s)+route.fork(s)-(s%1280>=856&&s%1280<880?5.18:5.34),route.height(s,true)+.03,-s)
+    root.position.y+=.033*Math.abs(swing)*2
    const frame=route.map(s,root.position.x)
    root.position.x=frame.x;root.position.z=frame.z
    root.rotation.y=(walk>9?0:Math.PI)-frame.angle
@@ -767,6 +846,150 @@ export function buildWorld(T,scene){
  }
  const bankStrip=new T.PlaneGeometry(1,1,1,4).rotateX(-Math.PI/2)
  const bankCuts=[0,.2,.4,.6,.8,1,1.2,1.4,1.6,1.8,2,2.2,2.35,2.43,2.6,2.8,3,3.18,3.4,3.6]
+ const domeGlass=new T.MeshBasicMaterial({color:0x4cefff,transparent:true,opacity:.09,depthWrite:false,side:T.DoubleSide})
+ const tide={value:0}
+ domeGlass.onBeforeCompile=shader=>{
+  shader.uniforms.tide=tide
+  shader.vertexShader='varying vec3 shell;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n shell=position;')
+  shader.fragmentShader='uniform float tide; varying vec3 shell;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec2 uv=shell.xz+shell.y*0.7;
+   float ripple=sin(uv.x*1.8+sin(uv.y*.7+tide))+cos(uv.y*1.4+sin(uv.x+tide*.56));
+   diffuseColor.a+=.16*pow(max(0.,1.-abs(ripple)),7.);
+  `)
+ }
+ function marina(z,route){
+  const u=z%1280,baseX=center,baseY=road
+  center=s=>baseX(s)+route.fork(s);road=s=>route.height(s,true)
+  const navy=0x102844,cyan=0x79ffff,gold=0xffb948,ivory=0xfff1d0
+  const board=(x,y,w,h,text,color,a=0)=>sign(center(z)+x,road(z)+y,z,w,h,text,color,a)
+  const tube=u>=960&&u<1120,inside=u>=840&&u<960
+  if(u===804)board(5,6,7,1.24,'海底都市  ↗','#007575')
+  if(tube){
+   if(u%80===0){
+    const panel=new T.PlaneGeometry(1,1,24,40),p=panel.attributes.position
+    for(let i=0;i<p.count;i++){
+     const a=p.getX(i)*Math.PI,s=z+39+80*p.getY(i)
+     p.setXYZ(i,center(s)+7.24*Math.sin(a),road(s)+.3+7.24*Math.cos(a)-target.position.y,-s-target.position.z)
+    }
+    target.add(new T.Mesh(panel,domeGlass))
+   }
+   parkSurface=route.park
+   for(let j=-12;j<12;j++)shape(bankStrip,(j+.5)*.425,.028,z,.425,1,2,j===-12||j===11?cyan:j===3?gold:j%4===0?0x296384:0x245775,0,0,0,true)
+   parkSurface=null
+   path(0,-.37,z,10.2,.7,2,navy)
+   // Two concentric vaults. The open space between ribs reveals the moving shoals.
+   for(let j=-9;j<=9;j++){
+    const a=j*Math.PI/18,s=Math.sin(a),c=Math.cos(a)
+    path(14*s,.3+14*c,z,2.55,.22,2.02,[0x043052,0x02416c,0x025383,0x076696,0x007eab,0x088fb3,0x0da8c3,0x15bfd4,0x40d3dc,0x73f9ee][9-Math.abs(j)],-a,true)
+    if(u%12===0||u===960){
+     path(7.3*s,.3+7.3*c,z,1.33,.31,.36,navy,-a)
+     path(7.12*s,.3+7.12*c,z,1.3,.055,.085,cyan,-a,true)
+    }
+   }
+   if(u%6===0)for(const side of [-1,1]){
+    const x=side*(8.5+rnd()*3)
+    for(let i=-2;i<=2;i++){
+     const h=1.1+rnd()*3.8
+     path(x+i*.57,h*.5-.46,z+i*.39,.21,h,.28,i%2?0xff637c:0xffbb77,-i*.29)
+     shape(ball,x+i*.6,2+5*rnd(),z+i*.36,.14,.16,.14,cyan,0,0,0,true)
+    }
+   }
+   for(const side of [-1,1]){
+    path(side*9,-.53,z,8,.66,2.02,0x076091)
+    path(side*7.23,1,z,.14,2.4,2.04,navy)
+    path(side*7.18,2.22,z,.16,.08,2.02,cyan)
+    path(side*3.5,6.63,z,.085,.055,2.04,ivory)
+   }
+  }else{
+   path(0,-.45,z,10.2,.89,2.01,inside?0x536886:0x455b71)
+   if(inside){
+    const shop=u<880
+    path(0,7.36,z,16,.46,2.04,navy)
+    if(u%10===0)path(0,6.97,z,15,.39,.52,0x586886)
+    for(const r of [-1,1]){
+     path(r*6.15,-.23,z,2.2,.48,2.02,0x8e9aab)
+     path(r*7.25,3.5,z,.21,7.4,2.03,0x28425a)
+     path(r*3.4,6.69,z,.33,.095,1.94,ivory,0,true)
+     path(r*4.87,.018,z,.13,.028,2,gold)
+     if(u%8===0){
+      path(r*6.94,3.42,z,.43,6.9,.49,0xe6ceaa)
+      const id=(u/8+(r+1))%4
+      board(r*6.79,4.17,6.4,1.22,shop?['潮風マート','ラムネ','珈琲店','鮨 みなと'][id]:'潮見   M 07',shop?['#03906e','#c84268','#b35833','#4649ae'][id]:'#007689',-r*1.57)
+      for(let j=-2;j<=2;j++){
+       path(r*7.04,1.82,z+j*1.32,.18,2.94,1.25,shop?0xffce8a:0x497290)
+       path(r*6.89,1.37,z+j*1.32,.19,.17,1.32,navy)
+      }
+      if((r===-1||shop)&&!(r===-1&&u>=856&&u<880)){
+       path(r*6.27,1.18,z,1,2.35,1.28,shop?0xf25344:0x30afbf)
+       for(let j=-2;j<=2;j++)path(r*5.75,1.65+j*.22,z,.056,.154,1.07,j===-2?navy:ivory)
+      }
+     }
+    }
+    if(u===848||u===880||u===936)board(0,5.89,6.1,1.02,u===848?'↓  地下鉄   M07':u===880?'2   湾岸線  →':'↑  海底回廊','#13345a')
+    if(u>=856&&u<880){
+     // Recessed escalator beside the stairs.
+     for(let j=0;j<5;j++)path(-6.22,.06+(880-u-j*.4)*.131,z-.8+j*.4,1.52,.22,.4,0xa5b6c1)
+     for(const x of [-7,-5.46])path(x,1+(880-u)*.131,z,.087,.12,2.04,navy,.0)
+    }
+    if(u>=866&&u<886){
+     for(let k=0;k<5;k++){
+      const s=z+k*.4-.8
+      box(center(s)-2.65,road(s)-.065,s,1.98,.21,.4,0x8d9faa)
+     }
+     path(-3.77,.035,z,.1,.075,2,0x336677)
+     path(-3.77,.085,z,.12,.04,2,cyan)
+    }
+    if(!shop){
+     path(1.14,.014,z,.16,.024,2,gold)
+     for(const x of [2,4])path(x,.015,z,.071,.035,2,0xabc3d1)
+    }
+   }else if(u>=1120&&u<1240){
+    path(9,.46,z,4.4,.83,2.02,0x425678)
+    for(const x of [8,10])path(x,.94,z,.09,.14,2.02,ivory)
+    path(9,5.5,z,.037,.045,2.03,navy)
+    if(u%12===0){
+     path(11.12,1,z,.29,9,.32,navy)
+     path(9.57,5.64,z,3.34,.15,.17,navy)
+     path(9,-7,z,1.7,14,1.4,0x778aa2)
+    }
+    if(u===1136){
+     for(let j=0;j<10;j++)path(5.42,j*.36,z,.21,.36,.21,j%2?gold:navy)
+     for(const r of [-1,1])path(5.42,3.7,z,2,.24,.21,gold,r*.7)
+     path(5.42,2.93,z-.17,1.16,.41,.21,0xff4747)
+     for(const j of [-1,1])path(0,.02,z+j*.7,10,.04,.1,navy)
+    }
+    path(52,-12,z,141,.14,2.04,u%8?0x147e98:0x20869c)
+    for(let i=0;i<6;i++)path(15+rnd()*70,-11.9,z,1+rnd()*8,.02,.14,0x82d8db)
+    if(u===1170||u===1210){
+     path(0,14,z,12,.94,1.4,ivory)
+     for(const r of [-1,1])path(5.55*r,3,z,.93,26,1.48,ivory)
+    }
+    if(u>=1150&&u<1230)for(const r of [-1,1]){
+     const h=s=>6+8*((s%40-10+40)%40/20-1)**2
+     shape(cube,r*5.54,h(u),z,.16,.16,Math.hypot(2,h(u+1)-h(u-1))+.18,gold,Math.atan((h(u+1)-h(u-1))/2),0,0,true)
+     path(r*5.54,h(u)/2,z,.067,h(u),.067,ivory)
+    }
+    if(u===1170||u===1200){
+     const x=u===1170?-62:51
+     path(x,-10,z,27,4,7,navy);path(x+5,-6.89,z,7,3,5,ivory)
+     for(let j=-3;j<1;j++)path(x+j*3,-7,z,2.86,2,5,j%2?gold:0xfe5c51)
+    }
+   }
+  }
+  for(const r of route.street(z)){
+   if(z<r.z||z>=r.z+r.len)continue
+   path(r.x,r.h,z,.113,.115,2.01,gold)
+   if(z%4===0)path(r.x,r.h-.39,z,.09,.78,.1,ivory)
+  }
+  if(!inside)for(const r of [-1,1]){
+   if(r<0&&route.pavement(z).joined)continue
+   const h=route.park(z,r*5.1)
+   path(r*5.15,h+.48,z,.13,.96,2.03,navy)
+   path(r*5.15,h+.98,z,.16,.09,2.03,cyan,0,true)
+  }
+  center=baseX;road=baseY
+ }
  function passRoad(z,p,route){
   const u=z%1280,d=z%160,inner=u<480,seaBlue=0x126579,ivory=0xfff2c9,orange=0xff6937
   const bank=inner?-1:1
@@ -887,7 +1110,7 @@ export function buildWorld(T,scene){
   const bends=route.pavement(start).bend,slalom=start%1280>=160&&start%1280<320
   const region=route.landmark(start),label=route.label(start)
   const graph=route.network(start)
-  const bridge=region==='bridge',tunnel=region==='tunnel',mountain=region==='mountain',crossing=region==='crossing'
+  const ocean=start%1280>=800,bridge=ocean||region==='bridge',tunnel=!ocean&&region==='tunnel',mountain=!ocean&&region==='mountain',crossing=!ocean&&region==='crossing'
   seed=mixSeed(route.seed,n+812)
   target=new T.Group()
   target.userData.street=n
@@ -899,8 +1122,12 @@ export function buildWorld(T,scene){
    const pavement=route.pavement(z)
    path(0,-.046,z,2*pavement.main,.092,2.01,tunnel?0x323f55:0x536680)
    const local=z-start
-   const split=bends||(pavement.shop?z%160>=20:bridge&&z>=640)
-   if(bends)passRoad(z,pavement,route)
+   const split=ocean||bends||(pavement.shop?z%160>=20:bridge&&z>=640)
+   if(ocean){
+    if(area===2&&z%10===0)house(-1,z,Math.abs(z/10))
+    if(z%1280>=804)marina(z,route)
+   }
+   else if(bends)passRoad(z,pavement,route)
    else if(split&&pavement.shop)arcade(graph.links[1],z,pavement,route)
    else if(split){
     const offset=route.fork(z)
@@ -1071,7 +1298,7 @@ export function buildWorld(T,scene){
     for(let m=0;m<4;m++)path(r*(4.33-m*.37),.014,z+m*.29,1.74-m*.3,.009,2.4-m*.31,0x60646a)
    }
    for(let r of [-1,1]){
-    if(split&&r===1&&pavement.joined)continue
+    if(split&&r===1&&(pavement.joined||ocean&&z%1280<=804))continue
     if(split&&r===1){
      path(4.7,.58,z,.13,1.12,2.01,0x708997)
      if(bends){
@@ -1245,7 +1472,7 @@ export function buildWorld(T,scene){
    target.children.at(-1).userData.detail=true
   }
   if(n===0)center=z=>streetX(z)+13
-  if(!bends&&(area===3||n===0)){
+  if(!ocean&&!bends&&(area===3||n===0)){
    const f=start+15+Math.floor(rnd()*19)
    for(let i=0;i<3;i++){
     let z=f+i*12
@@ -1308,12 +1535,16 @@ export function buildWorld(T,scene){
   last=current
   activeRoute=route
  }
- function lighting(phase){
+ function lighting(phase,g){
   for(const mat of pools.values())mat.opacity=phase.night*.52+phase.dusk*.08
   for(const mat of blades.values())mat.color.setScalar(.55+phase.dusk*.34+phase.night*.52)
   dusk.value=phase.dusk;night.value=phase.night
   scene.fog.color.set(0xf6dace).lerp(C(0xff916a),phase.dusk).lerp(C(0x283773),phase.night)
   scene.fog.density=.0062+.002*phase.night
+  const u=g?.z%1280,depth=g?.coast?clamp(Math.min(u-946,1125-u)/18,0,1):0
+  scene.fog.color.lerp(C(0x148da5),depth)
+  scene.fog.density+=depth*.015
+  night.value*=1-.63*depth;dusk.value*=1-depth
  }
  // Fade only the car intersecting the chase boom, never a whole fleet material.
  const ghosts=new Map()

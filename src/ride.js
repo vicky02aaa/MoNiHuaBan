@@ -73,7 +73,7 @@ export function makeRoute(seed){
  const center=z=>{
   const d=z%period
   const weight=ease(Math.max((168-d)/32,(d-612)/40))
-  return weight*(profile(z,false)+5.7*Math.sin(z*.036)+2.8*Math.sin(z*.062))
+  return (1-.96*ease((d-800)/45)*ease((1280-d)/50))*weight*(profile(z,false)+5.7*Math.sin(z*.036)+2.8*Math.sin(z*.062))
  }
  // Integrated grade bands. Smooth transitions prevent a step at each crest.
  const bands=[[0,.165],[112,.257],[192,.132],[272,.046],[304,-.043],[320,.165]]
@@ -125,13 +125,15 @@ export function makeRoute(seed){
  const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
  const market=z=>z>=0&&(z<160||Math.floor(z/160)%16===12)
  function fork(z){
+  const u=z%period
+  if(u>=800)return 27*ease(Math.min(u-804,1280-u)/56)
   const d=z%160
   if(switchback(z))return (z%period<480?12:15)*ease((Math.min(d,160-d)-6)/48)
   if(market(z))return 15*ease((Math.min(d-20,156-d))/55)
   if(z<640||district(Math.floor(z/blockSize))!==0)return 0
   return 14*Math.sin(Math.PI*clamp((Math.min(d,160-d)-6)/112,0,.5))**2
  }
- const rise=z=>switchback(z)?(z%period<480?-2.4:3.1)*ease((Math.min(z%160,160-z%160)-40)/22):market(z)?3.65*ease((Math.min(z%160-20,156-z%160)-33)/25):0
+ const rise=z=>z%period>=800?-6*ease((z%period-836)/44)*ease((1140-z%period)/62):switchback(z)?(z%period<480?-2.4:3.1)*ease((Math.min(z%160,160-z%160)-40)/22):market(z)?3.65*ease((Math.min(z%160-20,156-z%160)-33)/25):0
  const height=(z,branch)=>road(z)+(branch?rise(z):0)
  const pavement=z=>{
   const gap=fork(z),shop=market(z),branch=switchback(z)?3.6:shop?3.25:5.1
@@ -139,13 +141,13 @@ export function makeRoute(seed){
  }
  function network(z){
   const base=Math.floor(z/160)*160,shop=market(base)
-  const from=base+(shop?20:6),to=base+(shop?156:154)
+  const sea=z%period>=800,from=sea?z-z%period+804:base+(shop?20:6),to=sea?from+476:base+(shop?156:154)
   const link=(id,branch)=>({id,from,to,
    point:s=>({x:center(s)+(branch?fork(s):0),y:height(s,branch),z:-s}),
    world:s=>({...projectRoad(s,center(s)+(branch?fork(s):0)),y:height(s,branch)}),
    width:branch?pavement(base+80).branch:4.8})
   const links=[link('main',false)]
-  if(shop||fork(base+80)>0)links.push(link(switchback(z)?(z%period<480?'inside':'panorama'):shop?'market':'lake',true))
+  if(shop||fork(base+80)>0)links.push(link(sea?'marine':switchback(z)?(z%period<480?'inside':'panorama'):shop?'market':'lake',true))
   return {from,to,links}
  }
  const stairs=z=>{
@@ -159,6 +161,7 @@ export function makeRoute(seed){
  // Local surface above the outside line. The centre remains a rolling bypass.
  function park(z,x){
   const u=z%period,w=clamp(Math.abs(x)/3.6,0,1)
+  if(u>=960&&u<1120)return ease((u-960)/20)*ease((1120-u)/20)*(1.42*ease((x-.3)/2.15)+1.28*(Math.abs(x)/5.1)**4)
   if(u<517||u>=599)return 0
   if(u<587){
    // One continuous rim. Blend the transverse profiles, never carve a slot down the centre.
@@ -171,6 +174,7 @@ export function makeRoute(seed){
  }
  function street(z){
   const u=z%period
+  if(u>=800)return [[866,19,-1.55,'站台扶手'],[984,26,-1.55,'蓝潮滑杆'],[1016,28,-1.55,'深海接杆'],[1050,44,2.8,'穹顶高杆']].map(([s,len,x,name])=>({z:z-u+s,len,x,name,type:'rail',h:.78+park(s,x),stair:true,base:540}))
   if(u>=590&&u<630)return [{z:z-u+605,len:16,x:1.45,name:'出弯滑杆',type:'rail',h:.78,stair:true,base:680}]
   if(!market(z))return []
   const b=Math.floor(z/160)*160
@@ -212,7 +216,7 @@ const free={tre:'360 翻板',flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转
 export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0){
   this.route=makeRoute(seed)
-  this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
+  this.expressAt=null;this.arrival=null;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
   this.balanceTime=0;this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
@@ -329,6 +333,11 @@ export class Ride{
   if(this.balanceTime>=.45)this.award('后轮平衡',Math.round(85+Math.min(3,this.balanceTime)*85),'Clean')
   this.balanceTime=0
  }
+ train(){
+  const u=this.z%period
+  if(u<800||u>=1000)return null
+  return this.z-u+881+((this.time-(this.arrival??this.time))*6.2)%80
+ }
  canStroke(){return this.balanceTime<.15&&!this.air&&!this.grind&&!this.slide&&!this.lift&&!this.keys.has('s')}
  beginStroke(){
   if(!this.stroke&&this.canStroke()){
@@ -371,7 +380,8 @@ export class Ride{
    const gap=r=>Math.abs(this.x-this.route.railX(r,this.z))
    const rail=this.route.street(this.z).filter(r=>r.z!==this.fromRail&&this.z>=r.z&&this.z<r.z+r.len-1&&gap(r)<(swap?.46:.86)).sort((a,b)=>gap(a)-gap(b))[0]
    const a=this.action
-   if(rail&&this.y> (swap?.53:.25)&&this.y<(swap?1.48:1.6)&&(a.type==='jump'||a.type==='grab'||a.t>=a.duration*.8)){
+   const clearance=this.y-((rail?.h??.78)-.78)
+   if(rail&&clearance> (swap?.53:.25)&&clearance<(swap?1.48:1.6)&&(a.type==='jump'||a.type==='grab'||a.t>=a.duration*.8)){
     this.storeMove()
     this.enterRail({...rail,name:swap&&!rail.h?'空中换杆':rail.name,entry:this.z,base:rail.base+(swap?260:0)})
     this.air=false;this.action=null;this.vy=this.turn=this.vx=0
@@ -538,13 +548,13 @@ export class Ride{
    const chooseLeft=this.coast&&worldX<Math.min(4.64,surface.gap*.5-.18)&&this.x<-.35&&dir<0
    if(chooseRight||chooseLeft){
     this.coast=chooseRight;this.x=worldX-(chooseRight?surface.gap:0)
-    this.say(chooseRight?(surface.bend?(this.z%period<480?'内环近道':'潮汐滑板公园'):surface.shop?'潮见横丁':'湖上支线'):'回到主路','LINE',.75)
+    this.say(chooseRight&&station>=800?'海底都市':chooseRight?(surface.bend?(this.z%period<480?'内环近道':'潮汐滑板公园'):surface.shop?'潮见横丁':'湖上支线'):'回到主路','LINE',.75)
    }
   }
   this.trafficStep(dt)
   this.lean=smooth(this.lean,clamp(this.turn*2.4,-1,1),11)
   // Missed stair entry: slide past the posts without triggering a grind.
-  if(this.coast&&!this.grind&&this.y<.78){
+  if(this.coast&&!this.grind&&(this.y<.78||station>960)){
    for(const r of this.route.street(this.z)){
     if(this.z<r.z-3||this.z>r.z+r.len||this.y>=(r.h??.78)-.04||this.air&&this.vy>0&&this.z<r.z)continue
     const center=this.route.railX(r,this.z)
@@ -576,10 +586,21 @@ export class Ride{
   }
   const deck=span?this.route.roof(this.z,this.x):0
   const bank=this.coast?this.route.park(this.z,this.x):0
-  const surfaceY=bank||(deck<=this.y+(!this.air?.12:.001)?deck:0)
+  if(stationZ<1100||stationZ>=1250)this.expressAt=null
+  else this.expressAt??=this.time
+  if(stationZ<860||stationZ>=980)this.arrival=null
+  else this.arrival??=this.time
+  const tail=this.train()
+  const alongside=this.coast&&tail!=null&&this.z>=tail-.4&&this.z<=tail+34.4&&stationZ<950
+  // A recessed track keeps the carriage roof within reach of a held ollie.
+  if(alongside&&this.y<.99&&this.x>1.13){
+   this.x=1.13;this.vx=Math.min(0,this.vx)
+  }
+  const riding=alongside&&this.x>=1.34&&this.x<=4.7&&this.y>=.99
+  const surfaceY=riding?1.02:bank||(deck<=this.y+(!this.air?.12:.001)?deck:0)
   if(this.coast&&!this.air&&old%period<599&&stationZ>=599&&this.y>.35&&this.v>6)
    this.launch('jump',this.v*.155*this.y/1.12)
-  if(bank&&this.air&&this.y<bank){this.y=bank;this.vy=Math.min(0,this.vy)}
+  if(bank&&this.air&&this.y<bank&&(stationZ<960||this.vy<=0)){this.y=bank;this.vy=Math.min(0,this.vy)}
   // Reserve headroom on the approach to a covered lane, not alongside it.
   if(this.coast&&stationZ>726&&stationZ<777&&this.air&&this.y<1.35&&this.vy>0){
    const clearance=stationZ<753?1.32:this.x>=-.95?.79:Infinity
@@ -633,6 +654,7 @@ export class Ride{
      if(a.q.len&&a.type!=='jump')this.award(free[a.type],a.type==='tre'?560:230,'Clean')
     }
     else if(this.v>=3)this.award(a.type==='spin'&&Math.abs(a.turns)===1?'转体 360°':a.type==='grab'&&a.direction?'侧抓板':free[a.type],a.type==='jump'?75:a.type==='tre'?560:a.type==='spin'?380:230,a.t<a.duration?'Sketchy':'Clean')
+    if(riding)this.award('列车冲浪',900,'Perfect',true)
     if(awning)this.award('雨棚落板',690,'Perfect',true)
     if(transfer){this.award('跨层飞跃',820,'Perfect',true);this.v=Math.min(24,this.v+2.6)}
     this.action=null
