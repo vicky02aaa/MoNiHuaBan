@@ -571,16 +571,22 @@ export function buildWorld(T,scene){
   if(!surface.gap)return
   center=s=>link.point(s).x;road=s=>link.point(s).y
   const w=link.width
-  if(u>=80&&u<=124&&u!==100&&u!==102){
-   // Horizontal treads over a continuous riding surface.
+  if(u>=78&&u<=124){
+   // Long west flight and two east flights separated by a timber landing.
+   const landing=u>=94&&u<=102||u>=118
+   if(landing){
+    path(w/2-.09,-.2,z,w+.18,.4,2.01,0xab6950)
+    for(let k=-2;k<=2;k++)path(w/2-.09,.004,z+k*.4,w+.14,.014,.375,0xe8ae72)
+   }
+   const width=landing?w:w*2,offset=landing?-w/2:0
    const grade=road
    for(const d of [-1,-.5,0,.5,1]){
     const edge=Math.abs(d)===1,mid=z+d-(edge?d*.125:0),depth=edge?.251:.501
     const level=grade(z+d)
     road=()=>level
-    path(0,-.37,mid,w*2,.74,depth,0x465569)
-    path(0,-.055,mid,w*2,.12,depth,Number.isInteger(d)?0xb6b6ab:0xb1afa4)
-    if(d!==1)path(0,.009,z+d+.19,w*2-.34,.011,.11,cream)
+    path(offset,-.37,mid,width,.74,depth,0x465569)
+    path(offset,-.055,mid,width,.12,depth,Number.isInteger(d)?0xb6b6ab:0xb1afa4)
+    if(d!==1)path(offset,.009,z+d+.19,width-.34,.011,.11,cream)
    }
    road=grade
   }else{
@@ -591,9 +597,58 @@ export function buildWorld(T,scene){
     if(right>left)path((right+left)/2,.004,z,right-left,.015,1.973,i%2?0xd39c71:0xdba97d)
    }
   }
-  for(const rail of route.stairs(z)){
+  if(u>=52&&u<=126){
+   // The three lines remain open to lateral transfers.
+   for(const x of [-1.36,0,1.92])if(u%6===0){
+    const c=x===0?cream:x<0?0xff8353:0x3fead6
+    for(const s of [-1,1])shape(cube,x+s*.135,.032,z,.073,.018,.61,c,0,-s*.51,0,true)
+   }
+   if(u===54||u===76||u===100){
+    for(const side of [-1,1])path(side*3.1,2.07,z,.08,4.14,.08,teal)
+    path(0,4.08,z,6.24,.06,.06,night)
+    for(let i=-6;i<=6;i++){
+     const x=i*.45,h=3.98-.26*(1-Math.abs(i)/6)
+     path(x,(h+4.08)/2,z,.018,4.08-h,.02,night)
+     path(x,h-.17,z,.34,.36,.028,i%3===0?red:i%3===1?cream:teal)
+     path(x,h-.23,z-.02,.085,.114,.02,cream)
+    }
+   }
+  }
+  for(const rail of route.street(z)){
    if(z<rail.z||z>=rail.z+rail.len)continue
    const x=rail.x,color=x<0?0xff771c:0x00cabd
+   if(rail.type==='ledge'){
+    const h=rail.h
+    if(x<0){
+     for(let i=-2;i<=2;i++)path(x+i*.132,h-.043,z,.122,.086,2.004,0xc57a41)
+     path(x,.23,z,.15,.39,.15,night)
+     path(x,.085,z,.57,.08,.17,teal)
+    }else{
+     path(x+.17,.24,z,.94,.48,2.004,0x864438)
+     for(let k=-1;k<=1;k++)path(x-.306,.24+k*.145,z,.022,.014,2,0xfcc591)
+     path(x+.12,h-.049,z,.91,.098,2.01,cream)
+     for(let k=-2;k<=2;k++){
+      const d=z+k*.39
+      shape(ball,x+.48,h+.076,d,.34,.27,.48,k%2?0x408769:0x5fb274,0,0,0,true)
+      shape(ball,x+.44,h+.203,d,.133,.118,.16,k%2?0xf97482:0xffd145,0,0,0,true)
+     }
+    }
+    path(x-.283,h,z,.066,.038,2.01,color)
+    continue
+   }
+   if(rail.arc){
+    const track=center
+    center=d=>track(d)+route.railX(rail,d)
+    for(const d of [-.75,-.25,.25,.75]){
+     path(0,.71,z+d,.159,.14,.505,0xff5262)
+     path(0,.784,z+d,.104,.015,.505,cream)
+    }
+    path(0,.35,z,.084,.72,.11,night)
+    path(0,.05,z,.26,.12,.24,red)
+    center=track
+    continue
+   }
+   if(rail.h)path(x,.62,z,.19,.065,2.01,0xff5366)
    path(x,.706,z,.155,.138,2.012,color)
    path(x,.781,z,.106,.018,2.015,cream)
    path(x,.41,z,.063,.055,2.015,night)

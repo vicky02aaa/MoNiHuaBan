@@ -153,6 +153,18 @@ export function makeRoute(seed){
   return [{z:base+79,len:28,x:-.85,name:'阶梯滑杆',type:'rail',base:360,stair:true},
           {z:base+97,len:32,x:.85,name:'下层滑杆',type:'rail',base:420,stair:true}]
  }
+ // The same local centreline drives contact, post clearance and street meshes.
+ const railX=(r,z)=>r.x+(r.arc||0)*Math.sin(Math.PI*clamp((z-r.z)/r.len,0,1))**2
+ function street(z){
+  if(!market(z))return []
+  const b=Math.floor(z/160)*160
+  return [...stairs(z),...[
+   [55,14,-1.92,'木椅滑台',.5,320],
+   [55,16,1.92,'花坛滑台',.57,370],
+   [77,18,1.92,'弧形杆',.78,520,.52],
+   [101,24,1.92,'断杆续接',.78,560]
+  ].map(([start,len,x,name,h,base,arc])=>({z:b+start,len,x,name,h,base,arc,type:h<.7?'ledge':'rail',stair:true}))]
+ }
  function roof(z){
   if(z<640||z%1280<640||z%1280>753)return 0
   const u=z%1280
@@ -164,7 +176,7 @@ export function makeRoute(seed){
   const night=ease((u-580)/190)*(1-ease((u-1250)/200))
   return {dusk,night}
  }
- return {roof,light,stairs,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ return {roof,light,stairs,street,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -327,11 +339,12 @@ export class Ride{
   }
   if(k==='k'&&this.coast&&this.air&&!this.keys.has('j')&&this.v>4&&this.vy<=0){
    const swap=this.fromRail!=null
-   const rail=this.route.stairs(this.z).find(r=>r.z!==this.fromRail&&this.z>=r.z&&this.z<r.z+r.len-1&&Math.abs(this.x-r.x)<(swap?.46:.86))
+   const gap=r=>Math.abs(this.x-this.route.railX(r,this.z))
+   const rail=this.route.street(this.z).filter(r=>r.z!==this.fromRail&&this.z>=r.z&&this.z<r.z+r.len-1&&gap(r)<(swap?.46:.86)).sort((a,b)=>gap(a)-gap(b))[0]
    const a=this.action
    if(rail&&this.y> (swap?.53:.25)&&this.y<(swap?1.48:1.6)&&(a.type==='jump'||a.type==='grab'||a.t>=a.duration*.8)){
     this.storeMove()
-    this.enterRail({...rail,name:swap?'空中换杆':rail.name,entry:this.z,base:rail.base+(swap?260:0)})
+    this.enterRail({...rail,name:swap&&!rail.h?'空中换杆':rail.name,entry:this.z,base:rail.base+(swap?260:0)})
     this.air=false;this.action=null;this.vy=this.turn=this.vx=0
     this.say(this.grind.name,swap?'TRANSFER':'ON LINE',.6);return
    }
@@ -447,7 +460,7 @@ export class Ride{
   if(!surface.gap)this.coast=false
   let q=this.spots[this.idx]
   if(q&&this.z>q.z+Math.max(1,this.v*.17)&&!this.grind){this.idx++;}
-  const target=this.grind?.x??(q?q.x*clamp(1-(q.z-this.z-12)/35,0,1):0)
+  const target=this.grind?this.route.railX(this.grind,this.z):(q?q.x*clamp(1-(q.z-this.z-12)/35,0,1):0)
   const assist=this.manualLine||this.manual||this.air?0:clamp((target-this.x)*2.25,-4.9,4.9)
   // Progressive steering. A short tap changes the line, a sustained input deepens the carve.
   this.steerTime=dir&&dir===this.prevDir?this.steerTime+dt:0
@@ -457,7 +470,10 @@ export class Ride{
   this.turn=smooth(this.turn,desired,this.air?9.8:dir?12.8:8.7)
   this.vx=this.v*Math.sin(this.turn)
   this.x+=this.vx*dt
-  if(this.grind)this.x=smooth(this.x,target,15)
+  if(this.grind){
+   const r=this.grind
+   this.x=smooth(this.x+target-this.route.railX(r,old),target,19)
+  }
   // Keep the board on the street side even during an early dismount.
   if(!this.coast&&this.spots.some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
    if(this.x< -3.8){this.x=-3.8;this.vx=Math.max(0,this.vx);this.turn=Math.max(0,this.turn)}
@@ -476,13 +492,14 @@ export class Ride{
   this.lean=smooth(this.lean,clamp(this.turn*2.4,-1,1),11)
   // Missed stair entry: slide past the posts without triggering a grind.
   if(this.coast&&!this.grind&&this.y<.78){
-   for(const r of this.route.stairs(this.z)){
-    if(this.z<r.z-3||this.z>r.z+r.len)continue
-    const margin=.46*clamp((this.z-r.z+3)/2.8,0,1)
-    const dx=this.x-r.x
+   for(const r of this.route.street(this.z)){
+    if(this.z<r.z-3||this.z>r.z+r.len||this.y>=(r.h??.78)-.04||this.air&&this.vy>0&&this.z<r.z)continue
+    const center=this.route.railX(r,this.z)
+    const margin=(r.type==='ledge'?.72:.46)*clamp((this.z-r.z+3)/2.8,0,1)
+    const dx=this.x-center
     if(Math.abs(dx)>=margin)continue
     const side=Math.sign(dx)||-Math.sign(r.x)
-    this.x=r.x+side*margin
+    this.x=center+side*margin
     if(this.turn*side<0)this.turn=this.vx=0
    }
   }
@@ -505,7 +522,7 @@ export class Ride{
      this.say(railNames[g.style],'',.42)
     }
    }
-   if(g.entry!=null)this.y=smooth(this.y,g.type==='wall'?1.38:.78,22)
+   if(g.entry!=null)this.y=smooth(this.y,g.type==='wall'?1.38:g.h??.78,22)
    else this.y=g.type==='wall'?f*1.38:.78*clamp((this.z-g.z+2)/2,0,1)
    if(this.z>g.z+g.len+(g.stair?0:this.v*.17)){
     this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',1)

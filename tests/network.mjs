@@ -65,7 +65,10 @@ test('every metre of the arcade has rendered ground, including the first block',
    const p=r.network(z).links[1].point(z)
    for(const dx of [0,-2.45,2.45]){
    const ray=new T.Raycaster(new T.Vector3(p.x+dx,p.y+1.8,p.z),new T.Vector3(0,-1,0),0,2)
-   const hit=ray.intersectObjects(blocks,true)[0]
+   const hits=ray.intersectObjects(blocks,true)
+   const fixture=r.street(z).some(f=>z>=f.z&&z<=f.z+f.len&&Math.abs(dx-r.railX(f,z))<(f.type==='ledge'?.78:.12))
+   // Look through the new fixtures only at their footprints, not on the riding line.
+   const hit=fixture?hits.find(h=>Math.abs(h.point.y-p.y)<.08):hits[0]
    assert(hit&&Math.abs(hit.point.y-p.y)<.08,'arcade ground at '+z+' x '+dx)
    }
   }

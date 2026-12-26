@@ -8,7 +8,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  const ambient=new T.HemisphereLight(0xfffaf1,0x98afff,1.84);scene.add(ambient)
  const sunlight=new T.DirectionalLight(0xffdfbb,2.14);sunlight.position.set(5,7,3);scene.add(sunlight)
  const group=parent=>{const g=new T.Group();parent.add(g);return g}
- const {rider,body,head,deck,spine,skirt,windLocks,wheels,bob,bow,sides,materials:mats}=readActor(T,actorData)
+ const {rider,body,head,deck,spine,skirt,wheels,bob,bow,sides,materials:mats}=readActor(T,actorData)
  scene.add(rider)
  if(renderer.shadowMap){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -31,19 +31,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    pin.add(bead)
   }
  }
- flower(bob,.146,-.078,.169,.042,.7)
- flower(bob,.112,-.12,.193,.025,.57)
  flower(spine,0,.112,.183,.032,0)
- // Tapered locks follow the bob through turns and landings.
- for(let i=-14;i<=14;i++){
-  const a=i*.091,points=[]
-  for(let k=0;k<=8;k++){
-   const v=k/8,r=.214-.062*(1-v)**3+.007*Math.sin(v*4+i)
-   points.push(new T.Vector3(Math.sin(a+v*.075)*r,.122-v*(.306+.022*Math.cos(i*4)),Math.cos(a+v*.075)*r+.024*v))
-  }
-  const geo=new T.TubeGeometry(new T.CatmullRomCurve3(points),12,.0055,5,false)
-  bob.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:i%5?0x271e35:0x48314c})))
- }
  // Sewn shoulder strap, curved pouch and piping anchored to the upper spine.
  const sling=group(spine);sling.name='Sling'
  const stitch=(parent,c,r,points)=>{
@@ -65,6 +53,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  stitch(sling,0xffc582,.005,[[-.135,.016,.235],[-.07,.04,.264],[0,.046,.275],[.085,.038,.261],[.13,.019,.239]])
  detail(sling,0xffbc57,.085,.016,.277,.008,.023,.005)
  flower(sling,-.045,-.014,.283,.022,0)
+ sling.scale.set(.85,.9,.92)
  for(const side of sides){
   // Local Y runs shoulder to elbow. Keep the original bone pivots and wrist guards.
   const {upper,arm,elbow}=side
@@ -85,6 +74,15 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   tailor(arm,0x152340,[[.19,.053],[.21,.059],[.38,.056]])
   tailor(arm,0x46cfc4,[[.22,.06],[.25,.059]])
   detail(arm,0xffc85a,0,.31,.054,.018,.043,.005)
+  side.thigh.clear()
+  tailor(side.thigh,0x222c47,[[-.54,.091],[-.34,.116],[-.13,.114],[.23,.097],[.53,.085]])
+  tailor(side.thigh,0x254767,[[.219,.1],[.29,.099]])
+  side.knee.scale.set(.149,.15,.152)
+  side.calf.clear()
+  tailor(side.calf,0x213051,[[-.54,.078],[-.29,.089],[.05,.081],[.34,.061],[.53,.058]])
+  side.sock.scale.x=side.sock.scale.z=1.11
+  side.stripe.scale.x=side.stripe.scale.z=1.12
+  side.stripe.material=new T.MeshLambertMaterial({color:0x18bfae})
   // Reinforced heel and contrast stitching on the skate shoes.
   for(const sign of [-1,1]){
    stitch(side.foot,0x57cfc2,.004,[[-.124,.008,sign*.047],[-.098,.027,sign*.059],[-.052,.032,sign*.069],[-.023,.015,sign*.076]])
@@ -95,47 +93,120 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   detail(pad,0x395a78,.056,.35,-.079,.063,.089,.032)
   detail(pad,0xff9359,.063,.355,-.109,.032,.015,.007)
  }
- // Overlapping tapered sections break up the circular bob silhouette.
- for(let i=-9;i<=9;i++){
-  const a=i*.167
-  const p=[],ix=[]
-  for(let j=0;j<=10;j++){
-   const u=j/10,h=.113-u*(.298+.022*Math.cos(i*7)),rad=.161+.064*Math.sin(u*2.02)+.021*u
-   for(let k=-1;k<=1;k++){
-    const b=a+k*.123*(1-u**4)+.093*u*u
-    p.push(Math.sin(b)*rad,h+.012*Math.abs(k),Math.cos(b)*(rad+.009*(1-Math.abs(k)))+.026*u)
-   }
-   if(j)for(let k=0;k<2;k++){const n=(j-1)*3+k;ix.push(n,n+3,n+1,n+1,n+3,n+4)}
-  }
-  const geo=new T.BufferGeometry();geo.setIndex(ix);geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.computeVertexNormals()
-  bob.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:[0x251b38,0x342442,0x38284a][(i+9)%3]})))
-  if(i%2===0)stitch(bob,0x725179,.0018,[4,5,6,7].map(j=>[p[j*9+3],p[j*9+4],p[j*9+5]+.002]))
- }
- // Overlapping crown sections share a curved profile and fan out at the temples.
+ // Rebuild the portrait in head-local coordinates. Skin, eyes and lashes
+ // share the same cheek profile, so their edges follow the face in profile.
+ head.clear();bob.clear();head.add(bob);bob.position.set(0,0,0)
+ head.scale.set(.93,.98,.95)
  const silk=group(head);silk.name='Silk'
- detail(silk,0x251c39,0,.103,.006,.205,.148,.201)
- for(let i=-10;i<=10;i++){
-  const vertices=[],faces=[],strand=[]
-  for(let j=0;j<=16;j++){
-   const u=j/16
-   for(let k=-2;k<=2;k++){
-    const a=i*.154+.21*(1-u)-.18*Math.sin(u*3)+k*.055*(1-.9*u**8)
-    const theta=u*(1.529+.31*Math.abs(i/10)**2+.066*Math.cos(i*2.8))
-    const r=(.223+.009*Math.cos(k*.86)+.004*Math.cos(i*4))*Math.sin(theta)
-    const x=Math.sin(a)*r,y=.254*Math.cos(theta)+.008,z=-r*Math.cos(a)
-    vertices.push(x,y,z)
-    if(!k&&j>=7&&j<=11)strand.push([x*1.012,y,z*1.012])
-    if(j&&k>-2){const q=vertices.length/3-1;faces.push(q-6,q-5,q,q-6,q,q-1)}
-   }
+ function surface(parent,color,n,m,sample){
+  const points=[],indices=[]
+  for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
+   const k=points.length/3
+   points.push(...sample(i/n,j/m))
+   if(i&&j)indices.push(k-m-2,k-m-1,k,k-m-2,k,k-1)
   }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(faces);g.computeVertexNormals()
-  silk.add(new T.Mesh(g,new T.MeshLambertMaterial({color:[0x302542,0x28203d,0x392b49][(i+10)%3]})))
-  stitch(silk,i%3?0x685275:0x9581a2,.00125,strand)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  const part=new T.Mesh(geo,new T.MeshLambertMaterial({color,side:T.DoubleSide}))
+  parent.add(part)
+ }
+ const tau=2*Math.PI
+ function cheek(y){
+  const t=clamp((y+.18)/.39,0,1)
+  const r=Math.sqrt(Math.max(0,4*t*(1-t)))
+  return [.17*r*(.68+.32*Math.min(1,t*2.8)),.171*r,-.012-.087*(1-t)**4]
+ }
+ const faceZ=(x,y)=>{
+  const [w,d,z]=cheek(y)
+  return z-d*Math.sqrt(Math.max(.003,1-(x/w)**2))
+ }
+ surface(head,0xffd6bc,36,56,(u,v)=>{
+  const y=u*.39-.18,[w,d,z]=cheek(y)
+  return [w*Math.sin(v*tau),y,z-d*Math.cos(v*tau)]
+ })
+ function tint(c,x,y,w,h,layer,tilt=0){
+  surface(head,c,4,24,(u,v)=>{
+   const a=x+w*u*Math.cos(v*tau),b=y+h*u*Math.sin(v*tau)+tilt*(a-x)
+   return [a,b,faceZ(a,b)-layer*.00155]
+  })
+ }
+ const ink=0x311f36
+ for(const r of [-1,1]){
+  const x=.068*r
+  tint(0xfff6ee,x,-.04,.044,.027,1,.09*r)
+  tint(ink,x,-.04,.026,.03,2)
+  tint(0x127588,x,-.042,.022,.026,3)
+  tint(0x6ae1c6,x,-.055,.017,.011,4)
+  tint(0x132943,x,-.036,.013,.021,5)
+  tint(0xffffff,x-.008,-.027,.008,.007,6)
+  tint(0xe4fff6,x+.01,-.054,.004,.004,6)
+  tint(0xffa491,r*.094,-.081,.024,.006,1,.19*r)
+  for(const top of [true,false]){
+   const line=[]
+   for(let j=0;j<=8;j++){
+    const t=j/8,a=r*(.024+.093*t),y=top?.016+.01*Math.sin(t*3):-.035+.021*Math.sin(t*2.83)+.008*t
+    line.push([a,y,faceZ(a,y)-.009])
+   }
+   stitch(head,ink,top?.0032:.005,line)
+  }
+  detail(head,0xffc4ad,.151*r,-.06,-.014,.026,.042,.026)
+  detail(head,0xffc258,.159*r,-.097,-.04,.01,.015,.01)
+ }
+ detail(head,0xeaa18b,0,-.083,faceZ(0,-.083),.006,.006,.005)
+ stitch(head,0xae535b,.0026,[-2,-1,0,1,2].map(i=>{
+  const y=-.119+.0011*i*i
+  return [i*.012,y,faceZ(i*.012,y)-.003]
+ }))
+ // Chin-length swept bob with a continuous underlayer and tapered locks.
+ const hair=0x372036
+ surface(silk,hair,24,52,(u,v)=>{
+  const a=v*tau,b=u*(1.47+Math.min(1,1.58*(1-Math.cos(a)))*.81)
+  return [.202*Math.sin(a)*Math.sin(b),.04+.217*Math.cos(b),-.202*Math.cos(a)*Math.sin(b)+.014]
+ })
+ const tuft=(a,t,b)=>{
+  const phi=a+.117*t*t+.139*b*(1-.99*t**6)
+  const R=.196+.029*Math.sin(t*3)-.018*t**5-.008*b*b
+  return [R*Math.sin(phi),.113-t*(.293+.016*Math.cos(11*a)+.03*Math.cos(a))+.016*b*b,.025+R*Math.cos(phi)+t*t*.047]
+ }
+ for(let i=-10;i<=10;i++){
+  const a=i*.201
+  surface(bob,[0x482438,0x56293c,0x3d233a,0x633147][(i+12)%4],14,6,(u,v)=>tuft(a,u,2*v-1))
+  if(i%2===0)stitch(bob,0xa95859,.0024,[.18,.25,.36,.48,.55].map(t=>tuft(a,t,.15)))
+ }
+ for(let i=-5;i<=5;i++){
+  const a=i*.205,side=i<0?-1:1
+  surface(silk,i%2?0x54283f:0x472339,16,6,(u,v)=>{
+   const b=v*2-1,phi=a+.164*b*(1-u**5)+.31*(u-.54)
+   const theta=.08+u*(1.51+.57*(i/5)**4+.048*Math.sin(i*7))
+   const R=.223-.008*b*b
+   return [R*Math.sin(phi)*Math.sin(theta),.041+R*Math.cos(theta),.008-R*Math.cos(phi)*Math.sin(theta)]
+  })
+  if(Math.abs(i)===5)for(const n of [0,1])stitch(silk,n?0xffc354:0x56dbcf,.006,[[.143*side,.023+n*.024,-.17],[.173*side,.044+n*.024,-.134],[.189*side,.058+n*.024,-.104]])
+ }
+ const windLocks=[]
+ for(const r of [-1,1]){
+  const lock=group(head);lock.name='Temple';windLocks.push(lock)
+  lock.position.set(r*.159,.084,-.104)
+  for(let j=0;j<3;j++)surface(lock,[0x45233b,0x632f43,0x49233c][j],14,6,(t,v)=>{
+   const taper=(2*v-1)*(1-t**4),b=.19+j*.32+.19*t+.22*taper
+   const radius=.208+.014*Math.sin(t*3.1)-.008*taper*taper
+   return [r*(radius*Math.cos(b)-.159),-t*(.294-j*.037),.104-radius*Math.sin(b)+t*t*.079]
+  })
+ }
+ flower(bob,.156,-.053,.179,.038,.82)
+ flower(bob,.126,-.097,.214,.024,.59)
+ flower(silk,-.168,.058,-.149,.034,Math.PI-.8)
+ // Continuous folded cloth and woven double stripe follow the hip joint.
+ skirt.clear()
+ for(const [lo,hi,c] of [[0,1,0x164361],[.846,.865,0x5addc9],[.90,.933,0xfff7d8]]){
+  surface(skirt,c,9,144,(u,v)=>{
+   const t=lo+(hi-lo)*u,a=tau*v+.102*t,fold=Math.cos(18*a-1.83*t)
+   const r=.205+.123*t+.017*fold*t+(hi===1?0:.003)
+   return [r*Math.sin(a),.007-.297*t+.008*t*fold,.9*r*Math.cos(a)]
+  })
  }
  for(const r of [-1,1]){
-  stitch(head,0x372947,.0038,[[.034*r,-.02,-.181],[.065*r,-.011,-.17],[.099*r,-.015,-.145],[.113*r,-.011,-.132]])
-  detail(head,0xffc873,r*.159,-.107,-.06,.011,.013,.011)
   stitch(bow,0xff8880,.0024,[[r*.021,.009,-.027],[r*.066,.033,-.029],[r*.11,.04,-.021],[r*.126,.026,-.012]])
   stitch(bow,0x981539,.003,[[r*.019,-.01,-.027],[r*.073,-.013,-.027],[r*.115,.003,-.017]])
   stitch(sling,0x67c6bd,.003,[[r*.123,.09,.235],[r*.15,.052,.22],[r*.15,-.024,.211],[r*.083,-.079,.215]])
@@ -144,8 +215,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  detail(bow,0xffb34d,0,0,-.052,.021,.026,.006)
  detail(bow,0x137d8e,0,0,-.058,.015,.019,.005)
  detail(bow,0xcffff3,.005,.008,-.063,.004,.005,.002)
- flower(head,-.181,.042,-.135,.033,Math.PI+.7)
- const animated=new Set([...windLocks,...wheels,...sides.flatMap(Object.values)])
+
+ const animated=new Set([bob,...windLocks,...wheels,...sides.flatMap(Object.values)])
  const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
  mats.trim=solid
  const parents=[]
@@ -204,7 +275,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const leaf=new T.Mesh(petalShape,petals[i%3])
   leaf.scale.set(.017+i%4*.003,.006,.038);scene.add(leaf);return leaf
  })
- const cameraRig={nose:0,manual:0,impact:0,time:0,route:null,x:0,h:0,yaw:0,roll:0,bank:0,orbit:0,boardYaw:0,flight:0,rail:0,zoom:0,sun:1}
+ const cameraRig={railTurn:0,anticipate:0,nose:0,manual:0,impact:0,time:0,route:null,x:0,h:0,yaw:0,roll:0,bank:0,orbit:0,boardYaw:0,flight:0,rail:0,zoom:0,sun:1}
  const shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x18203a,transparent:true,opacity:.47,depthWrite:false}))
  shade.rotation.x=-Math.PI/2-.115;scene.add(shade)
  const spray=new T.MeshBasicMaterial({color:0xc6f1ff,transparent:true,opacity:.74})
@@ -355,7 +426,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
   const turn=Math.atan2(center(g.z+2)-center(g.z-2),4*metric)
   const drift=g.driftSide??g.side
-  const yaw=-turn-g.turn+drift*1.03*slide+spring('boardYaw',gr?.style==='board'?Math.PI/2:0,24)
+  const tangent=gr?.arc?Math.atan(g.route.railX(gr,g.z+.5)-g.route.railX(gr,g.z-.5)):0
+  const yaw=-spring('railTurn',tangent,32)-turn-g.turn+drift*1.03*slide+spring('boardYaw',gr?.style==='board'?Math.PI/2:0,24)
   const x=center(g.z)+g.x,ground=floor(g.z),y=ground+g.y
   const blossom=!['tunnel','bridge'].includes(g.route.landmark(g.z))
   fallingPetals.forEach((leaf,i)=>{
@@ -392,7 +464,10 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   skirt.position.copy(body.position)
   skirt.rotation.set(-.11-bend*.4,body.rotation.y,body.rotation.z*.42)
   skirt.scale.y=1-bend*.32
-  windLocks.forEach((l,i)=>l.rotation.x=-.04-speed*.17+.047*Math.sin(t*8+i))
+  windLocks.forEach((l,i)=>l.rotation.x=-speed*.17+.051*Math.sin(7*t+i)+.12*load)
+  head.rotation.y=.76-.18*dir+.22*rail+.22*slide*drift
+  head.rotation.x=.12+.59*bend+.15*tuck
+  head.rotation.z=.125*dir+.115*slide*drift
   for(const wheel of wheels)wheel.rotation.y=g.z/.052
   bob.rotation.set(-.085*speed+.028*Math.sin(t*9),dir*.09,.036*Math.sin(t*6)-dir*.082)
   bow.rotation.x=.14*speed+.075*Math.sin(t*12)
@@ -480,7 +555,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const safe=wall?ease((g.z-wall.z+16)/13)*ease((wall.z+wall.len+22-g.z)/13)*ease((-.45-g.x)/2.1):0
   const orbit=spring('orbit',(grab?.58:spin?.39:tre?.37:flip?.207:.13)*arc*(a?.direction||1)+rail*.305*(1-tilt)+manual*.16,grab?32:16)
   const preview=clamp((g.route.map(g.z+10).angle-world.angle)*.39,-.19,.19)*(1-safe)
-  const yawCam=spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
+  const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
+  const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
   const back=5.64-1.607*ease(speed/1.15)+.84*flight+.48*Math.abs(dir)+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
   const high=g.coast&&g.z%1280>=675&&g.z%1280<785
   const base=road(g.z)+spring('h',(g.z<edge?2.8:0)+(high?g.y*.92:g.y*.34),high?19:23)
