@@ -143,7 +143,18 @@ export function makeRoute(seed){
   return [{z:base+79,len:28,x:-.85,name:'阶梯滑杆',type:'rail',base:360,stair:true},
           {z:base+97,len:32,x:.85,name:'下层滑杆',type:'rail',base:420,stair:true}]
  }
- return {stairs,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ function roof(z){
+  if(z<640||z%1280<640||z%1280>753)return 0
+  const u=z%1280
+  return u<713?5.6*ease((u-675)/26):u>=733?3.5:0
+ }
+ function light(z){
+  const u=z%1600
+  const dusk=ease((u-320)/190)*(1-ease((u-1350)/250))
+  const night=ease((u-580)/190)*(1-ease((u-1250)/200))
+  return {dusk,night}
+ }
+ return {roof,light,stairs,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -154,7 +165,7 @@ const free={flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转体 180°',slide:
 export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0){
   this.route=makeRoute(seed)
-  this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
+  this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
   this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
@@ -333,6 +344,7 @@ export class Ride{
   if(k===' ')this.lift=0
  }
  launch(type,vy,q){
+  this.leap=this.coast&&this.roof>=5&&vy>0
   this.fromRail=null
   this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
@@ -422,6 +434,9 @@ export class Ride{
     if(Math.abs(this.x-s.x)<margin)this.x=s.x-Math.sign(s.x)*margin
    }
   }
+  const deck=this.coast?this.route.roof(this.z):0
+  const surfaceY=deck<=this.y+(this.z%1280<713?.12:0)?deck:0
+  this.roof=surfaceY
   if(this.grind){
    const g=this.grind,f=clamp((this.z-g.z+2)/6,0,1)
    if(g.entry!=null)this.y=smooth(this.y,g.type==='wall'?1.38:.78,22)
@@ -430,17 +445,19 @@ export class Ride{
     this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',1)
    }
   }else if(!this.air){
-   let h=this.coast?0:ramp(this.z,this.x,this.spots)
-   if(this.y>h+.15||old<edge&&this.z>=edge)this.launch('jump',this.y>h+.15?3:0)
+   let h=this.coast?surfaceY:ramp(this.z,this.x,this.spots)
+   if(this.y>h+.15||old<edge&&this.z>=edge)this.launch('jump',this.coast?0:this.y>h+.15?3:0)
    else this.y=h
   }
   if(this.air){
    const a=this.action;a.t+=dt
    if(old<edge&&this.z>=edge)this.y+=2.8
    this.vy-=14*dt;this.y+=this.vy*dt
-   if(this.y<=0&&this.vy<=0){
+   if(this.y<=surfaceY&&this.vy<=0){
+    const transfer=surfaceY===3.5&&this.leap
+    this.leap=false
     this.land=clamp(.12-this.vy*.019,.17,.32)
-    this.y=this.vy=0;this.air=false
+    this.y=surfaceY;this.vy=0;this.air=false
     const partial=a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8
     this.settle()
     if(partial)this.say('平稳落地','',.46)
@@ -449,6 +466,7 @@ export class Ride{
      if(a.q.len&&a.type!=='jump')this.award(free[a.type],230,'Clean')
     }
     else if(this.v>=3)this.award(a.type==='spin'&&Math.abs(a.turns)===1?'转体 360°':a.type==='grab'&&a.direction?'侧抓板':free[a.type],a.type==='jump'?75:a.type==='spin'?380:230,a.t<a.duration?'Sketchy':'Clean')
+    if(transfer){this.award('跨层飞跃',820,'Perfect',true);this.v=Math.min(24,this.v+2.6)}
     this.action=null
    }
   }

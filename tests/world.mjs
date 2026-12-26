@@ -15,17 +15,27 @@ test('all baked vertices and animated skeleton transforms stay finite',()=>{
   assert(o.geometry.attributes.position.array.every(Number.isFinite),'invalid vertex in street mesh')
   if(o.geometry.attributes.color)assert(o.geometry.attributes.color.array.every(Number.isFinite))
  }
+ const trails=scene.children.filter(o=>o.isPoints&&o.material.blending===T.AdditiveBlending)
+ assert.equal(trails.length,4)
+ assert.ok(trails.every(o=>!o.visible))
+ let afterDark=false
  g.press('w')
  for(let i=0;i<12000;i++){
   let q=g.prompt();if(q&&q.delta<.08){for(let k of q.key)g.press(k);for(let k of q.key)g.release(k)}
   g.step(1/120)
   if(i%15===0){
    renderer.draw(g,g.time)
+   if(g.z>800&&g.z<1200&&g.v>5){
+    afterDark=true
+    assert.ok(trails.every(o=>o.visible&&o.geometry.drawRange.count>0&&o.geometry.drawRange.count<=32))
+   }
    assert(camera.projectionMatrix.elements.every(Number.isFinite))
    scene.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite)))
   }
  }
- assert(g.z>1700&&g.hit>20)
+ assert(g.z>1700&&g.hit>20&&afterDark)
+ renderer.draw(new ride.Ride(3101),0)
+ assert.ok(trails.every(o=>!o.visible))
 })
 test('an articulated silhouette, distinct regional landmarks and eased chase rig',()=>{
  const model=readFileSync('src/scene.js','utf8')

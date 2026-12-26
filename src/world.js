@@ -26,6 +26,36 @@ export function buildWorld(T,scene){
  }
  const skyMap=new T.CanvasTexture(sky);skyMap.colorSpace=T.SRGBColorSpace;scene.background=skyMap
  const plain=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+ const dusk={value:0},night={value:0}
+ const skyLayer=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  depthTest:false,depthWrite:false,
+  uniforms:{dusk,night,sky:{value:skyMap},pan:{value:skyMap.offset}},
+  vertexShader:`varying vec2 v;
+   void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}`,
+  fragmentShader:`uniform sampler2D sky;
+   uniform float dusk,night;
+   uniform vec2 pan;
+   varying vec2 v;
+   void main(){
+    vec2 uv=pan+v*vec2(.84,.59);
+    vec3 cloud=texture2D(sky,uv).rgb;
+    float h=smoothstep(.18,1.,v.y);
+    vec3 sunset=mix(vec3(1.,.26,.062),vec3(.19,.063,.34),h);
+    sunset+=vec3(.61,.25,.064)*exp(-18.*length((v-vec2(.69,.57))*vec2(1.7,1.)));
+    vec3 deep=mix(vec3(.065,.088,.246),vec3(.004,.008,.049),h);
+    vec2 cell=uv*vec2(230.,123.);
+    float seed=fract(sin(dot(floor(cell),vec2(17.2,63.4)))*9753.);
+    float stars=step(.963,seed)*(1.-smoothstep(.01,.142,length(fract(cell)-.5)));
+    vec2 moon=(v-vec2(.72,.78))*vec2(1.78,1.);
+    float radius=length(moon);
+    vec3 glow=vec3(.57,.85,1.)*(.38*exp(-radius*16.)+1.-smoothstep(.037,.04,radius));
+    vec3 evening=sunset*(.45+cloud*.78)+vec3(.16,.045,.034);
+    vec3 midnight=deep*(.45+cloud*.77)+glow+stars*h;
+    gl_FragColor=vec4(mix(mix(cloud,evening,dusk),midnight,night),1.);
+    #include <colorspace_fragment>
+   }`
+ }))
+ skyLayer.frustumCulled=false;skyLayer.renderOrder=-100;scene.add(skyLayer);scene.background=null
  const asphalt=new T.MeshStandardMaterial({color:0x666379,roughness:.96,metalness:0,side:T.DoubleSide})
  asphalt.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 streetP;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -48,6 +78,19 @@ export function buildWorld(T,scene){
  const atlas=new T.Texture(globalThis.detailAtlas)
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;atlas.needsUpdate=true
  const print=new T.MeshBasicMaterial({map:globalThis.detailAtlas?atlas:null,vertexColors:true,side:T.DoubleSide})
+ function tint(shader){
+  Object.assign(shader.uniforms,{dusk,night})
+  shader.fragmentShader='uniform float dusk,night;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec3 lit=diffuseColor.rgb;
+   vec3 base=mix(vec3(1.),vec3(1.,.57,.45),dusk);
+   base=mix(base,vec3(.115,.197,.45),night);
+   float lamp=smoothstep(.6,.95,lit.r)*smoothstep(.31,.65,lit.g);
+   float strip=smoothstep(.46,.76,lit.g)*smoothstep(.35,.68,lit.b);
+   diffuseColor.rgb=lit*base+night*(vec3(.64,.34,.092)*lamp+vec3(.03,.24,.31)*strip);
+  `)
+ }
+ plain.onBeforeCompile=print.onBeforeCompile=tint
  const sheets=()=>({coords:[],uv:[],rgb:[],faces:[]})
  let pages=sheets()
  function sheet(tile,nx,ny,point,tint=0xffffff,data=pages){
@@ -89,7 +132,7 @@ export function buildWorld(T,scene){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('color',new T.Float32BufferAttribute(cols,3))
-  const mat=fog?plain:plain.clone();mat.fog=fog
+  const mat=fog?plain:plain.clone();mat.fog=fog;mat.onBeforeCompile=tint
   const mesh=new T.Mesh(g,mat);target.add(mesh);pos=[];cols=[]
  }
  function shape(geo,x,y,z,w,h,d,c,rx=0,ry=0,rz=0,warp=false,flat=false){
@@ -116,16 +159,16 @@ export function buildWorld(T,scene){
  const pipe=(x,y,z,w,h,c)=>shape(rod,x,y,z,w,h,w,c)
  const sea=new T.Mesh(new T.PlaneGeometry(3000,3000),new T.ShaderMaterial({
   vertexShader:'varying vec3 P;void main(){P=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}',
-  fragmentShader:`varying vec3 P;
+  uniforms:{night,dusk},fragmentShader:`uniform float night,dusk;varying vec3 P;
   void main(){
    vec2 uv=P.xz;
    float d=length(P-cameraPosition);
    float h=sin(uv.y*3.+sin(uv.x*.72))+cos(uv.x*.37+uv.y*2.);
    vec3 c=mix(vec3(.17,.69,.72),vec3(.14,.54,.70),smoothstep(0.,170.,d));
    c+=smoothstep(1.68,1.9,h)*.36;
-   gl_FragColor=vec4(mix(c,vec3(.91,.84,.82),smoothstep(165.,580.,d)),1.);
+   gl_FragColor=vec4(mix(c,vec3(.91,.84,.82),smoothstep(165.,580.,d))*mix(vec3(1.),vec3(.9,.56,.75),dusk)*mix(vec3(1.),vec3(.34,.39,.62),night),1.);
   }`}))
- sea.rotation.x=-Math.PI/2;sea.position.y=-79;scene.add(sea)
+ sea.name="Ocean";sea.rotation.x=-Math.PI/2;sea.position.y=-79;scene.add(sea)
  const foothill=new T.IcosahedronGeometry(.5,1)
  for(let i=0;i<29;i++){
   let x=-500+i*38,z=448+rnd()*110
@@ -608,9 +651,42 @@ export function buildWorld(T,scene){
       }
      }
      if(z%6===0)path(offset,.014,z,.12,.024,1.9,0x97fff3)
+     const roof=route.roof(z),u=z%1280
+     if(roof){
+      const grade=road,upper=u<713,col=upper?0xff9134:0x55fff0
+      road=d=>grade(d)+route.roof(Math.min(upper?712.99:752.99,Math.max(upper?675:733,d)))
+      path(offset,-.19,z,10.17,.38,2.007,0x424660)
+      path(offset,-.025,z,10.16,.05,2.005,0x80637d)
+      for(const r of [-1,1]){
+       path(offset+r*4.63,.022,z,.15,.033,2.01,col)
+       path(offset+r*5,.16,z,.17,.34,2.01,0x243651)
+       path(offset+r*5,.343,z,.18,.035,2.01,col)
+       if(u===734||u===752){
+        path(offset+r*4.75,1.85,z,.112,3.7,.119,col)
+        path(offset+r*4.75,3.69,z,.28,.24,.28,0xfff1c2)
+       }
+       if(u%6===0)path(offset+r*4.97,-2.96,z,.22,5.92,.29,0x263554)
+       if(u>=704&&u<=712||u===734||u===736)
+        shape(cube,offset+r*.49,.03,z,.25,.035,1.32,col,0,r*.84,0,true)
+      }
+      if(u===712||u===734)path(offset,.03,z,9.18,.037,.22,col)
+      road=grade
+     }
+     if(u>=682&&u<=754){
+      for(const side of [-1,1]){
+       const x=offset+side*6.4
+       path(x,-1.1,z,2.1,7,2.017,0x333854)
+       for(const h of [.51,1.78])path(x-side*1.06,h,z,.11,.72,1.62,z%8?0xffcb7e:0x447298)
+       path(x,2.47,z,2.34,.17,2.015,0x6394a7)
+       if(u%10===0){
+        path(x,4.23,z,.09,3.58,.09,0x455375)
+        path(x-side*.48,6,z,1.09,.11,.13,0xffffcc)
+       }
+      }
+     }
      center=mainCenter
     }
-    if(z%160===0)sign(center(z)+2.57,road(z)+2.98,z,3.8,.88,'湖畔  ↗','#008971')
+    if(z%160===0)sign(center(z)+2.57,road(z)+2.98,z,3.8,.88,z%1280===640?'屋上   ↗':'湖畔  ↗','#008971')
    }
    if(bridge&&!split){
     for(const r of [-1,1]){
@@ -913,5 +989,10 @@ export function buildWorld(T,scene){
   last=current
   activeRoute=route
  }
- return {skyMap,update,animateCity,collar}
+ function lighting(phase){
+  dusk.value=phase.dusk;night.value=phase.night
+  scene.fog.color.set(0xf6dace).lerp(C(0xff916a),phase.dusk).lerp(C(0x283773),phase.night)
+  scene.fog.density=.0062+.002*phase.night
+ }
+ return {lighting,skyMap,update,animateCity,collar}
 }

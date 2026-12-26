@@ -16,7 +16,7 @@ test('street meshes are bounded, disposed, and positioned above sea level after 
   maxBlocks=Math.max(maxBlocks,blocks.length)
   assert(blocks.length<=7)
   for(let j=i;j<=i+3;j++)assert(blocks.some(b=>b.userData.street===j))
-  assert(scene.children.find(m=>m.material?.isShaderMaterial).position.y<route.road(z+300))
+  assert(scene.getObjectByName("Ocean").position.y<route.road(z+300))
   let size=0
   for(const group of blocks)group.traverse(o=>{
    if(!o.isMesh)return

@@ -4,8 +4,8 @@ import {clamp,edge} from './ride.js'
 export function view(T,canvas,actorData=globalThis.soraGLB){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
- const {skyMap,update,animateCity,collar}=buildWorld(T,scene)
- scene.add(new T.HemisphereLight(0xfffaf1,0x98afff,1.84))
+ const {lighting,skyMap,update,animateCity,collar}=buildWorld(T,scene)
+ const ambient=new T.HemisphereLight(0xfffaf1,0x98afff,1.84);scene.add(ambient)
  const sunlight=new T.DirectionalLight(0xffdfbb,2.14);sunlight.position.set(5,7,3);scene.add(sunlight)
  const group=parent=>{const g=new T.Group();parent.add(g);return g}
  const {rider,body,head,deck,spine,skirt,windLocks,wheels,bob,bow,sides,materials:mats}=readActor(T,actorData)
@@ -114,6 +114,55 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  for(let i of [-1,1]){
   box(marker,0xffdb33,i*.16,0,0,.42,.095,.106).rotation.z=i*.57
  }
+ // Keep a short world-space history per wheel, including aerial board rotations.
+ const halo=document.createElement('canvas');halo.width=halo.height=64
+ const ctx=halo.getContext('2d'),fade=ctx.createRadialGradient(32,32,0,32,32,32)
+ fade.addColorStop(0,'#fff');fade.addColorStop(.17,'#ffffffec');fade.addColorStop(.48,'#ffffff48');fade.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=fade;ctx.fillRect(0,0,64,64)
+ const glowMap=new T.CanvasTexture(halo)
+ const blend={transparent:true,blending:T.AdditiveBlending,depthWrite:false}
+ const trails=wheels.map((wheel,i)=>{
+  const glow=new T.Sprite(new T.SpriteMaterial({...blend,map:glowMap,color:i%2?0xff68ea:0x3bffff}))
+  scene.add(glow)
+  const geo=new T.BufferGeometry(),indices=[]
+  for(let j=0;j<31;j++){const k=j*2;indices.push(k,k+1,k+2,k+2,k+1,k+3)}
+  geo.setIndex(indices)
+  for(const key of ['position','color'])geo.setAttribute(key,new T.BufferAttribute(new Float32Array(192),3))
+  const band=new T.Mesh(geo,new T.MeshBasicMaterial({...blend,side:T.DoubleSide,vertexColors:true}))
+  const dust=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({...blend,map:glowMap,size:.135,vertexColors:true}))
+  for(const key of ['position','color'])dust.geometry.setAttribute(key,new T.BufferAttribute(new Float32Array(96),3))
+  band.frustumCulled=dust.frustumCulled=false;scene.add(band,dust)
+  return {wheel,glow,band,dust,history:[]}
+ })
+ function wheelLight(g,dt,level){
+  const intensity=level*clamp(g.v/10,0,1)
+  rider.updateMatrixWorld(true)
+  trails.forEach(({wheel,glow,band,dust,history},i)=>{
+   if(dt>1||!intensity)history.length=0
+   glow.visible=band.visible=dust.visible=intensity>.002
+   if(!glow.visible)return
+   wheel.getWorldPosition(glow.position)
+   glow.scale.setScalar(.43+.09*g.impulse);glow.material.opacity=intensity
+   if(dt>0)history.unshift({p:glow.position.clone(),t:g.time})
+   while(history.length>32||history.length&&g.time-history.at(-1).t>.24)history.pop()
+   const strip=band.geometry,points=dust.geometry,sign=i%2?1:-1
+   const {position,color}=strip.attributes
+   history.forEach(({p,t},j)=>{
+    const u=(g.time-t)/.24
+    const distance=p.distanceTo(glow.position)
+    const f=(1-u)*intensity*clamp((3.25-distance)/1.55,0,1),w=.071*f
+    const a=i*1.7+u*4+g.time*3.1,rand=Math.sin(t*341+i)
+    const x=p.x+sign*u*.73,y=p.y+.033+.09*u*Math.sin(a),z=p.z
+    const c=new T.Color().setHSL(.5+.34*u+.07*Math.sin(a),1,.6).multiplyScalar(f)
+    position.setXYZ(j*2,x-w,y-w*.5,z);position.setXYZ(j*2+1,x+w,y+w*.5,z)
+    for(let k=0;k<2;k++)color.setXYZ(j*2+k,c.r,c.g,c.b)
+    points.attributes.position.setXYZ(j,x+rand*u*.41,y+u*(.57+.48*Math.cos(t*171)),z+rand*.19)
+    points.attributes.color.setXYZ(j,c.r+.35*f,c.g+.46*f,c.b+.35*f)
+   })
+   strip.setDrawRange(0,Math.max(0,history.length-1)*6);points.setDrawRange(0,history.length)
+   for(const geo of [strip,points])geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true
+  })
+ }
  function draw(g,t){
   const road=z=>g.route.height(z,g.coast),floor=z=>road(z)+(z<edge?2.8:0)
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
@@ -124,8 +173,10 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    p.x=f.x;p.z=f.z
    o.rotateOnWorldAxis(up,-f.angle)
   }
+  const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
+  lighting(light)
   const a=g.action,speed=g.v/20,dir=g.lean,slide=g.skid,gr=g.grind
-  const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*Math.max(0,g.y)))/14
+  const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*lift))/14
   const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',flip=['flip','heel'].includes(a?.type)
   const u=g.stroke
   const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
@@ -139,7 +190,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const rig=cameraRig,dt=rig.route!==g.route||Math.abs(rig.z-g.z)>6?2:Math.max(0,Math.min(.1,g.time-rig.time))
   const damp=(field,value,hz)=>rig[field]+=(value-rig[field])*(1-Math.exp(-hz*dt))
   const rail=damp('rail',gr?1:0,15)
-  const flight=damp('flight',g.air?clamp((g.y-.3)*.83,0,1):0,12)
+  const flight=damp('flight',g.air?clamp((lift-.3)*.83,0,1):0,12)
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)
   const bend=clamp(.08+.19*forward+.115*speed+.31*tuck+.092*rail+.072*flight+.105*Math.abs(dir)+g.land*.86+slide*.29+arc*(grab?.49:.28)+g.brake*.1,0,.65)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
@@ -161,7 +212,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   rider.position.set(x,y+.028,-g.z)
   rider.rotation.order='YXZ'
   const spinAngle=spin?phase*phase*(3-2*phase)*Math.PI*2*(a.turns??1):0
-  const slope=Math.atan((road(g.z+1)-road(g.z-1))*.5)
+  const rampPitch=g.roof&&!g.air&&g.z%1280<703?g.route.roof(g.z+1)-g.route.roof(g.z-1):0
+  const slope=Math.atan((road(g.z+1)-road(g.z-1)+rampPitch)*.5)
   rider.rotation.set(slope*Math.cos(yaw)+arc*.1,yaw+(a?.turns===.5?0:spinAngle),-dir*.09-tilt*.78+slope*Math.sin(yaw))
   place(rider)
   deck.rotation.z=flip?ease(phase)*Math.PI*2*(a.type==='flip'?1:-1):0
@@ -224,7 +276,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    link(l.upper,shoulder,elbow);link(l.arm,elbow,hand);link(l.cuff,hand,hand.clone().lerp(elbow,.19))
   }
   shade.rotation.set(-Math.PI/2+slope,0,0)
-  shade.position.set(x-.14,ground+.059,-g.z+.06);shade.scale.set(.48,.95,1);shade.material.opacity=.46/(1+g.y*.34)
+  shade.position.set(x-.14,ground+g.roof+.059,-g.z+.06);shade.scale.set(.48,.95,1);shade.material.opacity=.46/(1+lift*.34)
   place(shade)
   sparks.forEach((s,i)=>{
    s.visible=!!(gr||slide>.09||g.land>.08||g.scrape)
@@ -239,7 +291,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    if(!g.air&&!gr&&g.v>1&&Math.abs(markAt-g.z)>.19){
     markAt=g.z
     const m=marks.shift()
-    m.position.set(x,ground+.03,-g.z);m.rotation.set(slope,yaw,0,'YXZ')
+    m.position.set(x,ground+g.roof+.03,-g.z);m.rotation.set(slope,yaw,0,'YXZ')
     place(m);m.visible=true;m.userData.birth=t;marks.push(m)
    }
   }
@@ -260,9 +312,11 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const preview=clamp((g.route.map(g.z+10).angle-world.angle)*.39,-.19,.19)*(1-safe)
   const yawCam=damp('yaw',turn+g.turn*.24+curve*.068+preview,8.7)+orbit
   const back=5.64-1.46*ease(speed/1.15)+.57*flight+.36*Math.abs(dir)+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
-  const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+g.y*.52,16)
-  const shock=.072*Math.sin(g.land*26)*g.land/.32
-  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1-speed*.46-.17*flight+(-slope-.115)*back+shock-.16*slide+.18*rail,-g.z+Math.cos(yawCam)*back)
+  const high=g.coast&&g.z%1280>=675&&g.z%1280<785
+  const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+(high?g.y*.92:g.y*.52),high?10:16)
+  const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-745)/14))*ease((g.y-2)/2):0
+  const shock=(high?.039:.072)*Math.sin(g.land*26)*g.land/.32
+  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1+1.32*rooftop-speed*.46-.17*flight+(-slope+rampPitch*.48-.115)*back+shock-.16*slide+.18*rail,-g.z+Math.cos(yawCam)*back)
   if(safe){
    const follow=center(g.z-back)+g.x+1.38
    camera.position.x+=(follow-camera.position.x)*safe
@@ -284,13 +338,17 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
   boom.x=world.x+dx*Math.cos(world.angle)-dz*Math.sin(world.angle)
   boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
-  camera.lookAt(aim.x,base+1.29-.072*speed+.26*g.y-.095*slide,aim.z)
+  camera.lookAt(aim.x,base+1.29-.14*rooftop-.072*speed+(high?.06*g.y:.26*g.y)-.095*slide,aim.z)
   camera.rotateZ(damp('roll',clamp((-dir*.23-curve*.15)*(1-slide)-slide*.263*g.side,-.29,.29),8))
   camera.aspect=aspect;camera.fov=damp('zoom',50+speed*11.8+slide*1.5+g.impulse*1.42+forward,6);camera.updateProjectionMatrix()
+  wheelLight(g,dt,light.dusk)
   rig.time=g.time;rig.z=g.z;rig.route=g.route
   skyMap.repeat.set(.84,.59);skyMap.offset.set(.08-.04*Math.cos(world.angle)+turn*.051+.012*Math.sin(t*.023),.016)
   const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
-  sunlight.intensity=2.14*damp('sun',shadeFactor,7)
+  ambient.intensity=1.84-.48*light.dusk-.57*light.night
+  ambient.color.set(0xfffaf1).lerp(new T.Color(0x94acff),light.night)
+  sunlight.color.set(0xffdfbb).lerp(new T.Color(0xff9d69),light.dusk).lerp(new T.Color(0x90bfff),light.night)
+  sunlight.intensity=(2.14-.25*light.dusk-1.17*light.night)*damp('sun',shadeFactor,7)
   sunlight.target.position.set(aim.x,ground,aim.z)
   sunlight.position.set(aim.x+13,ground+22,aim.z+4)
   renderer.render(scene,camera)
