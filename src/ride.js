@@ -313,6 +313,11 @@ export class Ride{
  }
  lock(){this.bank+=this.combo;this.combo=this.count=0}
  enterRail(info){
+  // Absorb a descending catch through the legs, with the deck supported by the bar.
+  if(info.entry!=null&&this.air&&this.vy<0){
+   this.impact=this.land=clamp(.09-this.vy*.015,.11,.22)
+   if(info.z%period===605)info.sideCatch=this.y<.74
+  }
   this.crossWall=0;this.grind=info
   if(info.type!=='wall')Object.assign(info,{style:'board',held:0,done:new Set()})
   this.stroke=this.impulse=this.balanceTime=0
@@ -506,7 +511,7 @@ export class Ride{
   this.prevDir=dir
   const slip=clamp(bend*this.v*.265,-.149,.149)
   const angle=carving?dir*.154-slip:dir*(.58-.009*this.v+clamp((this.steerTime-.16)*.56,0,.32))*(this.slide?1.32:1)
-  const carry=this.crossWall&&this.air?-this.crossWall*clamp(5.65/this.v,.22,.46):this.pivotTime?this.side*.345:0
+  const carry=this.crossWall&&this.air?-this.crossWall*clamp(5.65/this.v,.22,.46):this.pivotTime?this.side*.345*clamp(this.pivotTime/.105,0,1):0
   const desired=this.grind?0:dir?angle:carry||Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
   const pull=this.coast&&!this.air&&!dir&&station>517&&station<587?this.route.park(old,this.x+.1)-this.route.park(old,this.x-.1):0
   this.turn=smooth(this.turn,desired-.78*pull,this.air?9.8:carving&&dir*this.turn<0?17:dir?12.8:8.7)
@@ -515,7 +520,9 @@ export class Ride{
   this.x+=this.vx*dt
   if(this.grind){
    const r=this.grind
-   this.x=smooth(this.x+target-this.route.railX(r,old),target,19)
+   // A low catch first lifts clear of the rail, then moves across the cap.
+   if(!r.sideCatch||this.y>=.74)
+    this.x=smooth(this.x+target-this.route.railX(r,old),target,r.sideCatch?21:19)
   }
   // Keep the board on the street side even during an early dismount.
   if(!this.coast&&this.spots.some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
@@ -586,7 +593,11 @@ export class Ride{
      this.say(railNames[g.style],'',.42)
     }
    }
-   if(g.entry!=null)this.y=smooth(this.y,g.type==='wall'?1.38:g.h??.78,22)
+   if(g.entry!=null){
+    const goal=g.type==='wall'?1.38:g.h??.78
+    const dy=smooth(this.y,goal,22)-this.y
+    this.y+=g.sideCatch?clamp(dy,-7*dt,7*dt):dy
+   }
    else this.y=g.type==='wall'?f*1.38:.78*clamp((this.z-g.z+2)/2,0,1)
    if(this.z>g.z+g.len+(g.stair?0:this.v*.17)){
     this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',1)

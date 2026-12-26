@@ -76,3 +76,17 @@ for(const side of [-1,1])for(const z of [528,556]){
   }
  })
 }
+
+test('late park rail catch eases up from the side and never teleports the board',()=>{
+ const g=new Ride(3101)
+ Object.assign(g,{z:607,x:.99,y:.49,v:19,vy:-5,coast:true,idx:9,manualLine:true,air:true,action:{type:'jump',t:.56,duration:.42}})
+ g.press('w');g.press('k')
+ assert(g.grind&&g.land>0&&g.y===.49)
+ for(let i=0;i<36;i++){
+  const [x,y]=[g.x,g.y]
+  g.step(1/120)
+  assert(Math.abs(g.y-y)<=.065&&Math.abs(g.x-x)<.095)
+  if(g.y<.74)assert(Math.abs(g.x-1.45)>.39)
+ }
+ assert(Math.abs(g.x-1.45)<.02&&Math.abs(g.y-.78)<.01)
+})

@@ -67,6 +67,14 @@ test('weighted jacket, scarf and framing through both halfpipe transfers',()=>{
    g.press('w');g.step(1/120);app.draw(g,g.time)
    const blouse=scene.getObjectByName('SailorBlouse')
    assert(blouse.isSkinnedMesh&&scene.getObjectByName('SeaBreeze'))
+   for(const part of ['L','R']){
+    const panel=scene.getObjectByName(part+'_Skort')
+    assert.equal(panel.parent.name,part+'_thigh')
+    for(const bone of ['thigh','upper'])assert.equal(scene.getObjectByName(part+'_'+bone+'.Flex').visible,false)
+    // The pleated shell stops above the exposed leg, even when the thigh rotates.
+    const a=panel.children[0].geometry.attributes.position
+    for(let v=0;v<a.count;v++)assert(a.getY(v)<.265)
+   }
    const weights=blouse.geometry.attributes.skinWeight
    assert.equal(weights.count,2624)
    for(let i=0;i<weights.count;i++)assert(Math.abs(weights.getX(i)+weights.getY(i)-1)<1e-6)
