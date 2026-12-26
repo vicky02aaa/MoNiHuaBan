@@ -60,7 +60,16 @@ export function makeRoute(seed){
   const car={z:start+59+((h>>>24)%9),x:(x>0?-1:1)*(3.08+((h>>>11)%5)*.12)}
   return {spots:[trick],cars:[car],area,label}
  }
- return {seed,center,road,floor,section,label:z=>styles[district(Math.floor(z/blockSize))]}
+ function landmark(z){
+  const n=Math.floor(z/blockSize),area=district(n)
+  if(n<1)return ''
+  if(area===0)return 'bridge'
+  if(area===1)return n%2?'tunnel':'mountain'
+  if(area===3)return 'crossing'
+  return ''
+ }
+ const names={bridge:'晴海大桥',mountain:'山樱坡道',tunnel:'白石隧道',crossing:'电车道口'}
+ return {seed,center,road,floor,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -72,7 +81,7 @@ export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0){
   this.route=makeRoute(seed)
   this.distance=0
-  this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0;this.stance=0
+  this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
   this.nextBlock=8
@@ -220,7 +229,6 @@ export class Ride{
    if(old<edge&&this.z>=edge)this.y+=2.8
    this.vy-=14*dt;this.y+=this.vy*dt
    if(this.y<=0&&this.vy<=0){
-    if(a.type==='spin')this.stance=1-this.stance
     this.land=clamp(.12-this.vy*.019,.17,.32)
     this.y=this.vy=0;this.air=false
     if(a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8){this.crash('转体未完成 · 提早出招');return}

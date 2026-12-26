@@ -103,9 +103,9 @@ export function buildWorld(T,scene){
  function tree(x,y,z,pink){
   pipe(x,y+2,z,.29,4.2,0x85604a)
   box(x+.36,y+2.77,z,.19,1.87,.19,0x704452,0,0,-.45)
-  for(let j=0;j<10;j++){
+  for(let j=0;j<19;j++){
    const a=j*2.4,l=rnd()*1.46
-   orb(x+Math.cos(a)*l,y+4.9-l+rnd()*.81,z+Math.sin(a)*l,2.35,1.9,2.65,
+   orb(x+Math.cos(a)*l,y+4.9-l+rnd()*.81,z+Math.sin(a)*l,1.92,1.51,2.23,
     pink?pick([0xff9ab8,0xffcee1,0xffadb9]):pick([0x6eb84c,0x62bf70,0x9fd850,0x399960]))
   }
  }
@@ -113,6 +113,12 @@ export function buildWorld(T,scene){
   const x=center(z)+side*(10.5+rnd()*1.6),y=road(z),w=7,h=5.4+Math.floor(3*rnd())*2.6
   const color=pick([0xffedcf,0xffc78c,0xaadbd6,0xffecbd,0xffad97,0xfff4ed]),roof=pick([0x275e7f,0x437191,0xcd5644])
   box(x,y+h*.5-3,z,w,h+6,9.65,color)
+  box(x,y+.22,z,w+.05,.46,9.73,0x75858e)
+  for(let j of [-1,1]){
+   box(x+j*3.29,y+h*.5,z-4.87,.16,h,.17,white)
+   pipe(x+3.42*j,y+h*.5,z-4.98,.088,h,metal)
+  }
+  box(x,y+h-.21,z,w+.22,.19,9.92,0x6c7a95)
   box(x,y+h,z,w+.58,.28,10.25,roof)
   if(i%3===1){
    for(let r of [-1,1])box(x+r*1.86,y+h+.65,z,4.2,.22,10.24,roof,0,0,-r*.36)
@@ -122,6 +128,8 @@ export function buildWorld(T,scene){
     const b=x-side*3.53
     box(b,y+k+.37,z+j*2.92,.14,1.77,2.3,white)
     box(b-side*.08,y+k+.37,z+j*2.92,.12,1.57,2.14,glass)
+    box(b-side*.144,y+k+.88,z+j*2.92,.04,.38,2.14,0x214167)
+    box(b-side*.15,y+k+.64,z+j*2.92,.07,.063,2.16,white)
     box(b-side*.15,y+k+.37,z+j*2.92,.07,1.6,.065,white)
     box(b-side*.21,y+k+1.28,z+j*2.92,.62,.15,2.54,roof)
     if(k>1&&i%3===0){
@@ -132,10 +140,20 @@ export function buildWorld(T,scene){
    for(let j=-1;j<=1;j++){
     box(x+j*2.1,y+k+.35,z-4.85,1.63,1.54,.1,white)
     box(x+j*2.1,y+k+.35,z-4.93,1.46,1.33,.07,glass)
+    box(x+j*2.1,y+k+.69,z-4.98,1.46,.53,.04,0x295075)
+    box(x+j*2.1,y+k+.35,z-5.01,.062,1.41,.046,white)
     box(x+j*2.1,y+k+1.18,z-5,1.85,.12,.35,roof)
    }
   }
   if(i%2===0||target.userData.shopping){
+   const front=x-side*3.81
+   box(front,y+1.12,z,.23,2.28,2.13,ink)
+   for(let m of [-1,1]){
+    box(front-.15*side,y+1.16,z+.47*m,.065,2.05,.88,0x2b6573)
+    box(front-.2*side,y+1.15,z+.14*m,.052,.61,.036,white)
+    box(front-.18*side,y+.65,z+2.1*m,.68,.34,1.35,0x98654b)
+    for(let k=-1;k<=1;k++)orb(front-.18*side,y+1,z+2.1*m+.38*k,.71,.62,.58,0x76ad48)
+   }
    let clr=pick([0xff6348,0x13aaa7,0xf7a02b])
    for(let j=0;j<13;j++)box(x-side*4.2,y+2.65,z+(j-6)*.52,1.75,.23,.53,j%2?white:clr,0,0,side*.28)
    sign(x-side*4.92,y+4,z-3.2,2.5,.68,pick(['喫茶 潮風','サイダー','海 の 家','波乗り','青空商店','ラムネ']),pick(['#e44d38','#007f93','#156695']))
@@ -149,7 +167,9 @@ export function buildWorld(T,scene){
  }
  function* buildBlock(route,n){
   const start=n*blockSize,end=start+blockSize
-  const {spots,cars,area,label}=route.section(n)
+  const {spots,cars,area}=route.section(n)
+  const region=route.landmark(start),label=route.label(start)
+  const bridge=region==='bridge',tunnel=region==='tunnel',mountain=region==='mountain',crossing=region==='crossing'
   seed=mixSeed(route.seed,n+812)
   target=new T.Group()
   target.userData.street=n
@@ -158,7 +178,58 @@ export function buildWorld(T,scene){
   target.position.set(0,road(start),-start)
   for(let z=n===0?-16:start;z<end;z+=2){
    path(0,-2.55,z,17,5,2.012,0x687389)
-   path(0,-.046,z,9.6,.092,2.01,0x63738a)
+   path(0,-.046,z,9.6,.092,2.01,tunnel?0x323f55:0x536680)
+   const local=z-start
+   if(bridge){
+    for(const r of [-1,1]){
+     const tower=local%40===8
+     const cable=3.1+8.7*((local+12)%40/20-1)**2
+     path(r*5.63,.41,z,.34,.82,2.03,0xe34638)
+     path(r*5.63,cable*.5,z,.063,cable,.072,white)
+     const dy=17.4*((local+12)%40-20)/400
+     shape(cube,r*5.63,cable,z,.2,.24,2.06*Math.hypot(1,dy),0xf44c36,Math.atan(dy),0,0,true)
+     if(tower){
+      path(r*5.63,5,z,.85,15,1.24,0xed4733)
+      path(r*5.63,12.65,z,.42,.34,.4,0xffed88)
+     }
+    }
+    if(local%40===8){
+     path(0,11.36,z,11.7,1.09,1.26,0xdf3c33)
+     path(0,8.86,z,11.7,.62,1.04,0xf8583f)
+    }
+   }
+   if(tunnel){
+    const rib=local%10===0
+    path(0,7.33,z,12.4,.62,2.03,0x414c62)
+    for(const r of [-1,1]){
+     path(r*5.96,2.84,z,.55,6.2,2.03,0x46546c)
+     path(r*5.7,1.16,z,.12,.21,2.04,0xffaf33)
+     path(r*5.09,6.37,z,2.8,.51,2.04,0x718698,-r*.78)
+     if(rib){
+      path(r*5.61,2.83,z,.26,5.89,.32,0xbcc4c7)
+      path(r*3.7,6.89,z,.34,.22,1.87,0xfff8ac)
+      path(r*5.34,1.72,z,.18,.66,.24,0x58fff3)
+     }
+    }
+   }
+   if(mountain&&z%6===0){
+    orb(center(z)-15,road(z)+2,z,16,19+(z%7),16,0x609a70)
+    tree(center(z)+6.3,road(z),z,true)
+   }
+   if(crossing&&local===42){
+    for(const r of [-1,1]){
+     for(let k=0;k<12;k++)path(r*5.08,.36+k*.31,z,.17,.32,.17,k%2?ink:0xffcd29)
+     path(r*5.08,3.86,z,1.96,.22,.22,0xffc427,.74)
+     path(r*5.08,3.86,z,1.96,.22,.22,0xffc427,-.74)
+     path(r*5.08,2.84,z,1.11,.52,.28,ink)
+     for(let l of [-1,1])path(r*5.08+l*.28,2.84,z-.16,.26,.28,.07,l===r?0xff3e32:0x722234)
+     path(0,.032,z+r*.74,9.4,.045,.16,0x263949)
+    }
+   }
+   if(z%8===0&&!tunnel&&!bridge){
+    const r=z%16===0?1:-1
+    for(let m=0;m<4;m++)path(r*(4.33-m*.37),.014,z+m*.29,1.74-m*.3,.009,2.4-m*.31,0x455772)
+   }
    for(let r of [-1,1]){
     path(r*5.98,.05,z,2.56,.17,2.01,0xd9cdc0)
     path(r*4.32,.009,z,.12,.017,2.01,white)
@@ -186,14 +257,14 @@ export function buildWorld(T,scene){
     path(6.13,1.33,z,.15,.12,4.05,white)
     path(6.13,.7,z,.09,.07,4.05,white)
    }
-   if(z%10===0){
+   if(!bridge&&!tunnel&&z%10===0){
     if(area!==0||z%30===0)house(-1,z,Math.abs(z/10))
     else tree(center(z)-7.1,road(z),z,z%40===0)
     if(area===2||area===1&&z%30!==0)house(1,z,z/10)
     if(z%20===0)tree(center(z)-5.9,road(z),z,z%60===0)
     if(z%40===0&&z>0)tree(center(z)+5.87,road(z),z,z%80===0)
    }
-   if(z%4===0){
+   if(!bridge&&!tunnel&&z%4===0){
     let r=z%12===0?1:-1
     for(let j=0;j<4;j++){
      let k=z+j*.9,x=center(k)+r*5.42
@@ -201,7 +272,7 @@ export function buildWorld(T,scene){
      orb(x,road(k)+.76,k,.81,.66,.86,pick([0xff9aa0,0x97a5fc,0xffdf60,0xffddf6]))
     }
    }
-   if(z%20===0){
+   if(!bridge&&!tunnel&&z%20===0){
     let a=center(z)-5.25,y=road(z)
     pipe(a,y+4.3,z,.21,8.8,0x626276)
     for(let h of [7.4,8.2])box(a,y+h,z,2.23,.14,.17,metal)
@@ -236,6 +307,16 @@ export function buildWorld(T,scene){
     for(let k of [-1,1])path(x+r*.84,.29,z+k*1.2,.28,.57,.57,ink)
    }
    path(x,.49,z-1.95,.53,.23,.08,white)
+   path(x,.24,z-1.97,1.78,.13,.09,ink)
+   path(x,.79,z-1.96,.46,.05,.06,metal)
+   for(const r of [-1,1]){
+    path(x+r*.81,1.16,z-.12,.11,.69,.12,color)
+    path(x+r*.94,1.03,z+.88,.26,.14,.23,color)
+    for(let k of [-1,1]){
+     const b=z+1.2*k
+     for(let d of [.28,.163])shape(rod,x+r*(d>.2?.9:.945),.32,b,d*2,.151,d*2,d>.2?ink:0xc2ccd7,0,0,Math.PI/2,true)
+    }
+   }
   }
   for(const s of spots){
    if(s.len){
@@ -266,13 +347,13 @@ export function buildWorld(T,scene){
    for(let j=-8;j<=8;j++)for(let k=0;k<2;k++)path(j*.53,.027,z+k*.52,.53,.04,.52,(j+k)%2?white:ink)
   }
   // Commuter railway on a viaduct above the water.
-  for(let z=n===0?-14:start;z<end;z+=2){
+  if(!bridge&&!tunnel)for(let z=n===0?-14:start;z<end;z+=2){
    path(10,-1.83,z,4,.56,2.04,0x80959d)
    for(let r of [-1,1])path(10+r*.76,-1.5,z,.12,.14,2.04,metal)
    if(z%12===0)path(10,-17,z,1.85,30,1.9,0x6d869b)
    if(z%40===0)flush()
   }
-  if(area===3||n===0||area===0&&n%2===1){
+  if(area===3||n===0){
    const f=start+15+Math.floor(rnd()*19)
    for(let i=0;i<3;i++){
     let z=f+i*12

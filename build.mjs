@@ -10,3 +10,5 @@ const T=await import(mod);URL.revokeObjectURL(mod);URL.revokeObjectURL(ref);`
 const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").textContent="无法启动，请使用支持 WebGL 2 的桌面浏览器并启用硬件加速。\\n"+e.message;console.error(e);window.captureError?.(String(e.stack))}').replaceAll('</script','<\\/script')
 const html=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾速滑行.html',html)
+
+write('dist/疾速滑行-v2.0-实时演示.html',html.replace('<title>','<title>实时演示 · '))

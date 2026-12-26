@@ -20,10 +20,22 @@ export function overlay(canvas){
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H)
   const scale=Math.min(W/1060,H/720),w=W/scale,h=H/scale,mid=w*.5
   c.scale(scale,scale)
+  if(g.v>13&&!g.paused){
+   c.save()
+   c.strokeStyle='rgba(225,249,255,'+Math.min(.42,(g.v-13)*.046)+')'
+   for(let i=0;i<32;i++){
+    let a=i*2.399,k=(t*1.57+i*.631)%1
+    const dx=w*.58*Math.cos(a),dy=h*.68*Math.sin(a)
+    c.lineWidth=.7+1.1*k;c.beginPath()
+    c.moveTo(mid+dx*(.7+k*.28),h*.43+dy*(.7+k*.28))
+    c.lineTo(mid+dx*(.74+k*.38),h*.43+dy*(.74+k*.38));c.stroke()
+   }
+   c.restore()
+  }
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#0b356654');dark.addColorStop(1,'#0b356600')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('潮 见 坂   /   ENDLESS',91,43,16,light,'left',true,true)
+  text('潮 见 坂   /   2.0',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -56,7 +68,7 @@ export function overlay(canvas){
   }else{
    const q=g.prompt()
    if(q){
-    let x=mid+222,y=h*.46,k=q.key.split('').map(a=>a===' '?'空格':a.toUpperCase()).join(' + ')
+    let x=mid+230,y=h*.46,k=q.key.split('').map(a=>a===' '?'空格':a.toUpperCase()).join(' + ')
     round(x,y,48,'#0d2547ec')
     c.strokeStyle='#ffffffaa';c.lineWidth=2;c.beginPath();c.arc(x,y,48,0,7);c.stroke()
     c.strokeStyle=q.delta<.3?gold:mint;c.lineWidth=5;c.beginPath();c.arc(x,y,48+q.delta*24,0,7);c.stroke()

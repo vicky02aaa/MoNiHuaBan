@@ -5,8 +5,8 @@ import {Ride} from '../src/ride.js'
 const src=readFileSync('src/main.js','utf8')
 function simulate(){
  const events={},g=new Ride()
- new Function('game','addEventListener','window',src.slice(src.indexOf('const arrows='),src.indexOf('function paint')))(
-  g,(ev,fn)=>events[ev]=fn,{})
+ new Function('game','addEventListener','window','demo',src.slice(src.indexOf('const arrows='),src.indexOf('function paint')))(
+  g,(ev,fn)=>events[ev]=fn,{},false)
  const key=(key,up=false,ctrlKey=false)=>events[up?'keyup':'keydown']({key,ctrlKey,preventDefault(){}})
  return {g,key,events}
 }

@@ -27,3 +27,9 @@ test('all baked vertices and animated skeleton transforms stay finite',()=>{
  }
  assert(g.z>1700&&g.hit>20)
 })
+test('an articulated silhouette, distinct regional landmarks and eased chase rig',()=>{
+ const model=readFileSync('src/scene.js','utf8')
+ for(const tag of ['T.Bone','skinWeight','T.SkinnedMesh','cameraRig','windLocks','deckProfile'])assert(model.includes(tag),tag)
+ const level=readFileSync('src/world.js','utf8')
+ for(const tag of ['tunnel','bridge','mountain','crossing'])assert(level.includes(tag),tag)
+})

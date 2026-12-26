@@ -3,7 +3,8 @@ import {Ride} from './ride.js'
 import {view} from './scene.js'
 import {overlay} from './hud.js'
 const sea=document.getElementById('sea'),hud=document.getElementById('hud')
-const game=new Ride(),render=view(T,sea),ui=overlay(hud)
+const demo=location.hash==='#demo'||document.title.includes('实时演示')
+const game=new Ride(demo?3101:undefined),render=view(T,sea),ui=overlay(hud)
 let best=0
 try{best=Number(localStorage.getItem('shiomi.endless.best'))||0}catch{}
 function resize(){
@@ -19,6 +20,7 @@ for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
  if(!['w','s','a','d','j','k',' ','escape','backspace'].includes(k))return
  e.preventDefault()
  if(e.repeat)return
+ if(demo&&k==='backspace'){Object.assign(game,new Ride(3101));return}
  if(ev==='keydown')game.press(k);else game.release(k)
 })
 addEventListener('blur',()=>{game.keys.clear();if(game.started&&!window.renderTest)game.pause()})
@@ -29,11 +31,31 @@ function paint(time){
  }
  render.draw(game,time);ui(game,time,best)
 }
-let prev=performance.now(),budget=0
+let prev=performance.now(),budget=0,frames=0,fps=0,origin=prev
+
+function playDemo(){
+ if(game.paused)return
+ if(!game.keys.has('w'))game.press('w')
+ const q=game.prompt()
+ if(q&&q.delta<.045){
+  for(const k of q.key)game.press(k)
+  for(const k of q.key)game.release(k)
+ }
+}
 function loop(now){
  budget+=Math.min(.1,(now-prev)/1000);prev=now
- while(budget>=1/120){game.step(1/120);budget-=1/120}
- paint(game.started?game.time:now/1000);requestAnimationFrame(loop)
+ while(budget>=1/120){if(demo)playDemo();game.step(1/120);budget-=1/120}
+ paint(game.started?game.time:now/1000)
+ if(demo){
+  frames++
+  if(now-origin>=500){fps=Math.round(frames*1000/(now-origin));origin=now;frames=0}
+  const c=hud.getContext('2d')
+  c.save();c.setTransform(1,0,0,1,0,0)
+  const scale=hud.height/720;c.scale(scale,scale)
+  c.fillStyle='#102641';c.fillRect(20,675,244,29)
+  c.fillStyle='#60ffe5';c.font='bold 15px Microsoft YaHei';c.fillText('实时演示    '+fps+' FPS    ·    自动按键',34,695);c.restore()
+ }
+ requestAnimationFrame(loop)
 }
 paint(0);document.getElementById('loading').hidden=true
 if(window.renderTest)await window.renderTest.start({game,paint,sea,hud})
