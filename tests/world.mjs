@@ -16,7 +16,7 @@ test('all baked vertices and animated skeleton transforms stay finite',()=>{
   if(o.geometry.attributes.color)assert(o.geometry.attributes.color.array.every(Number.isFinite))
  }
  g.press('w')
- for(let i=0;i<6000&&!g.done;i++){
+ for(let i=0;i<12000;i++){
   let q=g.prompt();if(q&&q.delta<.08){for(let k of q.key)g.press(k);for(let k of q.key)g.release(k)}
   g.step(1/120)
   if(i%15===0){
@@ -25,5 +25,5 @@ test('all baked vertices and animated skeleton transforms stay finite',()=>{
    scene.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite)))
   }
  }
- assert(g.done)
+ assert(g.z>1700&&g.hit>20)
 })

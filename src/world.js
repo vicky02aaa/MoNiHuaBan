@@ -1,4 +1,4 @@
-import {center,road,edge,finish,spots,cars} from './ride.js'
+import {edge,blockSize,mixSeed} from './ride.js'
 // World coordinates use negative Z for downhill travel. Static geometry is baked into street blocks.
 export function buildWorld(T,scene){
  let seed=137
@@ -31,14 +31,16 @@ export function buildWorld(T,scene){
  const cache=new Map(),cube=new T.BoxGeometry(),ball=new T.IcosahedronGeometry(.5,0),rod=new T.CylinderGeometry(.5,.5,1,7)
  const m=new T.Matrix4(),t=new T.Vector3(),v=new T.Vector3(),n=new T.Vector3(),scale=new T.Vector3(),q=new T.Quaternion(),eu=new T.Euler()
  const sun=new T.Vector3(.53,.77,.36).normalize()
- let pos=[],cols=[]
+ const skyline=new T.Group()
+ scene.add(skyline)
+ let pos=[],cols=[],target=skyline,center,road
  function flush(fog=true){
   if(!pos.length)return
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('color',new T.Float32BufferAttribute(cols,3))
   const mat=fog?plain:plain.clone();mat.fog=fog
-  const mesh=new T.Mesh(g,mat);scene.add(mesh);pos=[];cols=[]
+  const mesh=new T.Mesh(g,mat);target.add(mesh);pos=[];cols=[]
  }
  function shape(geo,x,y,z,w,h,d,c,rx=0,ry=0,rz=0,warp=false,flat=false){
   m.compose(t.set(x,y,-z),q.setFromEuler(eu.set(rx,ry,rz)),scale.set(w,h,d))
@@ -49,7 +51,7 @@ export function buildWorld(T,scene){
    const b=idx?idx.getX(i):i
    v.fromBufferAttribute(position,b).applyMatrix4(m)
    if(warp){v.x+=center(-v.z);v.y+=road(-v.z)}
-   pos.push(v.x,v.y,v.z)
+   pos.push(v.x,v.y-target.position.y,v.z-target.position.z)
    n.fromBufferAttribute(normal,b).applyQuaternion(q)
    const dot=n.dot(sun),f=flat?1:(dot>.65?1.08:dot>.22?.94:dot>0?.79:.59)
    cols.push(col.r*f,col.g*(f+.025),col.b*(1-(1-f)*.44))
@@ -72,12 +74,12 @@ export function buildWorld(T,scene){
   }`}))
  sea.rotation.x=-Math.PI/2;sea.position.y=-79;scene.add(sea)
  for(let i=0;i<29;i++){
-  let x=-500+i*38,z=851+rnd()*91
+  let x=-500+i*38,z=448+rnd()*110
   orb(x,-84,z,160+rnd()*120,42+rnd()*96,155,pick([0x91bed6,0x73b2ca,0x90c6da]))
  }
- for(let i=0;i<14;i++)orb(147+rnd()*110,-86,i*61,113,rnd()*73+27,180,0x82c5cd)
+ for(let i=0;i<14;i++)orb(147+rnd()*110,-86,i*45,113,rnd()*73+27,180,0x82c5cd)
  for(let i=0;i<17;i++){
-  let x=15+rnd()*115,z=654+rnd()*116
+  let x=35+rnd()*105,z=90+rnd()*165
   box(x,-78.5,z,3,.7,7,0x294d72);box(x,-75,z,.12,7,.12,0xfffcde)
   shape(new T.ConeGeometry(1,1,3),x+1,-75,z,1.6,6,2.3,i%3?0xfffef5:0xff895e)
  }
@@ -95,7 +97,7 @@ export function buildWorld(T,scene){
    signs.set(id,new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
   }
   const mesh=new T.Mesh(new T.PlaneGeometry(width,height),signs.get(id))
-  mesh.position.set(x,y,-z);mesh.rotation.y=angle;scene.add(mesh)
+  mesh.position.set(x,y-target.position.y,-z-target.position.z);mesh.rotation.y=angle;target.add(mesh)
  }
  const white=0xfff6db,metal=0x426081,glass=0x4281a1,ink=0x273954
  function tree(x,y,z,pink){
@@ -133,7 +135,7 @@ export function buildWorld(T,scene){
     box(x+j*2.1,y+k+1.18,z-5,1.85,.12,.35,roof)
    }
   }
-  if(i%2===0){
+  if(i%2===0||target.userData.shopping){
    let clr=pick([0xff6348,0x13aaa7,0xf7a02b])
    for(let j=0;j<13;j++)box(x-side*4.2,y+2.65,z+(j-6)*.52,1.75,.23,.53,j%2?white:clr,0,0,side*.28)
    sign(x-side*4.92,y+4,z-3.2,2.5,.68,pick(['喫茶 潮風','サイダー','海 の 家','波乗り','青空商店','ラムネ']),pick(['#e44d38','#007f93','#156695']))
@@ -145,132 +147,187 @@ export function buildWorld(T,scene){
    for(let j=0;j<2;j++)for(let k=0;k<5;k++)box(a-side*.61,y+1.45+j*.4,z-2.44+k*.22,.06,.24,.12,pick([0x26b4ec,0xff763e,0x3477cc]))
   }
  }
- for(let z=-16;z<675;z+=2){
-  path(0,-2.55,z,17,5,2.012,0x687389)
-  path(0,-.046,z,9.6,.092,2.01,0x63738a)
-  for(let r of [-1,1]){
-   path(r*5.98,.05,z,2.56,.17,2.01,0xd9cdc0)
-   path(r*4.32,.009,z,.12,.017,2.01,white)
-   path(r*4.67,.067,z,.22,.16,1.984,0xf0e3c7)
-   if(z%6===0)path(r*.105,.01,z,.065,.022,1.95,0xffbe54)
-   if(z%10===0){
-    for(let j=0;j<4;j++)path(r*4.51,.024,z+j*.13,.19,.016,.058,metal)
-   }
-  }
-  if(z%32===0){
-   for(let j=-4;j<=4;j++)path(j*.91,.015,z,.5,.018,1.8,0xfff7dd)
-  }
-  if(z<edge){
-   path(0,2.62,z,10.35,.36,2.01,0xa1b7c5)
-   for(let i=-2;i<=2;i++)path(i*2,2.804,z,.025,.01,2,0x869caf)
-   path(0,2.805,z+1,10,.011,.02,0x829aaf)
+ function* buildBlock(route,n){
+  const start=n*blockSize,end=start+blockSize
+  const {spots,cars,area,label}=route.section(n)
+  seed=mixSeed(route.seed,n+812)
+  target=new T.Group()
+  target.userData.street=n
+  target.userData.shopping=area===2
+  // Keep float32 vertex data local even when the camera is kilometers from the start.
+  target.position.set(0,road(start),-start)
+  for(let z=n===0?-16:start;z<end;z+=2){
+   path(0,-2.55,z,17,5,2.012,0x687389)
+   path(0,-.046,z,9.6,.092,2.01,0x63738a)
    for(let r of [-1,1]){
-    path(4.7*r,3.3,z,.08,1.13,.08,0x275379)
-    for(let h of [3.32,3.83])path(4.7*r,h,z,.07,.06,2.03,0x275379)
-   }
-   if(z===12)path(0,2.83,z,9.7,.06,.22,0xffad3b)
-  }
-  if(z%4===0){
-   path(6.13,.74,z,.12,1.29,.12,white)
-   path(6.13,1.33,z,.15,.12,4.05,white)
-   path(6.13,.7,z,.09,.07,4.05,white)
-  }
-  if(z%10===0){
-   house(-1,z,Math.abs(z/10))
-   if(z>70&&z<156||z>230&&z<299||z>398&&z<465)house(1,z,z/10)
-   if(z%20===0)tree(center(z)-5.9,road(z),z,z%60===0)
-   if(z%40===0&&z>0)tree(center(z)+5.87,road(z),z,z%80===0)
-  }
-  if(z%4===0){
-   let r=z%12===0?1:-1
-   for(let j=0;j<4;j++){
-    let k=z+j*.9,x=center(k)+r*5.42
-    orb(x,road(k)+.4,k,1.22,.91,1.42,0x50ad66)
-    orb(x,road(k)+.76,k,.81,.66,.86,pick([0xff9aa0,0x97a5fc,0xffdf60,0xffddf6]))
-   }
-  }
-  if(z%20===0){
-   let a=center(z)-5.25,y=road(z)
-   pipe(a,y+4.3,z,.21,8.8,0x626276)
-   for(let h of [7.4,8.2])box(a,y+h,z,2.23,.14,.17,metal)
-   box(a+1,y+5.8,z,2.2,.09,.11,ink);box(a+2,y+5.72,z,.86,.14,.38,white)
-   for(let j=-1;j<=1;j++){
-    let last
-    for(let i=0;i<=7;i++){
-     const f=i/7,pt=new T.Vector3(a+j*.86+(center(z+20)-center(z))*f,y+8.49-.87*Math.sin(f*Math.PI)+(road(z+20)-y)*f,-z-20*f)
-     if(last){
-      const vec=pt.clone().sub(last),mid=pt.clone().lerp(last,.5)
-      let rot=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),vec.clone().normalize()))
-      box(mid.x,mid.y,-mid.z,.038,.038,vec.length()+.02,ink,rot.x,rot.y,rot.z)
-     }last=pt
+    path(r*5.98,.05,z,2.56,.17,2.01,0xd9cdc0)
+    path(r*4.32,.009,z,.12,.017,2.01,white)
+    path(r*4.67,.067,z,.22,.16,1.984,0xf0e3c7)
+    if(z%6===0)path(r*.105,.01,z,.065,.022,1.95,0xffbe54)
+    if(z%10===0){
+     for(let j=0;j<4;j++)path(r*4.51,.024,z+j*.13,.19,.016,.058,metal)
     }
    }
-   // Slanted shadows across the sidewalk and tarmac.
-   for(let j=0;j<44;j++)path(-4.7+j*.149,.022,z+j*.062,.178,.009,.14,0x4f607a)
-  }
-  if(z%40===0)flush()
- }
- flush()
- for(const [i,c] of cars.entries()){
-  const {x,z}=c,color=pick([0xf7784a,0xffcc42,0x299cae,0xf5f1df,0x3075be])
-  path(x,.1,z,1.93,.06,4.3,ink)
-  path(x,.58,z,1.84,.73,3.85,color)
-  path(x,1.08,z+.13,1.65,.79,2.54,ink)
-  path(x,1.15,z+.12,1.68,.53,2.46,glass)
-  path(x,1.5,z+.13,1.7,.12,2.6,color)
-  for(let r of [-1,1]){
-   path(x+r*.67,.68,z-1.95,.4,.24,.07,0xff3823)
-   for(let k of [-1,1])path(x+r*.84,.29,z+k*1.2,.28,.57,.57,ink)
-  }
-  path(x,.49,z-1.95,.53,.23,.08,white)
- }
- for(const s of spots){
-  if(s.len){
-   for(let i=0;i<s.len;i++){
-    let z=s.z+i+.5
-    if(s.type==='wall'){
-     path(-4.55,1.37,z,.42,2.8,1.03,0x2988bc)
-     path(-4.32,1.42,z,.05,.25,1.02,0xffe352)
-    }else{
-     if(s.type==='ledge')path(s.x,.35,z,.89,.7,1.02,0x90a0b2)
-     else if(i%3===0)path(s.x,.4,z,.14,.79,.15,ink)
-     path(s.x,.75,z,s.type==='rail'?.17:.92,.12,1.03,0xffac25)
+   if(z%32===0){
+    for(let j=-4;j<=4;j++)path(j*.91,.015,z,.5,.018,1.8,0xfff7dd)
+   }
+   if(z<edge){
+    path(0,2.62,z,10.35,.36,2.01,0xa1b7c5)
+    for(let i=-2;i<=2;i++)path(i*2,2.804,z,.025,.01,2,0x869caf)
+    path(0,2.805,z+1,10,.011,.02,0x829aaf)
+    for(let r of [-1,1]){
+     path(4.7*r,3.3,z,.08,1.13,.08,0x275379)
+     for(let h of [3.32,3.83])path(4.7*r,h,z,.07,.06,2.03,0x275379)
+    }
+    if(z===12)path(0,2.83,z,9.7,.06,.22,0xffad3b)
+   }
+   if(z%4===0){
+    path(6.13,.74,z,.12,1.29,.12,white)
+    path(6.13,1.33,z,.15,.12,4.05,white)
+    path(6.13,.7,z,.09,.07,4.05,white)
+   }
+   if(z%10===0){
+    if(area!==0||z%30===0)house(-1,z,Math.abs(z/10))
+    else tree(center(z)-7.1,road(z),z,z%40===0)
+    if(area===2||area===1&&z%30!==0)house(1,z,z/10)
+    if(z%20===0)tree(center(z)-5.9,road(z),z,z%60===0)
+    if(z%40===0&&z>0)tree(center(z)+5.87,road(z),z,z%80===0)
+   }
+   if(z%4===0){
+    let r=z%12===0?1:-1
+    for(let j=0;j<4;j++){
+     let k=z+j*.9,x=center(k)+r*5.42
+     orb(x,road(k)+.4,k,1.22,.91,1.42,0x50ad66)
+     orb(x,road(k)+.76,k,.81,.66,.86,pick([0xff9aa0,0x97a5fc,0xffdf60,0xffddf6]))
     }
    }
-  }
-  if(s.type==='spin'){
-   for(let k=0;k<20;k++)path(s.x,k*.018,s.z-4+k*.2,3.25,.036*k+.04,.21,k%5===0?0xfffcde:0xfb672e)
-  }
-  if(s.z>edge)for(let k=0;k<3;k++)for(let r of [-1,1]){
-   for(let j=0;j<5;j++)path(s.x+r*j*.145,.037,s.z-6-k*1.64-j*.125,.19,.014,.39,0x76fae3)
-  }
- }
- for(const z of [338,finish]){
-  const x=center(z),y=road(z)
-  for(const r of [-1,1])pipe(x+r*4.92,y+2.68,z,.22,5.6,0x12557b)
-  sign(x,y+5.07,z,10.3,1.32,z===finish?'潮 見 港   FINISH':'海 岸 線   337','#096799')
-  for(let j=-8;j<=8;j++)for(let k=0;k<2;k++)path(j*.53,.027,z+k*.52,.53,.04,.52,(j+k)%2?white:ink)
- }
- // Commuter railway on a viaduct above the water.
- for(let z=-14;z<630;z+=2){
-  path(10,-1.83,z,4,.56,2.04,0x80959d)
-  for(let r of [-1,1])path(10+r*.76,-1.5,z,.12,.14,2.04,metal)
-  if(z%12===0)path(10,-17,z,1.85,30,1.9,0x6d869b)
-  if(z%40===0)flush()
- }
- for(let f of [22,173,351,551]){
-  for(let i=0;i<3;i++){
-   let z=f+i*12
-   for(let j=-5;j<=5;j++){
-    path(10,.05,z+j,2.99,2.96,1.02,0xfff3c9)
-    path(10,-.8,z+j,3.01,.98,1.03,0x188677)
-    path(10,.68,z+j,3.04,1.06,.86,0x205671)
-    path(10,1.63,z+j,3.07,.26,1.04,0x8c9da6)
+   if(z%20===0){
+    let a=center(z)-5.25,y=road(z)
+    pipe(a,y+4.3,z,.21,8.8,0x626276)
+    for(let h of [7.4,8.2])box(a,y+h,z,2.23,.14,.17,metal)
+    box(a+1,y+5.8,z,2.2,.09,.11,ink);box(a+2,y+5.72,z,.86,.14,.38,white)
+    for(let j=-1;j<=1;j++){
+     let last
+     for(let i=0;i<=7;i++){
+      const f=i/7,pt=new T.Vector3(a+j*.86+(center(z+20)-center(z))*f,y+8.49-.87*Math.sin(f*Math.PI)+(road(z+20)-y)*f,-z-20*f)
+      if(last){
+       const vec=pt.clone().sub(last),mid=pt.clone().lerp(last,.5)
+       let rot=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),vec.clone().normalize()))
+       box(mid.x,mid.y,-mid.z,.038,.038,vec.length()+.02,ink,rot.x,rot.y,rot.z)
+      }last=pt
+     }
+    }
+    // Slanted shadows across the sidewalk and tarmac.
+    for(let j=0;j<44;j++)path(-4.7+j*.149,.022,z+j*.062,.178,.009,.14,0x4f607a)
    }
-   path(10,.69,z-5.55,2.63,1.09,.13,ink)
-   for(let r of [-1,1])path(10+r,-.52,z-5.56,.35,.26,.09,0xffdd75)
+   if(z%40===0)flush()
+   if(z%6===0)yield
   }
+  flush()
+  for(const [i,c] of cars.entries()){
+   const {x,z}=c,color=pick([0xf7784a,0xffcc42,0x299cae,0xf5f1df,0x3075be])
+   path(x,.1,z,1.93,.06,4.3,ink)
+   path(x,.58,z,1.84,.73,3.85,color)
+   path(x,1.08,z+.13,1.65,.79,2.54,ink)
+   path(x,1.15,z+.12,1.68,.53,2.46,glass)
+   path(x,1.5,z+.13,1.7,.12,2.6,color)
+   for(let r of [-1,1]){
+    path(x+r*.67,.68,z-1.95,.4,.24,.07,0xff3823)
+    for(let k of [-1,1])path(x+r*.84,.29,z+k*1.2,.28,.57,.57,ink)
+   }
+   path(x,.49,z-1.95,.53,.23,.08,white)
+  }
+  for(const s of spots){
+   if(s.len){
+    for(let i=0;i<s.len;i++){
+     let z=s.z+i+.5
+     if(s.type==='wall'){
+      path(-4.55,1.37,z,.42,2.8,1.03,0x2988bc)
+      path(-4.32,1.42,z,.05,.25,1.02,0xffe352)
+     }else{
+      if(s.type==='ledge')path(s.x,.35,z,.89,.7,1.02,0x90a0b2)
+      else if(i%3===0)path(s.x,.4,z,.14,.79,.15,ink)
+      path(s.x,.75,z,s.type==='rail'?.17:.92,.12,1.03,0xffac25)
+     }
+    }
+   }
+   if(s.type==='spin'){
+    for(let k=0;k<20;k++)path(s.x,k*.018,s.z-4+k*.2,3.25,.036*k+.04,.21,k%5===0?0xfffcde:0xfb672e)
+   }
+   if(s.z>edge)for(let k=0;k<3;k++)for(let r of [-1,1]){
+    for(let j=0;j<5;j++)path(s.x+r*j*.145,.037,s.z-6-k*1.64-j*.125,.19,.014,.39,0x76fae3)
+   }
+  }
+  if(n>0&&n%2===0){
+   const z=start+4
+   const x=center(z),y=road(z)
+   for(const r of [-1,1])pipe(x+r*4.92,y+2.68,z,.22,5.6,0x12557b)
+   sign(x,y+5.07,z,10.3,1.32,label+'   ↑',area===2?'#d85332':'#096799')
+   for(let j=-8;j<=8;j++)for(let k=0;k<2;k++)path(j*.53,.027,z+k*.52,.53,.04,.52,(j+k)%2?white:ink)
+  }
+  // Commuter railway on a viaduct above the water.
+  for(let z=n===0?-14:start;z<end;z+=2){
+   path(10,-1.83,z,4,.56,2.04,0x80959d)
+   for(let r of [-1,1])path(10+r*.76,-1.5,z,.12,.14,2.04,metal)
+   if(z%12===0)path(10,-17,z,1.85,30,1.9,0x6d869b)
+   if(z%40===0)flush()
+  }
+  if(area===3||n===0||area===0&&n%2===1){
+   const f=start+15+Math.floor(rnd()*19)
+   for(let i=0;i<3;i++){
+    let z=f+i*12
+    for(let j=-5;j<=5;j++){
+     path(10,.05,z+j,2.99,2.96,1.02,0xfff3c9)
+     path(10,-.8,z+j,3.01,.98,1.03,0x188677)
+     path(10,.68,z+j,3.04,1.06,.86,0x205671)
+     path(10,1.63,z+j,3.07,.26,1.04,0x8c9da6)
+    }
+    path(10,.69,z-5.55,2.63,1.09,.13,ink)
+    for(let r of [-1,1])path(10+r,-.52,z-5.56,.35,.26,.09,0xffdd75)
+   }
+  }
+  flush()
+  scene.add(target)
+  return target
  }
- flush()
- return {skyMap}
+ const blocks=new Map()
+ let activeRoute=null,last=-1,pending=null
+ function complete(job){
+  let result=job.next()
+  while(!result.done)result=job.next()
+  const group=result.value
+  blocks.set(group.userData.street,group)
+ }
+ function update(route,z){
+  const current=Math.floor(z/blockSize)
+  // Move the distant coast with the descent. Never bring water through the street.
+  sea.position.set(0,route.road(z)-55,-z)
+  skyline.position.set(0,sea.position.y+79,-z)
+  if(current===last&&activeRoute===route){
+   // Only the farthest block is built incrementally. It is ready before it enters view.
+   if(pending){
+    const result=pending.next()
+    if(result.done){blocks.set(current+4,result.value);pending=null}
+   }
+   return
+  }
+  if(pending){complete(pending);pending=null}
+  center=route.center
+  road=route.road
+  for(const [key,group] of blocks){
+   if(activeRoute===route&&key>=current-1&&key<=current+4)continue
+   scene.remove(group)
+   group.traverse(o=>{if(o.isMesh)o.geometry.dispose()})
+   blocks.delete(key)
+  }
+  for(let i=Math.max(0,current-1);i<=current+4;i++){
+   if(blocks.has(i))continue
+   const job=buildBlock(route,i)
+   if(i===current+4)pending=job
+   else complete(job)
+  }
+  last=current
+  activeRoute=route
+ }
+ return {skyMap,update}
 }

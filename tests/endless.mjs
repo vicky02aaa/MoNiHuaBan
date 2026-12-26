@@ -49,3 +49,14 @@ test('seeded variation and continuous grades at every district boundary',()=>{
   assert(Math.abs(f(z+.01)+f(z-.01)-2*f(z))<.0001)
  }
 })
+test('a chain of crashes never rewinds behind the retained collision window',()=>{
+ const g=new Ride(30);g.press('w')
+ for(let i=0;i<9000;i++)g.step(1/120)
+ const prior=g.distance
+ for(let i=0;i<14;i++){
+  g.crash('路肩')
+  for(let j=0;j<111;j++)g.step(1/120)
+ }
+ assert.equal(g.distance,prior)
+ assert(g.z>=prior-14)
+})

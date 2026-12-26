@@ -1,9 +1,9 @@
 import {buildWorld} from './world.js'
-import {clamp,center,road,floor,edge,spots} from './ride.js'
+import {clamp,edge} from './ride.js'
 export function view(T,canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
- const {skyMap}=buildWorld(T,scene)
+ const {skyMap,update}=buildWorld(T,scene)
  scene.add(new T.HemisphereLight(0xfffaf1,0x98afff,1.84))
  const sunlight=new T.DirectionalLight(0xffecd8,2.14);sunlight.position.set(5,7,3);scene.add(sunlight)
  const group=parent=>{const g=new T.Group();parent.add(g);return g}
@@ -93,6 +93,8 @@ export function view(T,canvas){
   box(marker,0xffdb33,i*.16,0,0,.42,.095,.106).rotation.z=i*.57
  }
  function draw(g,t){
+  const {center,road,floor}=g.route
+  update(g.route,g.z)
   const a=g.action,speed=g.v/20,dir=g.vx/8,slide=Math.min(1,g.slide*4),gr=g.grind
   const phase=a?clamp(a.t/a.duration,0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',flip=['flip','heel'].includes(a?.type)
   const bend=clamp(.16*speed+Math.min(g.charge,.42)+g.land*1.23+slide*.34+arc*.2,0,.54)
@@ -130,6 +132,7 @@ export function view(T,canvas){
    l.elbow.position.copy(elbow);l.glove.position.copy(hand)
    link(l.upper,shoulder,elbow);link(l.arm,elbow,hand);link(l.cuff,hand,hand.clone().lerp(elbow,.19))
   }
+  shade.rotation.x=-Math.PI/2+Math.atan((road(g.z+1)-road(g.z-1))*.5)
   shade.position.set(x-.14,ground+.059,-g.z+.06);shade.scale.set(.48,.95,1);shade.material.opacity=.46/(1+g.y*.34)
   sparks.forEach((s,i)=>{
    s.visible=!!(gr||slide||g.land>.08)
@@ -138,7 +141,7 @@ export function view(T,canvas){
    s.position.set(x+Math.sin(i*3.78)*u*.55,y+.13+u*(1-u)*((i%4)*.28),-g.z+.16+u*1.96)
    s.rotation.y=Math.cos(i)*.45
   })
-  let next=spots[g.idx];marker.visible=!!next&&next.z-g.z<46&&next.z-g.z>4&&!gr
+  let next=g.spots[g.idx];marker.visible=!!next&&next.z-g.z<46&&next.z-g.z>4&&!gr
   if(marker.visible)marker.position.set(center(next.z)+next.x,floor(next.z)+1.54+.22*Math.sin(t*5),-next.z)
   const aspect=canvas.width/canvas.height
   const back=4.54+speed*.51+Math.max(0,1.46-aspect)*1.97

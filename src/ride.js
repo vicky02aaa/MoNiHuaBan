@@ -163,7 +163,7 @@ export class Ride{
   if(this.fail){
    this.fail=Math.max(0,this.fail-dt)
    if(!this.fail){
-    this.z=Math.max(0,this.z-14);this.x=0;this.v=8;this.protected=1.05
+    this.z=Math.max(0,this.distance-14);this.x=0;this.v=8;this.protected=1.05
    }return
   }
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')

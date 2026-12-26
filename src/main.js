@@ -1,11 +1,11 @@
 import * as T from '../Resources/three.module.min.js'
-import {Ride,center,road,floor,edge,finish,spots,cars,clamp} from './ride.js'
+import {Ride} from './ride.js'
 import {view} from './scene.js'
 import {overlay} from './hud.js'
 const sea=document.getElementById('sea'),hud=document.getElementById('hud')
 const game=new Ride(),render=view(T,sea),ui=overlay(hud)
-let best=0,stored=false
-try{best=Number(localStorage.getItem('shiomi.best'))||0}catch{}
+let best=0
+try{best=Number(localStorage.getItem('shiomi.endless.best'))||0}catch{}
 function resize(){
  let w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio,1920/w,1200/h)
  if(window.renderTest){w=window.renderTest.w;h=window.renderTest.h;scale=1}
@@ -21,12 +21,12 @@ for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
  if(e.repeat)return
  if(ev==='keydown')game.press(k);else game.release(k)
 })
-addEventListener('blur',()=>{game.keys.clear();if(game.started&&!game.done&&!window.renderTest)game.pause()})
+addEventListener('blur',()=>{game.keys.clear();if(game.started&&!window.renderTest)game.pause()})
 function paint(time){
- if(game.done&&!stored){
-  best=Math.max(best,game.total);stored=true
-  if(!window.renderTest)try{localStorage.setItem('shiomi.best',best)}catch{}
- }else if(!game.done)stored=false
+ if(game.bank>best){
+  best=game.bank
+  if(!window.renderTest)try{localStorage.setItem('shiomi.endless.best',best)}catch{}
+ }
  render.draw(game,time);ui(game,time,best)
 }
 let prev=performance.now(),budget=0

@@ -1,4 +1,4 @@
-import {clamp,finish,spots} from './ride.js'
+import {clamp} from './ride.js'
 export function overlay(canvas){
  const c=canvas.getContext('2d'),ink='#102641',light='#fffdf5',gold='#ffe34d',mint='#60ffe5',red='#ff542c'
  function text(str,x,y,s,col=light,align='left',italic=false,shadow=false){
@@ -22,20 +22,23 @@ export function overlay(canvas){
   c.scale(scale,scale)
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#0b356654');dark.addColorStop(1,'#0b356600')
   bar(0,0,w,176,dark)
-  bar(31,31,46,23,red,6);text('01',56,43,16,light,'center',true)
-  text('潮 见 坂   /   SHIOMI',91,43,16,light,'left',true,true)
-  text(fmt(g.total),32,88,54,light,'left',true,true)
-  text('PTS',44+String(fmt(g.total)).replace(/,/g,'').length*31+(fmt(g.total).split(',').length-1)*14,99,14,gold,'left',true,true)
+  bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
+  text('潮 见 坂   /   ENDLESS',91,43,16,light,'left',true,true)
+  const points=fmt(g.total),size=Math.min(54,470/points.length)
+  text(points,32,88,size,light,'left',true,true)
+  text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
   if(g.count){
    bar(30,124,187,31,ink,6)
    text('连招  ×'+g.count,45,140,16,mint)
    text('+'+fmt(g.combo),205,140,18,light,'right',true)
-  }else text('最高分  '+fmt(best),35,135,15,light,'left',false,true)
+  }
+  text('最高锁分  '+fmt(best),35,g.count?177:135,15,light,'left',false,true)
   text(String(Math.floor(g.v*3.6)).padStart(2,'0'),w-106,56,50,light,'right',true,true)
   text('km/h',w-35,67,18,light,'right',true,true)
-  bar(w-231,91,194,6,'#14395f87',3)
-  bar(w-231,91,Math.max(4,194*g.z/finish),6,gold,3)
-  text('终点  '+Math.ceil(finish-g.z)+' m',w-34,119,16,light,'right',false,true)
+  const distance=g.distance<1000?Math.floor(g.distance)+' m':(Math.floor(g.distance/10)/100).toFixed(2)+' km'
+  bar(w-274,91,237,36,'#102641dd',7)
+  text(g.route.label(g.z),w-254,110,15,mint)
+  text(distance,w-47,110,20,light,'right',true)
   if(!g.started){
    let x=mid,y=h-138
    bar(x-144,y,288,55,ink,12);bar(x-144,y,9,55,mint,12)
@@ -43,12 +46,12 @@ export function overlay(canvas){
    text('››',x+103+Math.sin(t*5)*3,y+26,28,gold,'center',true)
    bar(x-453,h-61,906,42,'#102641e8',9)
    text('A / D   转向      S   刹车      空格   蓄力跳      J   翻板      K   横滑 / 抓板 / 磨杆      J + K   转体      Esc   暂停',x,h-39,16,light,'center')
-  }else if(g.paused||g.done){
+  }else if(g.paused){
    bar(0,0,w,h,'#061b36a0')
    bar(mid-234,h*.5-162,468,324,ink,23);bar(mid-213,h*.5-162,462,7,mint,1)
-   text(g.done?'抵达潮见港':'已暂停',mid,h*.5-95,40,light,'center',true)
-   text(g.done?fmt(g.total)+'  PTS':'ESC   继续滑行',mid,h*.5-24,g.done?44:25,gold,'center',true)
-   text(g.done?'特技  '+g.hit+' / '+spots.length+'     摔倒  '+g.falls+'     时间  '+g.time.toFixed(2)+' s':'收圈时按键 · 连续完成四次动作锁分',mid,h*.5+32,17,light,'center')
+   text('已暂停',mid,h*.5-95,40,light,'center',true)
+   text('ESC   继续滑行',mid,h*.5-24,25,gold,'center',true)
+   text('特技  '+fmt(g.hit)+'     摔倒  '+fmt(g.falls)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
    bar(mid-123,h*.5+78,246,42,red,8);text('Backspace   重新挑战',mid,h*.5+99,18,light,'center')
   }else{
    const q=g.prompt()
@@ -67,7 +70,7 @@ export function overlay(canvas){
     c.restore()
    }
    if(g.charge){bar(mid-60,h-98,120,7,ink,2);bar(mid-60,h-98,120*clamp(g.charge/.48,0,1),7,mint,2)}
-   if(g.z<45||g.z>finish-32)text(g.z<45?'圆环收拢时按下提示键':'潮见港就在前方',mid,h-48,18,light,'center',false,true)
+   if(g.z<45)text('圆环收拢时按下提示键',mid,h-48,18,light,'center',false,true)
    text('ESC   暂停     /     BACKSPACE   重来',w-30,h-28,13,light,'right',true,true)
   }
  }
