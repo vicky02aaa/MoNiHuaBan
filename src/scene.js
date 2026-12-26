@@ -94,7 +94,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  // Individually tumbling petals on a short loop in front of the chase camera.
  const petalShape=new T.SphereGeometry(1,6,4)
  const petals=[0xffb8c6,0xffddd3,0xff89a1].map(color=>new T.MeshBasicMaterial({color}))
- const drift=Array.from({length:58},(_,i)=>{
+ const fallingPetals=Array.from({length:58},(_,i)=>{
   const leaf=new T.Mesh(petalShape,petals[i%3])
   leaf.scale.set(.017+i%4*.003,.006,.038);scene.add(leaf);return leaf
  })
@@ -118,6 +118,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const road=z=>g.route.height(z,g.coast),floor=z=>road(z)+(z<edge?2.8:0)
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
   update(g.route,g.z);animateCity(g)
+  const world=g.route.map(g.z),roadBend=g.route.curvature(g.z)
+  function place(o){
+   const p=o.position,f=g.route.map(-p.z,p.x)
+   p.x=f.x;p.z=f.z
+   o.rotateOnWorldAxis(up,-f.angle)
+  }
   const a=g.action,speed=g.v/20,dir=g.lean,slide=g.skid,gr=g.grind
   const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*Math.max(0,g.y)))/14
   const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',flip=['flip','heel'].includes(a?.type)
@@ -137,31 +143,34 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const bend=clamp(.08+.19*forward+.115*speed+.283*tuck+.105*Math.abs(dir)+g.land*.86+slide*.29+arc*(grab?.49:.28)+g.brake*.1,0,.65)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=gr?.type==='wall'?1:0
-  const turn=Math.atan2(center(g.z+2)-center(g.z-2),4)
-  const yaw=-turn-g.turn+g.side*1.23*slide+(/rail|ledge/.test(gr?.type)?1.18:0)
+  const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
+  const turn=Math.atan2(center(g.z+2)-center(g.z-2),4*metric)
+  const drift=g.driftSide??g.side
+  const yaw=-turn-g.turn+drift*1.03*slide+(/rail|ledge/.test(gr?.type)?1.18:0)
   const x=center(g.z)+g.x,ground=floor(g.z),y=ground+g.y
   const blossom=!['tunnel','bridge'].includes(g.route.landmark(g.z))
-  drift.forEach((leaf,i)=>{
+  fallingPetals.forEach((leaf,i)=>{
    leaf.visible=blossom
    if(!blossom)return
    const z=g.z+((i*9.973-g.z*.89+1e7)%31)-1.5
    const y=(i*3.71-t*(.45+i%5*.09)+1e6)%6
    leaf.position.set(center(z)+5.7*Math.sin(i*12.45+t*.24)+Math.sin(t+i),road(z)+.05+y,-z)
-   leaf.rotation.set(t*2+i,t*.8+i,t*3.4+i)
+   leaf.rotation.set(t*2+i,t*.8+i,t*3.4+i);place(leaf)
   })
   rider.position.set(x,y+.028,-g.z)
   rider.rotation.order='YXZ'
   const spinAngle=spin?phase*phase*(3-2*phase)*Math.PI*2*(a.turns??1):0
   const slope=Math.atan((road(g.z+1)-road(g.z-1))*.5)
   rider.rotation.set(slope*Math.cos(yaw)+arc*.1,yaw+(a?.turns===.5?0:spinAngle),-dir*.09-tilt*.78+slope*Math.sin(yaw))
+  place(rider)
   deck.rotation.z=flip?phase*Math.PI*2*(a.type==='flip'?1:-1):0
   deck.rotation.x=(grab?.34:.12)*arc+g.pop*1.9
   deck.rotation.y=(a?.turns===.5?spinAngle:0)
   const grip=grab?ease(arc*1.33):0
   const gripSide=a?.direction||-1
   deck.position.y=.106+.067*grip
-  body.position.set(-.035+dir*.172-.069*out+.159*slide*g.side,.993-bend*.603+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.113*out+.077*tuck)
-  body.rotation.set(-.102-bend*1.02-.126*tuck,-.77+.37*tuck+.28*out+(a?.turns===.5?.6*arc:0)-g.side*slide*.85-.65*rail+.76*tilt,-.052-dir*.42-g.side*slide*.25)
+  body.position.set(-.035+dir*.172-.069*out+.159*slide*drift,.993-bend*.603+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.113*out+.077*tuck)
+  body.rotation.set(-.102-bend*1.02-.126*tuck,-.77+.37*tuck+.28*out+(a?.turns===.5?.6*arc:0)-drift*slide*.85-.65*rail+.76*tilt,-.052-dir*.42-drift*slide*.25)
   body.position.y-=.072*grip
   body.rotation.z-=.31*gripSide*grip
   spine.rotation.set(-bend*.26,-dir*.14+push*.11,dir*.09)
@@ -199,7 +208,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    hand.lerp(shoulder.clone().add(Vec(.192*r,-.384,r*(.46-.86*pull))),out)
    hand.lerp(shoulder.clone().add(Vec(.594*r,.045+r*.085*Math.sin(t*5),.18*r)),rail)
    if(grab&&r===gripSide)hand.lerp(Vec(r*.139,.066,-.124).applyEuler(deck.rotation).add(deck.position),grip)
-   if(r===g.side)hand.lerp(Vec(r*.488,.092,.02),slide)
+   if(r*drift>0)hand.lerp(Vec(r*.488,.092,.02),slide*Math.abs(drift))
    else hand.y+=.235*slide
    if(tilt&&r<0)hand.lerp(shoulder.clone().add(Vec(-.35,-.46,.19)),rail)
    const reachArm=hand.clone().sub(shoulder).clampLength(.19,.667)
@@ -212,8 +221,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    l.elbow.position.copy(elbow);l.glove.position.copy(hand)
    link(l.upper,shoulder,elbow);link(l.arm,elbow,hand);link(l.cuff,hand,hand.clone().lerp(elbow,.19))
   }
-  shade.rotation.x=-Math.PI/2+Math.atan((road(g.z+1)-road(g.z-1))*.5)
+  shade.rotation.set(-Math.PI/2+slope,0,0)
   shade.position.set(x-.14,ground+.059,-g.z+.06);shade.scale.set(.48,.95,1);shade.material.opacity=.46/(1+g.y*.34)
+  place(shade)
   sparks.forEach((s,i)=>{
    s.visible=!!(gr||slide>.09||g.land>.08||g.scrape)
    if(!s.visible)return
@@ -221,19 +231,20 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    s.material=gr||g.scrape?s.userData.hot:spray
    let u=(i*.37+t*2.5)%1
    s.position.set(x+Math.sin(i*3.78)*u*(slide+.55),y+.13+u*(1-u)*((i%4)*.44),-g.z+.16+u*1.96)
-   s.rotation.y=Math.cos(i)*.45
+   s.rotation.set(0,Math.cos(i)*.45,0);place(s)
   })
   if(g.brake>.36||slide>.09||g.scrape){
    if(!g.air&&!gr&&g.v>1&&Math.abs(markAt-g.z)>.19){
     markAt=g.z
     const m=marks.shift()
     m.position.set(x,ground+.03,-g.z);m.rotation.set(slope,yaw,0,'YXZ')
-    m.visible=true;m.userData.birth=t;marks.push(m)
+    place(m);m.visible=true;m.userData.birth=t;marks.push(m)
    }
   }
   for(const m of marks)if(t-m.userData.birth>1.25||m.userData.birth>t)m.visible=false
   let next=g.spots[g.idx];marker.visible=!g.coast&&!!next&&next.z-g.z<46&&next.z-g.z>4&&!gr
   if(marker.visible)marker.position.set(center(next.z)+next.x,floor(next.z)+1.54+.22*Math.sin(t*5),-next.z)
+  if(marker.visible){marker.rotation.set(0,0,0);place(marker)}
   const aspect=canvas.width/canvas.height
   const curve=clamp((center(g.z+15)-2*center(g.z)+center(g.z-15))*.16,-1,1)
   // Changing lanes changes the coordinate origin, not the camera position.
@@ -244,7 +255,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const wall=g.coast?null:g.spots.find(s=>s.type==='wall'&&g.z>s.z-16&&g.z<s.z+s.len+22)
   const safe=wall?ease((g.z-wall.z+16)/13)*ease((wall.z+wall.len+22-g.z)/13)*ease((-.45-g.x)/2.1):0
   const orbit=damp('orbit',(grab?.96:spin?.59:flip?.38:.13)*arc*(a?.direction||1)+rail*.34*(1-tilt),grab?14:8)
-  const yawCam=damp('yaw',turn+g.turn*.24+curve*.068,8.7)+orbit
+  const preview=clamp((g.route.map(g.z+10).angle-world.angle)*.39,-.19,.19)*(1-safe)
+  const yawCam=damp('yaw',turn+g.turn*.24+curve*.068+preview,8.7)+orbit
   const back=5.64-1.62*ease(speed/1.15)+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
   const base=road(g.z)+damp('h',(g.z<edge?2.8:0)+g.y*.79,16)
   const shock=.072*Math.sin(g.land*26)*g.land/.32
@@ -266,15 +278,19 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const room=g.coast?g.route.pavement(g.z).branch-.48:4.24
   camera.position.x=clamp(camera.position.x,rear-(wall?3.18:room),rear+room)
-  camera.lookAt(center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe,base+1.29-.072*speed+.19*g.y-.095*slide,-g.z)
+  const aim=g.route.map(g.z,center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe+preview*.85)
+  const boom=camera.position,dx=boom.x,dz=boom.z+g.z
+  boom.x=world.x+dx*Math.cos(world.angle)-dz*Math.sin(world.angle)
+  boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
+  camera.lookAt(aim.x,base+1.29-.072*speed+.19*g.y-.095*slide,aim.z)
   camera.rotateZ(damp('roll',clamp((-dir*.23-curve*.15)*(1-slide)-slide*.263*g.side,-.29,.29),8))
   camera.aspect=aspect;camera.fov=damp('zoom',50+speed*11.8+slide*1.5+g.impulse*1.42+forward,6);camera.updateProjectionMatrix()
   rig.time=g.time;rig.z=g.z;rig.route=g.route
-  skyMap.repeat.set(.84,.59);skyMap.offset.set(.08+turn*.063+.012*Math.sin(t*.023),.016)
+  skyMap.repeat.set(.84,.59);skyMap.offset.set(.08-.04*Math.cos(world.angle)+turn*.051+.012*Math.sin(t*.023),.016)
   const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
   sunlight.intensity=2.14*damp('sun',shadeFactor,7)
-  sunlight.target.position.set(x,ground,-g.z-6)
-  sunlight.position.set(x+13,ground+22,-g.z+4)
+  sunlight.target.position.set(aim.x,ground,aim.z)
+  sunlight.position.set(aim.x+13,ground+22,aim.z+4)
   renderer.render(scene,camera)
  }
  return {draw,resize(w,h){renderer.setSize(w,h,false)}}

@@ -236,19 +236,23 @@ export function buildWorld(T,scene){
    }
    const o=agents.get(c.id),s=c.z
    o.position.set(route.center(s)+c.x,route.road(s)+.02,-s)
+   const frame=route.map(s,o.position.x)
+   o.position.x=frame.x;o.position.z=frame.z
    const slope=(route.road(s+1)-route.road(s-1))*.5
-   o.rotation.set(-c.dir*Math.atan(slope),Math.PI*(c.dir>0?1:0)-Math.atan((route.center(s+1)-route.center(s-1))*.5),0,'YXZ')
+   o.rotation.set(-c.dir*Math.atan(slope),Math.PI*(c.dir>0?1:0)-frame.angle-Math.atan((route.center(s+1)-route.center(s-1))*.5),0,'YXZ')
   }
   let used=0
   for(let i=Math.max(1,Math.floor((z-12)/12));i<=(z+138)/12;i++){
    const stride=i%5===0?2.25:1.13,walk=(time*stride+i*1.71)%18
    const s=i*12+(i%4===0?3:9-Math.abs(walk-9)),zone=route.landmark(s)
-   if((s<80&&i%2===1)||zone==='tunnel'||zone==='bridge'||zone==='mountain'||s<16)continue
+   if(route.pavement(s).bend||(s<80&&i%2===1)||zone==='tunnel'||zone==='bridge'||zone==='mountain'||s<16)continue
    const {root,limbs}=walkers[used++],side=i%2?1:-1
    root.visible=true
    const swing=Math.sin(time*stride*4.7+i)*(i%4===0?0:.48)
    root.position.set(route.center(s)+side*(side>0?5.14:5.08),route.road(s)+.16+.04*Math.abs(swing),-s)
-   root.rotation.y=walk>9?0:Math.PI
+   const frame=route.map(s,root.position.x)
+   root.position.x=frame.x;root.position.z=frame.z
+   root.rotation.y=(walk>9?0:Math.PI)-frame.angle
    limbs.forEach((l,k)=>l.rotation.x=(k===0||k===3?1:-1)*swing)
   }
   for(;used<walkers.length;used++)walkers[used].root.visible=false
@@ -437,9 +441,104 @@ export function buildWorld(T,scene){
   center=mainX;road=mainY
  }
  const lantern=new T.SphereGeometry(1,10,7)
+ // Bake local road coordinates once. Signs and parked vehicles stay rigid.
+ function curveBlock(route,group,start){
+  const origin=route.map(start)
+  const fixed=start%1280>=720||start%1280<80
+  for(const obj of group.children){
+   const pos=obj.position
+   if(fixed)continue
+   if(obj.isGroup||obj.geometry.isPlaneGeometry||obj.geometry.type==='PlaneGeometry'){
+    const frame=route.map(start-pos.z,pos.x)
+    pos.x=frame.x-origin.x;pos.z=frame.z-origin.z
+    obj.rotation.y-=frame.angle
+    continue
+   }
+   const geo=obj.geometry,a=geo.attributes.position
+   for(let i=0;i<a.count;i++){
+    const f=route.map(start-a.getZ(i)-pos.z,a.getX(i)+pos.x)
+    a.setXYZ(i,f.x-origin.x,a.getY(i)+pos.y,f.z-origin.z)
+   }
+   pos.set(0,0,0)
+   if(geo.attributes.normal)geo.computeVertexNormals()
+  }
+  group.position.x=origin.x;group.position.z=origin.z
+ }
+ function passRoad(z,p,route){
+  const u=z%1280,d=z%160,inner=u<480,seaBlue=0x126579,ivory=0xfff2c9,orange=0xff6937
+  const bank=inner?-1:1
+  // Inlaid edge stripes and changing chevrons mark the apex from either route.
+  if(d>=46&&d<=116&&d%8===0){
+   path(3.96,.026,z,.55,.028,3.98,ivory)
+   path(3.96,.026,z+4,.55,.028,3.98,orange)
+  }
+  if(d===10){
+   path(-4.99,2.7,z,.16,5.38,.16,metal)
+   path(0,5.16,z,10.2,.14,.14,metal)
+   sign(center(z)-2.4,road(z)+4.74,z,4.64,1.13,inner?'主 路   ↑':'灯塔岬   ↑','#194568')
+   sign(center(z)+2.4,road(z)+4.74,z,4.64,1.13,inner?'近 道   ↗':'海 景   ↗','#007d79')
+  }
+  if(p.gap>0){
+   const cx=center,cy=road
+   center=t=>cx(t)+route.fork(t);road=t=>route.height(t,true)
+   const w=p.branch
+   path(0,-.42,z,2*w+.13,.81,2.016,0x3b5a69)
+   const left=p.joined?Math.max(-w,2.0-p.gap):-w
+   path((w+left)/2,.002,z,w-left,.022,2.012,inner?0x9e5344:0x257e85)
+   for(const r of [-1,1]){
+    if(r<0&&p.joined)continue
+    const edge=r<0?-w:Math.max(w,4.8-p.gap)
+    path(edge-r*.33,.024,z,.115,.02,2.012,ivory)
+    path(edge,.49,z,.14,.98,.14,ivory)
+    for(const h of [.31,.91])path(edge,h,z,.14,.105,2.02,h>.5?ivory:seaBlue)
+   }
+   if(!p.joined&&d%10===0)path(0,-10,z,1.3,19.4,1.51,0x536476)
+   if(!p.joined){
+    path(-w+.16,.025,z,.15,.021,2.015,inner?0xffb432:0x45e6de)
+    if(d%6===0){
+     const side=bank*(w-.06)
+     path(side,1.42,z,.93,.95,.09,0x17364b)
+     for(const r of [-1,1])path(side,1.42+.15*r,z-.071,.59,.165,.05,ivory,r*bank*.62)
+     path(side,.87,z,.073,.87,.073,seaBlue)
+    }
+    if(d%8===0)for(const r of [-1,1])shape(cube,r*.27,.029,z,.11,.018,.87,0xffedb2,0,r*.69,0,true)
+   }
+   if(d>=20&&d<=40&&d%4===0)for(const r of [-1,1])shape(cube,.73+r*.26,.033,z,.11,.023,.82,ivory,0,r*.78,0,true)
+   center=cx;road=cy
+  }
+  if(d%6===0&&d>=16&&d<=132){
+   const side=p.joined?-1:bank
+   const x=side*4.52
+   path(x,1.31,z,.99,1.02,.13,0x151f35)
+   for(const r of [-1,1])path(x,1.31+r*.16,z-.08,.63,.17,.046,0xffcb43,r*bank*.64)
+   path(x,.53,z,.08,.97,.09,ivory)
+  }
+  if(d%4===0){
+   path(-4.92,.72,z,.11,1.45,.11,seaBlue)
+   for(const h of [.42,1.21])path(-4.92,h,z,.1,.11,4.02,ivory)
+  }
+  if(d%8===0){
+   path(-4.04,.023,z,.43,.027,4.01,orange)
+   path(-4.04,.023,z+4,.43,.027,4.01,ivory)
+  }
+  if(d%20===0){
+   const x=center(z)-8.9
+   tree(x,road(z)-.3,z,true)
+   path(-9,-2.72,z,6.5,5,20.12,0x527d62)
+  }
+  if(d===80&&!inner){
+   const x=center(z)-19,y=road(z)
+   shape(new T.CylinderGeometry(1.44,2.56,25,24),x,y+1,z,1,1,1,ivory)
+   for(const h of [3,9])shape(new T.CylinderGeometry(1.85,2.03,2.1,24),x,y+h,z,1,1,1,0xda3929)
+   for(const h of [13.5,16.2])shape(rod,x,y+h,z,4.4,.4,4.4,metal)
+   shape(rod,x,y+14.8,z,2.74,2.5,2.74,0xffda68)
+   shape(new T.ConeGeometry(2.38,1.9,16),x,y+17.23,z,1,1,1,0xcf3b2a)
+  }
+ }
  function* buildBlock(route,n){
   const start=n*blockSize,end=start+blockSize
   const {spots,cars,area}=route.section(n)
+  const bends=route.pavement(start).bend,slalom=start%1280>=160&&start%1280<320
   const region=route.landmark(start),label=route.label(start)
   const graph=route.network(start)
   const bridge=region==='bridge',tunnel=region==='tunnel',mountain=region==='mountain',crossing=region==='crossing'
@@ -450,12 +549,13 @@ export function buildWorld(T,scene){
   // Keep float32 vertex data local even when the camera is kilometers from the start.
   target.position.set(0,road(start),-start)
   for(let z=n===0?-16:start;z<end;z+=2){
-   path(0,-2.55,z,17,5,2.012,0x687389)
+   path(0,-2.55,z,bends?9.65:17,5,2.012,0x687389)
    const pavement=route.pavement(z)
    path(0,-.046,z,2*pavement.main,.092,2.01,tunnel?0x323f55:0x536680)
    const local=z-start
-   const split=pavement.shop?z%160>=20:bridge&&z>=640
-   if(split&&pavement.shop)arcade(graph.links[1],z,pavement)
+   const split=bends||(pavement.shop?z%160>=20:bridge&&z>=640)
+   if(bends)passRoad(z,pavement,route)
+   else if(split&&pavement.shop)arcade(graph.links[1],z,pavement)
    else if(split){
     const offset=route.fork(z)
     if(offset>.001){
@@ -492,6 +592,15 @@ export function buildWorld(T,scene){
      path(0,11.36,z,11.7,1.09,1.26,0xc64651)
      path(0,8.86,z,11.7,.62,1.04,0xf8583f)
     }
+   }
+   if(slalom&&z%6===0){
+    const r=route.curvature(z+3)>0?-1:1
+    if(!(r<0&&z%1280>=264&&z%1280<298)){
+     path(r*4.95,1.16,z,.94,.86,.15,0x173047)
+     for(const k of [-1,1])path(r*4.95,1.16+.145*k,z-.09,.56,.16,.04,0xffbf47,r*k*.61)
+    }
+    path(r*4.18,.027,z,.39,.021,3.05,0xff5732)
+    path(r*4.18,.027,z+3,.39,.021,3.05,white)
    }
    if(tunnel){
     const rib=local%10===0
@@ -536,7 +645,14 @@ export function buildWorld(T,scene){
    }
    for(let r of [-1,1]){
     if(split&&r===1&&pavement.joined)continue
-    if(split&&r===1)path(4.7,.58,z,.13,1.12,2.01,0x708997)
+    if(split&&r===1){
+     path(4.7,.58,z,.13,1.12,2.01,0x708997)
+     if(bends){
+      path(4.7,1.14,z,.19,.096,2.02,0xffe4bc)
+      path(4.61,.73,z,.06,.23,2.02,z%4?0xe65933:0xffebcb)
+      if(z%8===0)path(4.65,1.35,z,.16,.34,.16,0xffb141)
+     }
+    }
     if(!split||r<0)path(r*5.98,.05,z,2.56,.17,2.01,0xd9cdc0)
     path(r*4.32,.009,z,.12,.017,2.01,white)
     path(r*4.67,.067,z,.22,.16,1.984,0xf0e3c7)
@@ -554,7 +670,7 @@ export function buildWorld(T,scene){
     shape(rod,x,.015,z,.68,.02,.68,0x343b41,0,0,0,true)
     for(let k=-2;k<=2;k++)path(x+k*.085,.028,z,.032,.009,.39,0x636567)
    }
-   if(!split&&!bridge&&!tunnel&&z%160===32){
+   if(!split&&!bends&&!bridge&&!tunnel&&z%160===32){
     for(const r of [-1,1]){
      path(5.48*r,1.97,z,.095,3.96,.095,metal)
      path(5.48*r,3.65,z,.43,1.04,.29,ink)
@@ -583,14 +699,14 @@ export function buildWorld(T,scene){
     path(6.13,1.33,z,.15,.12,4.05,white)
     path(6.13,.7,z,.09,.07,4.05,white)
    }
-   if(!bridge&&!tunnel&&z%10===0){
+   if(!bends&&!bridge&&!tunnel&&z%10===0){
     if(area!==0&&!mountain)house(-1,z,Math.abs(z/10))
     else tree(center(z)-7.1,road(z),z,z%40===0)
     if(area===2||area===1&&!mountain&&z%30!==0)house(1,z,z/10)
     if(z%20===0)tree(center(z)-5.9,road(z),z,z%60===0)
     if(!split&&z%40===0&&z>0)tree(center(z)+5.87,road(z),z,z%80===0)
    }
-   if(!bridge&&!tunnel&&z%4===0){
+   if(!bends&&!bridge&&!tunnel&&z%4===0){
     let r=!split&&z%12===0?1:-1
     for(let j=0;j<4;j++){
      let k=z+j*.9,x=center(k)+r*6.7
@@ -598,7 +714,7 @@ export function buildWorld(T,scene){
      orb(x,road(k)+.76,k,.81,.66,.86,pick([0xcb8780,0x948eba,0xd3ac62,0xe5ced9]))
     }
    }
-   if(!bridge&&!tunnel&&z%20===0){
+   if(!bends&&!bridge&&!tunnel&&z%20===0){
     let a=center(z)-5.25,y=road(z)
     pipe(a,y+4.3,z,.21,8.8,0x626276)
     for(let h of [7.4,8.2])box(a,y+h,z,2.23,.14,.17,metal)
@@ -651,7 +767,7 @@ export function buildWorld(T,scene){
     for(let j=0;j<5;j++)path(s.x+r*j*.145,.037,s.z-6-k*1.64-j*.125,.19,.014,.39,0x76fae3)
    }
   }
-  if(n>0&&n%2===0&&!(bridge&&start>=640)){
+  if(!bends&&n>0&&n%2===0&&!(bridge&&start>=640)){
    const z=start+4
    const x=center(z),y=road(z)
    for(const r of [-1,1])pipe(x+r*4.92,y+2.68,z,.22,5.6,0x12557b)
@@ -661,7 +777,7 @@ export function buildWorld(T,scene){
   const streetX=center
   if(n===0)center=z=>streetX(z)+13
   // Commuter railway on a viaduct above the water.
-  if(!bridge&&!tunnel)for(let z=n===0?-14:start;z<end;z+=2){
+  if(!bends&&!bridge&&!tunnel)for(let z=n===0?-14:start;z<end;z+=2){
    path(10,-1.83,z,4,.56,2.04,0x80959d)
    for(let r of [-1,1])path(10+r*.76,-1.5,z,.12,.14,2.04,metal)
    if(z%12===0)path(10,-17,z,1.85,30,1.9,0x6d869b)
@@ -684,7 +800,7 @@ export function buildWorld(T,scene){
    sign(center(start+7)+13.95,road(start+7)+2.65,start+6.8,4.1,1.01,'潮見坂駅','#155778')
   }
   center=streetX
-  if(!bridge&&!tunnel){
+  if(!bends&&!bridge&&!tunnel){
    flush()
    for(let k=6;k<blockSize;k+=16){
     const z=start+k
@@ -699,7 +815,7 @@ export function buildWorld(T,scene){
    target.children.at(-1).userData.detail=true
   }
   if(n===0)center=z=>streetX(z)+13
-  if(area===3||n===0){
+  if(!bends&&(area===3||n===0)){
    const f=start+15+Math.floor(rnd()*19)
    for(let i=0;i<3;i++){
     let z=f+i*12
@@ -715,6 +831,7 @@ export function buildWorld(T,scene){
   }
   flush()
   center=streetX
+  curveBlock(route,target,start)
   scene.add(target)
   return target
  }
@@ -729,8 +846,9 @@ export function buildWorld(T,scene){
  function update(route,z){
   const current=Math.floor(z/blockSize)
   // Move the distant coast with the descent. Never bring water through the street.
-  sea.position.set(0,route.road(z)-82,-z)
-  skyline.position.set(0,sea.position.y+79,-z)
+  const anchor=route.map(z)
+  sea.position.set(anchor.x,route.road(z)-82,anchor.z)
+  skyline.position.set(anchor.x,sea.position.y+79,anchor.z)
   for(const [i,b] of blocks)for(const child of b.children)if(child.userData.detail)child.visible=i<=current+1
   if(current===last&&activeRoute===route){
    // Only the farthest block is built incrementally. It is ready before it enters view.
