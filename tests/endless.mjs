@@ -29,16 +29,16 @@ test('100 km, timed tricks, collision coverage and bounded route window',()=>{
  assert(maxSpots<19&&maxCars<19);assert.equal(g.distance,g.z)
  g.press('backspace');assert.equal(g.distance,0);assert.equal(g.hit,0)
 })
-test('crash after first kilometer does not re-count distance or points',()=>{
+test('impact after first kilometer keeps distance and points',()=>{
  const g=new Ride(55);g.press('w')
  for(let i=0;i<8000;i++)g.step(1/120)
  assert(g.z>1000)
  const c=g.cars.find(c=>c.z>g.z+3)
  g.z=c.z-2;g.x=c.x;g.bank=930;g.combo=330;g.step(1/120)
- assert.equal(g.falls,1)
+ assert.equal(g.falls,0)
  const before=g.distance
  for(let i=0;i<118;i++)g.step(1/120)
- assert(g.z<before);assert.equal(g.distance,before);assert.equal(g.total,930)
+ assert(g.z>before);assert.equal(g.distance,g.z);assert(g.total>=1260)
 })
 test('seeded variation and continuous grades at every district boundary',()=>{
  const a=new Ride(18).route,b=new Ride(19).route
@@ -49,14 +49,13 @@ test('seeded variation and continuous grades at every district boundary',()=>{
   assert(Math.abs(f(z+.01)+f(z-.01)-2*f(z))<.0001)
  }
 })
-test('a chain of crashes never rewinds behind the retained collision window',()=>{
- const g=new Ride(30);g.press('w')
- for(let i=0;i<9000;i++)g.step(1/120)
- const prior=g.distance
+test('repeated edge contact never rewinds or clears the combo',()=>{
+ const g=new Ride(30);g.press('w');g.combo=320
  for(let i=0;i<14;i++){
-  g.crash('路肩')
-  for(let j=0;j<111;j++)g.step(1/120)
+  const z=g.z
+  g.x=i%2?4.67:-4.67;g.turn=Math.sign(g.x)*.38;g.v=21
+  g.step(1/120)
+  assert(g.z>z&&Math.abs(g.x)<=4.65)
+  assert.equal(g.combo,320)
  }
- assert.equal(g.distance,prior)
- assert(g.z>=prior-14)
 })

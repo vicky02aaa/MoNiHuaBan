@@ -9,6 +9,12 @@ if(!globalThis.soraGLB){
  for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
  globalThis.soraGLB=btoa(raw)
 }
+if(typeof Image!=='undefined'){
+ const panorama=new Image()
+ panorama.src=globalThis.skySource||'Resources/sky.jpg'
+ await panorama.decode()
+ globalThis.coastSky=panorama
+}
 const demo=location.hash==='#demo'||document.title.includes('实时演示')
 const game=new Ride(demo?3101:undefined),render=view(T,sea),ui=overlay(hud)
 let best=0
@@ -73,7 +79,7 @@ if(demo&&window.MediaRecorder&&hud.captureStream){
     if(!chunks.length)return
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}))
-    link.download='晴海长坡-'+Date.now()+(rec.mimeType.includes('mp4')?'.mp4':'.webm')
+    link.download='樱海来风-'+Date.now()+(rec.mimeType.includes('mp4')?'.mp4':'.webm')
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
    }
    captureFrame=()=>{for(const source of [sea,hud])ctx.drawImage(source,0,0,output.width,output.height)}

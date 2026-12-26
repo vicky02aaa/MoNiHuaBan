@@ -109,7 +109,7 @@ export class Ride{
   this.spawnAt=38
   this.nextBlock=8
   Object.assign(this,{keys:new Set,z:0,x:0,v:0,vx:0,y:0,vy:0,time:0,started:false,paused:false,
-   bank:0,combo:0,count:0,hit:0,falls:0,fail:0,idx:0,charge:0,protected:0,msg:'',ttl:0,flash:0,
+   bank:0,combo:0,count:0,hit:0,falls:0,idx:0,charge:0,protected:0,msg:'',ttl:0,flash:0,
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
  }
  trafficStep(dt){
@@ -138,7 +138,7 @@ export class Ride{
    c.v+=clamp(limit-c.v,-10*dt,3*dt)
    c.z+=c.dir*c.v*dt
    const dx=Math.abs(c.x-this.x)
-   if(!this.coast&&!this.air&&!this.protected&&!this.grind&&!this.fail&&Math.abs(dist)<c.len+.22&&dx<c.width+.26){
+   if(!this.coast&&!this.air&&!this.protected&&!this.grind&&Math.abs(dist)<c.len+.22&&dx<c.width+.26){
     this.v=Math.min(this.v*.78,Math.max(4,c.v))
     this.x=c.x+Math.sign(this.x-c.x||-c.dir)*(c.width+.31)
     this.scrape=.32;this.protected=.7;this.say('车辆擦碰','BRAKE',.6)
@@ -156,7 +156,7 @@ export class Ride{
  }
  get total(){return this.bank+this.combo}
  prompt(){
-  if(!this.started||this.fail||this.coast)return null
+  if(!this.started||this.coast)return null
   let q=this.grind?{...this.grind,z:this.grind.z+this.grind.len,name:this.grind.type==='wall'?'离墙起跳':'离杆起跳',key:' ',exit:true}:this.spots[this.idx]
   if(!q||this.v<q.min||Math.abs(q.x-this.x)>2.35||this.air)return null
   if(q.type==='spin'&&!onRamp(q,this.x))return null
@@ -187,7 +187,7 @@ export class Ride{
  press(k){
   if(k==='backspace'){Object.assign(this,new Ride());return}
   if(k==='escape'){if(this.paused)this.paused=false;else if(this.started)this.pause();return}
-  if(this.fail||this.paused||this.keys.has(k))return
+  if(this.paused||this.keys.has(k))return
   this.keys.add(k)
   if(k==='a'||k==='d')this.manualLine=true
   if(k==='w'||k==='shift')this.started=true
@@ -258,19 +258,9 @@ export class Ride{
   this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.charge=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
- crash(msg){
-  this.stroke=this.impulse=0;this.chain=0;this.pending=[];this.coast=false;this.falls++;this.turn=this.lean=this.manual=0;this.fail=.92;const driving=this.keys.has("w");this.keys.clear();if(driving)this.keys.add("w");this.combo=this.count=this.charge=this.slide=0
-  this.grind=this.action=null;this.vx=this.vy=this.y=0;this.air=false;this.say(msg,'摔倒',1.28)
- }
  step(dt){
   if(this.paused||!this.started)return
   this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt)
-  if(this.fail){
-   this.fail=Math.max(0,this.fail-dt)
-   if(!this.fail){
-    this.z=Math.max(0,this.distance-14);this.x=0;this.v=8;this.protected=1.05
-   }return
-  }
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
   this.protected=Math.max(0,this.protected-dt)
   this.slide=Math.max(0,this.slide-dt)
@@ -355,9 +345,10 @@ export class Ride{
    if(this.y<=0&&this.vy<=0){
     this.land=clamp(.12-this.vy*.019,.17,.32)
     this.y=this.vy=0;this.air=false
-    if(a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8){this.crash('转体未完成 · 提早出招');return}
+    const partial=a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8
     this.settle()
-    if(a.q){
+    if(partial)this.say('平稳落地','',.46)
+    else if(a.q){
      this.award(a.q.name,a.q.base,a.q.grade,true)
      if(a.q.len&&a.type!=='jump')this.award(free[a.type],230,'Clean')
     }
@@ -365,22 +356,40 @@ export class Ride{
     this.action=null
    }
   }
-  if(!this.protected&&!this.grind){
+  if(!this.grind){
    const offset=this.coast?surface.gap:0
    const side=this.coast?surface.branch:surface.main
    const lo=(surface.joined?-surface.main-offset:-side)+.15
    const hi=(surface.joined?surface.gap+surface.branch-offset:side)-.15
    if(this.x<lo||this.x>hi){
-    if(Math.abs(this.vx)>3.7){this.crash('冲出路肩');return}
-    this.x=clamp(this.x,lo+.16,hi-.16);this.turn=-Math.sign(this.x)*.095
-    this.v*=.82;this.scrape=.32;this.say('擦到路肩','',.6)
+    const away=this.x<lo?1:-1
+    this.x=clamp(this.x,lo+.16,hi-.16)
+    this.turn=away*.095
+    if(!this.scrape)this.v*=.89
+    this.scrape=.32
    }
    if(!this.coast)for(const c of this.cars){
+    const ahead=c.z-this.z
+    // Widen the clearance envelope over the approach, instead of a lateral jump at the bumper.
+    if(ahead>2.12&&ahead<9&&this.y<1.42&&this.v>0){
+     const u=(9-ahead)/6.88
+     const clearance=1.23*u*u*(3-2*u)
+     const away=Math.sign(this.x-c.x)||-Math.sign(c.x)
+     const pass=c.x+away*1.29
+     const side=pass<lo+.1||pass>hi-.1?-away:away
+     if(Math.abs(this.x-c.x)<clearance)this.x=c.x+side*clearance
+    }
     const dx=Math.abs(c.x-this.x)
-    if(Math.abs(c.z-this.z)<2.12&&dx<1.21&&this.y<1.42){if(dx>1.01&&Math.abs(this.vx)<3){
-      const side=Math.sign(this.x-c.x)
-      this.x=c.x+side*1.27;this.turn=side*.12;this.v*=.7;this.scrape=.38
-     }else{this.crash('撞到停靠车辆');return}}
+    if(Math.abs(c.z-this.z)<2.12&&dx<1.21&&this.y<1.42){
+     // Prefer the nearer gap if it leaves enough room beside the curb.
+     let side=Math.sign(this.x-c.x)||-Math.sign(c.x)
+     const pass=c.x+side*1.29
+     if(pass<lo+.1||pass>hi-.1)side=-side
+     this.x=clamp(c.x+side*1.29,lo+.05,hi-.05)
+     this.turn=side*.09
+     if(!this.scrape)this.v*=.86
+     this.scrape=.38
+    }
     if(old<c.z&&this.z>=c.z&&dx>=1.21&&dx<1.72&&this.y<1)this.award('贴身掠过',160,'Clean')
    }
   }

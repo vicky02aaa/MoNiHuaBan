@@ -1,7 +1,7 @@
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
 const source=f=>read(f,'utf8')
 mkdirSync('dist',{recursive:true})
-const js="globalThis.soraGLB='"+read('Resources/Sora.glb').toString('base64')+"';\n"+['glb','ride','world','scene','hud','main'].map(n=>source('src/'+n+'.js').replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
+const js="globalThis.skySource='data:image/jpeg;base64,"+read('Resources/sky.jpg').toString('base64')+"';globalThis.soraGLB='"+read('Resources/Sora.glb').toString('base64')+"';\n"+['glb','ride','world','scene','hud','main'].map(n=>source('src/'+n+'.js').replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
 const lib=source('Resources/three.module.min.js'),core=source('Resources/three.core.min.js')
 const boot=`const blob=s=>URL.createObjectURL(new Blob([s],{type:"text/javascript"}));
 const ref=blob(${JSON.stringify(core)});
@@ -11,7 +11,7 @@ const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").
 const html=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾速滑行.html',html)
 
-write('dist/疾速滑行-v5.0-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v5.1-实时演示.html',html.replace('<title>','<title>实时演示 · '))
 
 // Focused wall replay, driven by the regular 120 Hz game loop.
 const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
@@ -27,7 +27,7 @@ const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
   if(cue&&cue.delta<.04)for(const key of cue.key){game.press(key);game.release(key)}
  }
  function loop(now){`)
-write('dist/疾速滑行-v5.0-贴墙复测.html',wall)
+write('dist/疾速滑行-v5.1-贴墙复测.html',wall)
 
 // Deterministic late turn just beyond the lake turnoff, with normal controls.
 const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
@@ -48,4 +48,4 @@ const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
   }
  }
  function loop(now){`)
-write('dist/疾速滑行-v5.0-岔路复测.html',forkRun)
+write('dist/疾速滑行-v5.1-岔路复测.html',forkRun)

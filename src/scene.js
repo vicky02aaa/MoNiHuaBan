@@ -6,7 +6,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
  const {skyMap,update,animateCity}=buildWorld(T,scene)
  scene.add(new T.HemisphereLight(0xfffaf1,0x98afff,1.84))
- const sunlight=new T.DirectionalLight(0xffecd8,2.14);sunlight.position.set(5,7,3);scene.add(sunlight)
+ const sunlight=new T.DirectionalLight(0xffdfbb,2.14);sunlight.position.set(5,7,3);scene.add(sunlight)
  const group=parent=>{const g=new T.Group();parent.add(g);return g}
  const {rider,body,head,deck,spine,skirt,windLocks,wheels,bob,bow,sides,materials:mats}=readActor(T,actorData)
  scene.add(rider)
@@ -19,6 +19,21 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   rider.traverse(o=>o.castShadow=true)
  }
  // Draw rigid trim in one vertex-coloured mesh per moving parent.
+ // Five-petal enamel clips on the bob and collar move with their parent bones.
+ const jewel=new T.SphereGeometry(1,10,7)
+ function flower(parent,x,y,z,size,turn){
+  const pin=group(parent);pin.position.set(x,y,z);pin.rotation.y=turn
+  for(let i=0;i<6;i++){
+   const a=i*Math.PI*.4,r=i===5?0:size*.58
+   const bead=new T.Mesh(jewel,new T.MeshLambertMaterial({color:i===5?0xffb837:i%2?0xffc8c3:0xffe3cf}))
+   bead.position.set(r*Math.cos(a),r*Math.sin(a),i===5?.009:0)
+   bead.rotation.z=a;bead.scale.set(i===5?size*.31:size*.59,size*.33,.005)
+   pin.add(bead)
+  }
+ }
+ flower(bob,.146,-.078,.169,.042,.7)
+ flower(bob,.112,-.12,.193,.025,.57)
+ flower(spine,0,.112,.183,.032,0)
  const animated=new Set([...windLocks,...wheels,...sides.flatMap(Object.values)])
  const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
  mats.trim=solid
@@ -58,13 +73,20 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
     float key = dot(normalize(normal),normalize(mat3(viewMatrix)*vec3(.5,.75,.4)));
     float rim = 1.-smoothstep(.08,.32,abs(normal.z));
-    vec3 shade=mix(vec3(.43,.48,.68),vec3(.92,.91,.93),smoothstep(-.32,.38,key));
+    vec3 shade=mix(vec3(.47,.44,.66),vec3(1.,.93,.88),smoothstep(-.32,.38,key));
     float band=pow(max(0.,1.-abs(normal.y-.37)),16.);
     float edgeInk=smoothstep(.025,.18,abs(normal.z));
-    outgoingLight=(diffuseColor.rgb*(shade+.2*smoothstep(.62,.65,key)) + vec3(.14,.09,.046)*rim*max(0.,key)+band*.038)*(.58+.42*edgeInk);
+    outgoingLight=(diffuseColor.rgb*(shade+.2*smoothstep(.62,.65,key)) + vec3(.37,.17,.12)*rim*max(.13,key)+band*.038)*(.58+.42*edgeInk);
     #include <opaque_fragment>`)
   }
  }
+ // Individually tumbling petals on a short loop in front of the chase camera.
+ const petalShape=new T.SphereGeometry(1,6,4)
+ const petals=[0xffb8c6,0xffddd3,0xff89a1].map(color=>new T.MeshBasicMaterial({color}))
+ const drift=Array.from({length:58},(_,i)=>{
+  const leaf=new T.Mesh(petalShape,petals[i%3])
+  leaf.scale.set(.017+i%4*.003,.006,.038);scene.add(leaf);return leaf
+ })
  const cameraRig={time:0,route:null,x:0,h:0,yaw:0,roll:0,orbit:0,rail:0,zoom:0,sun:1}
  const shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x18203a,transparent:true,opacity:.47,depthWrite:false}))
  shade.rotation.x=-Math.PI/2-.115;scene.add(shade)
@@ -86,7 +108,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
   update(g.route,g.z);animateCity(g)
   const a=g.action,speed=g.v/20,dir=g.lean,slide=g.skid,gr=g.grind
-  const phase=a?clamp(a.t/a.duration,0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',flip=['flip','heel'].includes(a?.type)
+  const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*Math.max(0,g.y)))/14
+  const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',flip=['flip','heel'].includes(a?.type)
   const u=g.stroke
   const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
   const out=ease(u/.24)*(1-ease((u-.62)/.38))
@@ -106,15 +129,23 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const turn=Math.atan2(center(g.z+2)-center(g.z-2),4)
   const yaw=-turn-g.turn+g.side*1.23*slide+(/rail|ledge/.test(gr?.type)?1.18:0)
   const x=center(g.z)+g.x,ground=floor(g.z),y=ground+g.y
-  const wipe=g.fail?clamp((.93-g.fail)*5,0,1):0
-  rider.position.set(x,y+.028+wipe*.15,-g.z)
+  const blossom=!['tunnel','bridge'].includes(g.route.landmark(g.z))
+  drift.forEach((leaf,i)=>{
+   leaf.visible=blossom
+   if(!blossom)return
+   const z=g.z+((i*9.973-g.z*.89+1e7)%31)-1.5
+   const y=(i*3.71-t*(.45+i%5*.09)+1e6)%6
+   leaf.position.set(center(z)+5.7*Math.sin(i*12.45+t*.24)+Math.sin(t+i),road(z)+.05+y,-z)
+   leaf.rotation.set(t*2+i,t*.8+i,t*3.4+i)
+  })
+  rider.position.set(x,y+.028,-g.z)
   rider.rotation.order='YXZ'
   const spinAngle=spin?phase*phase*(3-2*phase)*Math.PI*2*(a.turns??1):0
   const slope=Math.atan((road(g.z+1)-road(g.z-1))*.5)
-  rider.rotation.set(slope*Math.cos(yaw)+arc*.1+wipe*1.39,yaw+(a?.turns===.5?0:spinAngle),-dir*.09-tilt*.78+wipe*.55+slope*Math.sin(yaw))
+  rider.rotation.set(slope*Math.cos(yaw)+arc*.1,yaw+(a?.turns===.5?0:spinAngle),-dir*.09-tilt*.78+slope*Math.sin(yaw))
   deck.rotation.z=flip?phase*Math.PI*2*(a.type==='flip'?1:-1):0
   deck.rotation.x=(grab?.34:.12)*arc+g.pop*1.9-Math.min(.095,g.charge*.24)
-  deck.rotation.y=wipe*1.8+(a?.turns===.5?spinAngle:0)
+  deck.rotation.y=(a?.turns===.5?spinAngle:0)
   const grip=grab?ease(arc*1.33):0
   const gripSide=a?.direction||-1
   deck.position.y=.106+.067*grip
@@ -227,7 +258,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   camera.rotateZ(damp('roll',clamp((-dir*.23-curve*.15)*(1-slide)-slide*.263*g.side,-.29,.29),8))
   camera.aspect=aspect;camera.fov=damp('zoom',50+speed*11.8+slide*1.5+g.impulse*1.42+forward,6);camera.updateProjectionMatrix()
   rig.time=g.time;rig.z=g.z;rig.route=g.route
-  skyMap.repeat.set(.72,.83);skyMap.offset.set(.14+turn*.103+.032*Math.sin(t*.023),.164)
+  skyMap.repeat.set(.84,.59);skyMap.offset.set(.08+turn*.063+.012*Math.sin(t*.023),.016)
   const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
   sunlight.intensity=2.14*damp('sun',shadeFactor,7)
   sunlight.target.position.set(x,ground,-g.z-6)

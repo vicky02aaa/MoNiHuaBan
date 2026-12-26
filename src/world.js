@@ -5,42 +5,28 @@ export function buildWorld(T,scene){
  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const pick=a=>a[Math.floor(rnd()*a.length)]
  const C=c=>new T.Color(c)
- scene.fog=new T.FogExp2(0xc6d7df,.0068)
+ scene.fog=new T.FogExp2(0xf6dace,.0062)
  const sky=document.createElement('canvas');sky.width=2560;sky.height=1280
- // Precompute a fractal cloud field once. Drift follows wind, not the ground.
- const p=sky.getContext('2d'),w=1024,h=512
- const pixels=p.createImageData(w,h)
- if(pixels?.data){
-  const field=Float32Array.from({length:65536},rnd)
-  function noise(x,y){
-   const a=Math.floor(x),b=Math.floor(y)
-   let u=x-a,v=y-b;u*=u*(3-2*u);v*=v*(3-2*v)
-   const row=j=>field[(a+j*256)&65535]*(1-u)+field[(a+1+j*256)&65535]*u
-   return row(b)*(1-v)+row(b+1)*v
+ // The panorama is decoded before the first render. Layer the far coastline into the haze.
+ const p=sky.getContext('2d')
+ if(globalThis.coastSky){
+  p.drawImage(globalThis.coastSky,0,0,2560,1280)
+  for(let k=0;k<3;k++){
+   p.beginPath();p.moveTo(0,1280)
+   for(let i=0;i<=2560;i+=3){
+    const ridge=27*Math.sin(i*.008+k)+14*Math.sin(i*.023+k*3)+6*Math.cos(i*.057)+3*rnd()
+    p.lineTo(i,869+39*k+ridge+35*Math.sin(i*.003+k))
+   }
+   p.lineTo(2560,1280);p.closePath()
+   p.fillStyle=['#cb93a255','#9e8fa876','#6a84a1b0'][k];p.fill()
   }
-  function cloud(x,y){
-   let v=0,k=.53
-   for(let i=0;i<7;i++){v+=noise(x,y)*k;x=x*2.07+43;y=y*2.03+24;k*=.49}
-   return Math.min(1,Math.max(0,(v-.49)*5.7))
-  }
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const t=Math.min(1,y/258),u=x/158,v=y/(84-53*t)
-   const density=cloud(u,v),shine=cloud(u-.023,v-.13)
-   const haze=Math.pow(t,1.82),opacity=density*(.89-.45*haze)
-   const light=249-36*shine+6*density
-   const offset=(x+y*w)*4
-   pixels.data[offset]=(43+181*haze)*(1-opacity)+light*opacity
-   pixels.data[offset+1]=(111+126*haze)*(1-opacity)+(light+4)*opacity
-   pixels.data[offset+2]=(172+69*haze)*(1-opacity)+(light+11)*opacity
-   pixels.data[offset+3]=255
-  }
-  const layer=document.createElement('canvas');layer.width=w;layer.height=h
-  layer.getContext('2d').putImageData(pixels,0,0)
-  p.drawImage(layer,0,0,2560,1280)
+  const haze=p.createLinearGradient(0,916,0,1240)
+  haze.addColorStop(0,'#ffdbc100');haze.addColorStop(1,'#f7d2b9')
+  p.fillStyle=haze;p.fillRect(0,916,2560,364)
  }
  const skyMap=new T.CanvasTexture(sky);skyMap.colorSpace=T.SRGBColorSpace;scene.background=skyMap
  const plain=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
- const asphalt=new T.MeshStandardMaterial({color:0x63666a,roughness:.96,metalness:0,side:T.DoubleSide})
+ const asphalt=new T.MeshStandardMaterial({color:0x666379,roughness:.96,metalness:0,side:T.DoubleSide})
  asphalt.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 streetP;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
@@ -87,7 +73,7 @@ export function buildWorld(T,scene){
    pos.push(v.x,v.y-target.position.y,v.z-target.position.z)
    n.fromBufferAttribute(normal,b).applyQuaternion(q)
    const dot=n.dot(sun),f=flat?1:(dot>.65?1.08:dot>.22?.94:dot>0?.79:.59)
-   cols.push(col.r*f,col.g*(f+.025),col.b*(1-(1-f)*.44))
+   cols.push(col.r*(f*1.09)+.013,col.g*(f*.93+.023)+.006,col.b*(.62+f*.27)+.027)
   }
  }
  const box=(...a)=>shape(cube,...a)
@@ -101,16 +87,17 @@ export function buildWorld(T,scene){
    vec2 uv=P.xz;
    float d=length(P-cameraPosition);
    float h=sin(uv.y*3.+sin(uv.x*.72))+cos(uv.x*.37+uv.y*2.);
-   vec3 c=mix(vec3(.03,.74,.83),vec3(.025,.53,.82),smoothstep(0.,170.,d));
+   vec3 c=mix(vec3(.17,.69,.72),vec3(.14,.54,.70),smoothstep(0.,170.,d));
    c+=smoothstep(1.68,1.9,h)*.36;
-   gl_FragColor=vec4(mix(c,vec3(.79,.94,1.),smoothstep(165.,580.,d)),1.);
+   gl_FragColor=vec4(mix(c,vec3(.91,.84,.82),smoothstep(165.,580.,d)),1.);
   }`}))
  sea.rotation.x=-Math.PI/2;sea.position.y=-79;scene.add(sea)
+ const foothill=new T.IcosahedronGeometry(.5,1)
  for(let i=0;i<29;i++){
   let x=-500+i*38,z=448+rnd()*110
-  orb(x,-84,z,160+rnd()*120,42+rnd()*96,155,pick([0x89a4b2,0x7899a3,0x829daa]))
+  shape(foothill,x,-84,z,160+rnd()*120,36+rnd()*81,155,pick([0xaca6bd,0x9d9bb3,0xbdb4bf]))
  }
- for(let i=0;i<14;i++)orb(147+rnd()*110,-86,i*45,113,rnd()*73+27,180,0x82c5cd)
+ for(let i=0;i<14;i++)orb(147+rnd()*110,-86,i*45,113,rnd()*73+27,180,0x9dafbb)
  for(let i=0;i<17;i++){
   let x=35+rnd()*105,z=90+rnd()*165
   box(x,-78.5,z,3,.7,7,0x294d72);box(x,-75,z,.12,7,.12,0xfffcde)
@@ -224,15 +211,23 @@ export function buildWorld(T,scene){
  function tree(x,y,z,pink){
   pipe(x,y+2,z,.29,4.2,0x85604a)
   box(x+.36,y+2.77,z,.19,1.87,.19,0x704452,0,0,-.45)
-  for(let j=0;j<19;j++){
-   const a=j*2.4,l=rnd()*1.46
-   orb(x+Math.cos(a)*l,y+4.9-l+rnd()*.81,z+Math.sin(a)*l,1.92,1.51,2.23,
-    pink?pick([0xbe8892,0xd6b8bf,0xd7999d]):pick([0x487256,0x63875a,0x91a263,0x255648]))
+  const sakura=pink||Math.floor(z/10)%4!==2
+  const shades=sakura?[0x9e5979,0xdf8297,0xffadbb,0xffc7c4,0xffe0ce]:[0x254059,0x256467,0x549074,0x80ac76,0xc4cb79]
+  for(let j=0;j<5;j++){
+   const a=j*2.4
+   box(x+.54*Math.cos(a),y+3.27,z+.54*Math.sin(a),.14,1.96,.14,0x754151,Math.sin(a)*.75,0,-Math.cos(a)*.75)
+  }
+  for(let j=0;j<24;j++){
+   const a=j*2.4,l=Math.sqrt(rnd())*2.05,b=Math.cos(a)*l,c=Math.sin(a)*l
+   const top=5.8-l*.79+rnd()*.63
+   const shade=Math.min(4,Math.max(0,Math.floor(2.8-l*.8+b*.71+rnd()*.9)))
+   orb(x+b,y+top,z+c,1.91,1.28,1.91,shades[shade])
+   orb(x+b+.17,y+top+.42,z+c,.98,.73,1.13,shades[Math.min(4,shade+1)])
   }
  }
  function house(side,z,i){
   const x=center(z)+side*(10.5+rnd()*1.6),y=road(z),w=7,h=5.4+Math.floor(3*rnd())*2.6
-  const color=pick([0xffedcf,0xffc78c,0xaadbd6,0xffecbd,0xffad97,0xfff4ed]),roof=pick([0x275e7f,0x437191,0xcd5644])
+  const color=pick([0xf7dcc0,0xe6a189,0x8ac3bb,0xedd3a6,0xdb8b83,0xffeed8]),roof=pick([0x275e7f,0x437191,0xcd5644])
   box(x,y+h*.5-3,z,w,h+6,9.65,color)
   box(x,y+.22,z,w+.05,.46,9.73,0x75858e)
   for(let j of [-1,1]){
@@ -279,6 +274,14 @@ export function buildWorld(T,scene){
    for(let j=0;j<13;j++)box(x-side*4.2,y+2.65,z+(j-6)*.52,1.75,.23,.53,j%2?white:clr,0,0,side*.28)
    sign(x-side*4.92,y+4,z-3.2,2.5,.68,pick(['喫茶 潮風','サイダー','海 の 家','波乗り','青空商店','ラムネ']),pick(['#e44d38','#007f93','#156695']))
   }
+  if(target.userData.shopping){
+   const front=x-side*4.77
+   for(let j=-2;j<=2;j++){
+    box(front,y+2.32,z+j*1.24,.017,.62,.021,ink)
+    orb(front,y+2.02,z+j*1.24,.46,.58,.46,j%2?0xe84846:0xffc570)
+    box(front,y+1.75,z+j*1.24,.18,.06,.18,ink)
+   }
+  }
   const facade=x-side*3.69
   // Ventilation unit, rain hood, wall battens and flower boxes.
   box(facade,y+3.3,z+4,.54,.73,1.15,white)
@@ -321,7 +324,7 @@ export function buildWorld(T,scene){
       path(offset+4.34*r,.015,z,.11,.022,2.05,0xf5fbfb)
       if(!pavement.joined||r>0){
        path(offset+5*r,.61,z,.08,1.22,.09,white)
-       path(offset+5*r,1.16,z,.11,.09,2.05,0x07b6bd)
+       path(offset+5*r,1.16,z,.11,.09,2.05,0x387b83)
       }
      }
      if(z%6===0)path(offset,.014,z,.12,.024,1.9,0x97fff3)
@@ -333,17 +336,17 @@ export function buildWorld(T,scene){
     for(const r of [-1,1]){
      const tower=local%40===8
      const cable=3.1+8.7*((local+12)%40/20-1)**2
-     path(r*5.63,.41,z,.34,.82,2.03,0xe34638)
+     path(r*5.63,.41,z,.34,.82,2.03,0xb94451)
      path(r*5.63,cable*.5,z,.063,cable,.072,white)
      const dy=17.4*((local+12)%40-20)/400
-     shape(cube,r*5.63,cable,z,.2,.24,2.06*Math.hypot(1,dy),0xf44c36,Math.atan(dy),0,0,true)
+     shape(cube,r*5.63,cable,z,.2,.24,2.06*Math.hypot(1,dy),0xe46e60,Math.atan(dy),0,0,true)
      if(tower){
       path(r*5.63,5,z,.85,15,1.24,0xed4733)
       path(r*5.63,12.65,z,.42,.34,.4,0xffed88)
      }
     }
     if(local%40===8){
-     path(0,11.36,z,11.7,1.09,1.26,0xdf3c33)
+     path(0,11.36,z,11.7,1.09,1.26,0xc64651)
      path(0,8.86,z,11.7,.62,1.04,0xf8583f)
     }
    }

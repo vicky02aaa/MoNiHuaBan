@@ -6,3 +6,9 @@ test('portable build includes renderer, controls, credit and no external depende
  for(const marker of ['WebGLRenderer','keydown','keyup','blur','localStorage','three.js authors','潮见坂'])assert(s.includes(marker),marker)
  assert(!/<(?:script|link|img) [^>]*(src|href)=/i.test(s))
 })
+
+test('the offline game ships its panorama and contains no fall or rewind UI',()=>{
+ const html=readFileSync('dist/疾速滑行.html','utf8')
+ assert(html.includes(readFileSync('Resources/sky.jpg').toString('base64')))
+ assert(!html.includes('摔倒')&&!html.includes('this.crash(')&&!html.includes('this.distance-14'))
+})

@@ -1,6 +1,6 @@
 import {clamp} from './ride.js'
 export function overlay(canvas){
- const c=canvas.getContext('2d'),ink='#102641',light='#fffdf5',gold='#ffe34d',mint='#60ffe5',red='#ff542c'
+ const c=canvas.getContext('2d'),ink='#242541',light='#fffdf5',gold='#ffdd8e',mint='#a5f6e4',red='#f06c87'
  function text(str,x,y,s,col=light,align='left',italic=false,shadow=false){
   c.save();c.fillStyle=col;c.textAlign=align;c.textBaseline='middle'
   c.font=(italic?'italic ':'')+'900 '+s+'px "Arial Black",Arial,"Microsoft YaHei",sans-serif'
@@ -20,6 +20,9 @@ export function overlay(canvas){
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H)
   const scale=Math.min(W/1060,H/720),w=W/scale,h=H/scale,mid=w*.5
   c.scale(scale,scale)
+  const sun=c.createRadialGradient(w*.78,h*.09,0,w*.78,h*.09,w*.55)
+  sun.addColorStop(0,'#ffe7ac32');sun.addColorStop(.55,'#ffb69c0c');sun.addColorStop(1,'#fa949800')
+  c.fillStyle=sun;c.fillRect(0,0,w,h)
   if(g.v>13&&!g.paused){
    c.save()
    c.strokeStyle='rgba(225,249,255,'+Math.min(.42,(g.v-13)*.046)+')'
@@ -32,10 +35,10 @@ export function overlay(canvas){
    }
    c.restore()
   }
-  const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#0b356654');dark.addColorStop(1,'#0b356600')
+  const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('晴 海 长 坡   /   5.0',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   5.1',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -48,7 +51,7 @@ export function overlay(canvas){
   text(String(Math.floor(g.v*3.6)).padStart(2,'0'),w-106,56,50,light,'right',true,true)
   text('km/h',w-35,67,18,light,'right',true,true)
   const distance=g.distance<1000?Math.floor(g.distance)+' m':(Math.floor(g.distance/10)/100).toFixed(2)+' km'
-  bar(w-274,91,237,36,'#102641dd',7)
+  bar(w-274,91,237,36,'#242541dd',7)
   text(g.coast?"湖上支线":g.route.label(g.z),w-254,110,15,mint)
   text(distance,w-47,110,20,light,'right',true)
   if(g.stroke){
@@ -57,18 +60,23 @@ export function overlay(canvas){
    bar(w-208,172,170*g.stroke,4,gold,3)
   }
   if(!g.started){
+   const veil=c.createLinearGradient(0,h*.48,0,h)
+   veil.addColorStop(0,'#231d4300');veil.addColorStop(1,'#221739bb')
+   c.fillStyle=veil;c.fillRect(0,h*.48,w,h*.52)
+   text('樱 海 来 风',44,h-176,48,light,'left',true,true)
+   text('S A K U R A    /    C O A S T',49,h-136,15,'#ffe3cb','left',false,true)
    let x=mid,y=h-138
    bar(x-144,y,288,55,ink,12);bar(x-144,y,9,55,mint,12)
    chip('W',x-109,y+12,41);text('按住滑行出发',x-47,y+28,22)
    text('››',x+103+Math.sin(t*5)*3,y+26,28,gold,'center',true)
-   bar(x-453,h-61,906,42,'#102641e8',9)
+   bar(x-453,h-61,906,42,'#242541e8',9)
    text('Shift   蹬地加速      A / D   转向      S   刹车      空格   蓄力跳      左键   翻板      右键   横滑 / 抓板      双键   转体',x,h-39,16,light,'center')
   }else if(g.paused){
    bar(0,0,w,h,'#061b36a0')
    bar(mid-234,h*.5-162,468,324,ink,23);bar(mid-213,h*.5-162,462,7,mint,1)
    text('已暂停',mid,h*.5-95,40,light,'center',true)
    text('ESC   继续滑行',mid,h*.5-24,25,gold,'center',true)
-   text('特技  '+fmt(g.hit)+'     摔倒  '+fmt(g.falls)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
+   text('特技  '+fmt(g.hit)+'     最长连招  '+fmt(g.bestChain)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
    bar(mid-123,h*.5+78,246,42,red,8);text('Backspace   重新挑战',mid,h*.5+99,18,light,'center')
   }else{
    const q=g.prompt()
@@ -82,13 +90,13 @@ export function overlay(canvas){
    }
    if(g.ttl>0){
     c.save();c.globalAlpha=clamp(g.ttl*5,0,1)
-    text(g.grade,mid,h*.192,37,g.fail?'#ff947e':gold,'center',true,true)
+    text(g.grade,mid,h*.192,37,gold,'center',true,true)
     text(g.msg,mid,h*.192+37,20,light,'center',false,true)
     c.restore()
    }
    if(g.charge){bar(mid-60,h-98,120,7,ink,2);bar(mid-60,h-98,120*clamp(g.charge/.48,0,1),7,mint,2)}
    if(g.z<45){
-    bar(mid-198,h-65,396,34,'#102641d9',7)
+    bar(mid-198,h-65,396,34,'#242541d9',7)
     text('自由选线    ·    右键长按横滑    ·    空中双键转体',mid,h-48,16,light,'center')
    }
    text('ESC   暂停     /     BACKSPACE   重来',w-30,h-28,13,light,'right',true,true)

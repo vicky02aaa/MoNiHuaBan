@@ -9,7 +9,7 @@ test('all baked vertices and animated skeleton transforms stay finite',()=>{
  let scene,camera
  const shader={...T,WebGLRenderer:class{render(s,c){scene=s;camera=c;s.updateMatrixWorld();c.updateMatrixWorld()}}}
  const make=new Function('document',...Object.keys(ride),src+';return view')(document,...Object.values(ride))
- const renderer=make(shader,{width:1280,height:720},readFileSync('Resources/Sora.glb').toString('base64')),g=new ride.Ride()
+ const renderer=make(shader,{width:1280,height:720},readFileSync('Resources/Sora.glb').toString('base64')),g=new ride.Ride(3101)
  renderer.draw(g,0)
  for(const o of scene.children)if(o.isMesh){
   assert(o.geometry.attributes.position.array.every(Number.isFinite),'invalid vertex in street mesh')
