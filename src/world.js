@@ -1,4 +1,4 @@
-import {edge,blockSize,mixSeed} from './ride.js'
+import {clamp,edge,blockSize,mixSeed} from './ride.js'
 // World coordinates use negative Z for downhill travel. Static geometry is baked into street blocks.
 export function buildWorld(T,scene){
  let seed=137
@@ -182,6 +182,8 @@ export function buildWorld(T,scene){
  }
  flush(false)
  // Bake one mesh per vehicle type, then reuse it for each active road user.
+ const soft=new T.SphereGeometry(.5,10,7)
+ const oval=(...a)=>shape(soft,...a)
  const rim=new T.CylinderGeometry(.5,.5,1,24)
  function bodyShell(w,h,d,r,taper){
   const g=new T.BoxGeometry(w,h,d,10,6,12),a=g.attributes.position
@@ -236,6 +238,19 @@ export function buildWorld(T,scene){
    for(const r of [-1,1]){
     for(let j=big?-1:0;j<=(big?1:0);j++)box((big?.834:.786)*r,(roof+.89)/2,j*length*.35-.08,.054,roof-.84,.076,color,0,0,big?0:r*.14)
     box(.94*r,1.11,big?length*.44:.81,.18,.12,.185,color)
+    // Layered optics, grille, bumper, licence surround and side indicators.
+    box(.37*r,.61,length/2+.03,.57,.23,.057,tire)
+    for(let j=0;j<3;j++)box(.31*r,.54+j*.063,length/2+.063,.57,.017,.022,0x9daeb9)
+    box(.64*r,.72,length/2+.039,.46,.2,.044,windowBlue)
+    box(.65*r,.764,length/2+.073,.39,.059,.031,0xffffdf)
+    box(.817*r,.68,length/2+.07,.051,.125,.023,0xff941e)
+    box(.69*r,.35,length/2+.017,.305,.045,.055,0xffecc5)
+    box(.699*r,.745,-length/2-.033,.281,.061,.032,0xff6946)
+    box(.54*r,.701,-length/2-.037,.106,.044,.021,0xffdc8e)
+    box(.37*r,.83,-length/2-.008,.43,.04,.043,0xabbcca)
+    box(.91*r,.43,0,.025,.043,length-.53,0x32313e)
+    box(.976*r,1.11,big?length*.44-.099:.71,.124,.076,.015,0x84b6cc)
+    for(let k=-1;k<=1;k++)box(k*.126,.485,r*(length/2+.039),.059,.084,.016,0x354154)
     box(.62*r,.72,length/2,.44,.17,.048,0xfff6cf)
     box(.67*r,.73,-length/2,.35,.23,.055,0xe53429)
     box(0,.49,r*(length/2+.016),.57,.184,.036,0xeae6d7)
@@ -243,6 +258,7 @@ export function buildWorld(T,scene){
      const z=k*(length/2-.68)
      shape(rim,.86*r,.317,z,.637,.224,.637,tire,0,0,Math.PI/2)
      for(let n=0;n<6;n++)box(.998*r,.317,z,.018,.042,.42,0xd9e2de,n*Math.PI/6)
+     shape(rim,1.009*r,.317,z,.116,.023,.116,tire,0,0,Math.PI/2)
      shape(rim,.978*r,.317,z,.38,.033,.38,0xb0b5bb,0,0,Math.PI/2)
     }
    }
@@ -252,17 +268,36 @@ export function buildWorld(T,scene){
  function walker(i){
   const root=new T.Group(),coat=[0xd07549,0xded6bf,0x578e95,0x486183,0x964d54][i%5]
   target=root
-  box(0,1.1,0,.4,.62,.275,coat)
-  orb(0,1.56,0,.265,.33,.265,0xd7a687)
-  orb(0,1.665,-.02,.29,.204,.3,tire)
-  box(0,1.16,-.167,.32,.43,.18,0x35455c)
+  const skin=[0xf4c098,0xc08064,0xe2aa82][i%3],hair=[0x422d36,0x252635,0x753a2d][i%3]
+  oval(0,1.1,0,.485,.743,.356,coat)
+  oval(0,1.55,0,.281,.345,.284,skin)
+  oval(0,1.637,-.028,.318,.25,.318,hair)
+  oval(0,1.563,-.09,.305,.294,.175,hair)
+  if(i%3===0)oval(0,1.735,-.105,.168,.165,.15,hair)
+  if(i%3===1){
+   oval(0,1.702,0,.34,.146,.33,coat)
+   oval(0,1.664,.145,.31,.033,.224,coat)
+  }
+  for(const r of [-1,1]){
+   oval(r*.055,1.549,.128,.025,.032,.017,tire)
+   oval(r*.134,1.536,0,.045,.077,.055,skin)
+   box(r*.076,1.37,.118,.076,.132,.036,0xffefd5,0,0,-r*.64)
+   box(r*.142,1.234,.106,.034,.329,.057,0x38435a,.17)
+  }
+  for(let k=0;k<3;k++)oval(0,1.26-k*.105,.169,.027,.027,.026,0xffdf95)
+  oval(0,1.146,-.167,.368,.491,.245,0x35455c)
+  oval(0,1.083,-.256,.265,.22,.099,0x976956)
+  box(0,1.122,-.301,.21,.021,.015,0xd3bb87)
   flush()
   const limbs=[]
   for(const r of [-1,1])for(const leg of [true,false]){
    target=new T.Group();root.add(target);limbs.push(target)
-   box(0,leg?-.38:-.27,0,leg?.148:.107,leg?.76:.54,.14,leg?0x333e4c:coat)
+   const trouser=i%2?0x333e4c:0x57414b
+   oval(0,leg?-.17:-.11,0,leg?.185:.146,leg?.52:.379,.178,leg?trouser:coat)
+   oval(0,leg?-.54:-.37,.012,leg?.15:.124,leg?.47:.349,.154,leg?trouser:coat)
+   if(leg)oval(0,-.74,.066,.175,.143,.287,tire)
    if(leg)box(0,-.75,.045,.155,.128,.267,0xf1ebdf)
-   else orb(0,-.56,0,.096,.144,.107,0xd7a687)
+   else oval(0,-.56,0,.096,.144,.107,0xd7a687)
    flush();target.position.set(r*(leg?.097:.251),leg?.815:1.345,0)
   }
   root.scale.setScalar(.92+i%4*.037);root.visible=false;scene.add(root)
@@ -293,6 +328,7 @@ export function buildWorld(T,scene){
    root.visible=true
    const swing=Math.sin(time*stride*4.7+i)*(i%4===0?0:.48)
    root.position.set(route.center(s)+side*(side>0?5.14:5.08),route.road(s)+.16+.04*Math.abs(swing),-s)
+   root.position.y+=.033*Math.abs(swing)*2
    const frame=route.map(s,root.position.x)
    root.position.x=frame.x;root.position.z=frame.z
    root.rotation.y=(walk>9?0:Math.PI)-frame.angle
@@ -325,6 +361,16 @@ export function buildWorld(T,scene){
    const a=j*2.4
    box(x+.54*Math.cos(a),y+3.27,z+.54*Math.sin(a),.14,1.96,.14,0x754151,Math.sin(a)*.75,0,-Math.cos(a)*.75)
   }
+  // Fine tapered branches and individual sprays at the canopy silhouette.
+  for(let j=0;j<9;j++){
+   const a=j*2.4,dx=Math.cos(a),dz=Math.sin(a)
+   shape(rod,x+dx*1.11,y+3.81,z+dz*1.11,.071,1.79,.069,0x794844,dz*1.04,0,-dx*1.04)
+   for(let k=0;k<7;k++){
+    const b=a+k*.091,rad=1.94+.31*Math.sin(k*4+j)
+    shape(ball,x+rad*Math.cos(b),y+4.03+.26*Math.cos(j+k*3),z+rad*Math.sin(b),.46,.21,.34,
+     sakura?[0xffb4c9,0xffe4d6,0xee91a4][k%3]:[0x8ab961,0x487b56,0xb2d369][k%3],b,0,j*.86)
+   }
+  }
   for(let j=0;j<15;j++){
    const a=j*2.4,l=Math.sqrt(rnd())*2.13,b=Math.cos(a)*l,c=Math.sin(a)*l
    const top=5.95-l*.8+rnd()*.49
@@ -337,6 +383,49 @@ export function buildWorld(T,scene){
     return [x+b+f*dx,y+top+f*(dy*.82+.12*dx),-z-c+f*dz,.71+.24*dy*f+.13*dx*f+.11*dz*f+.076*b]
    },tint)
   }
+ }
+ // Share the luminous face and spill textures across recycled blocks.
+ const blades=new Map(),pools=new Map()
+ const shops=['潮風','月見','珈琲','花火','青空','夜市','星海','柚子']
+ const tubes=['#3bf9ff','#ff417e','#ffb22f','#c582ff']
+ function marquee(side,z,y,x,index){
+  const key=index%shops.length,color=tubes[key%4]
+  if(!blades.has(key)){
+   const c=document.createElement('canvas');c.width=240;c.height=640
+   const ctx=c.getContext('2d')
+   ctx.fillStyle='#18162f';ctx.fillRect(50,52,140,536)
+   ctx.shadowColor=color;ctx.strokeStyle=color;ctx.lineWidth=7
+   ctx.font='bold 102px "Microsoft YaHei",sans-serif';ctx.textAlign='center'
+   for(const radius of [38,14,4]){
+    ctx.shadowBlur=radius;ctx.strokeRect(53,55,134,530)
+    ctx.fillStyle=radius===4?'#fff6e2':color
+    for(let j=0;j<2;j++)ctx.fillText(shops[key][j],120,271+j*149,111)
+    ctx.beginPath();ctx.arc(120,130,31,0,Math.PI*2);ctx.stroke()
+    for(let j=0;j<3;j++)ctx.fillRect(80,475+j*19,80,6)
+   }
+   ctx.shadowBlur=0;ctx.fillStyle='#fff'
+   for(let j=0;j<11;j++)ctx.fillRect(67+j*10,567,4,4)
+   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+   const mat=new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false})
+   mat.userData.light=night
+   blades.set(key,mat)
+  }
+  const sign=new T.Mesh(new T.PlaneGeometry(2.14,5.35),blades.get(key))
+  sign.name='Blade sign'
+  sign.position.set(x,y+5.7-target.position.y,-z-target.position.z)
+  sign.rotation.y=-side*.18;target.add(sign)
+  if(!pools.has(color)){
+   const c=document.createElement('canvas');c.width=c.height=96
+   const p=c.getContext('2d'),g=p.createRadialGradient(48,48,0,48,48,48)
+   g.addColorStop(0,'#fff');g.addColorStop(.5,'#ffffff59');g.addColorStop(1,'#ffffff00')
+   p.fillStyle=g;p.fillRect(0,0,96,96)
+   pools.set(color,new T.MeshBasicMaterial({color,map:new T.CanvasTexture(c),blending:T.AdditiveBlending,transparent:true,depthWrite:false}))
+  }
+  const light=new T.Mesh(new T.PlaneGeometry(5.4,8.2),pools.get(color))
+  light.position.copy(sign.position);light.position.z+=.08;target.add(light)
+  const pool=new T.Mesh(new T.PlaneGeometry(7.3,9),pools.get(color))
+  pool.position.set(center(z)+side*4.64,road(z)+.075-target.position.y,-z-target.position.z)
+  pool.rotation.x=-Math.PI/2+Math.atan((road(z+1)-road(z-1))*.5);target.add(pool)
  }
  function house(side,z,i){
   const x=center(z)+side*(10.5+rnd()*1.6),y=road(z),w=7,h=5.4+Math.floor(3*rnd())*2.6
@@ -377,6 +466,29 @@ export function buildWorld(T,scene){
    sign(x-side*4.92,y+4,z-3.2,2.5,.68,pick(['喫茶 潮風','サイダー','海 の 家','波乗り','青空商店','ラムネ']),pick(['#e44d38','#007f93','#156695']))
   }
   if(target.userData.shopping){
+   const index=Math.abs(i+(side>0?3:0))
+   const lane=center(z)+side*5.61
+   const tint=[0x39efff,0xff4e91,0xffc155,0xab81ff][index%4]
+   marquee(side,z+2.84,y,lane,index)
+   for(const k of [3.91,7.31])box((lane+x)/2,y+k,z+2.84,Math.abs(x-lane),.091,.102,metal)
+   const tower=5+index%4*3
+   box(x+side*2.2,y+h+tower/2-.32,z,5.86,tower,8.14,0x404365)
+   for(let k=0;k<tower-1;k+=2){
+    box(x-side*.78,y+h+k+.83,z,.09,.82,7.63,0x233458)
+    for(let j=-2;j<=2;j++){
+     const lit=(k+j+index)%4!==0
+     box(x-side*.86,y+h+k+.84,z+j*1.42,.12,.69,1.18,lit?(j%2?0xffcf86:0x70c1ed):0x343957)
+     box(x+side*2+j,y+h+k+.84,z-4.13,.84,.68,.09,lit?0xffcb74:0x252f57)
+    }
+   }
+   for(const r of [-1,1]){
+    const shopX=x-side*3.75
+    box(shopX,y+1.48,z+r*2.44,.15,1.97,2.35,0xffbf75)
+    for(let k=-1;k<=1;k++)box(shopX-side*.12,y+1.46,z+r*2.44+k*.97,.09,2.03,.066,ink)
+    for(const h of [.56,1.31,2.29])box(shopX-side*.16,y+h,z+r*2.44,.092,.078,2.21,ink)
+   }
+   box(x-side*4.88,y+2.48,z,.097,.078,6.73,tint)
+   box(x-side*3.91,y+h-.24,z,.21,.128,9.73,tint)
    const front=x-side*4.77
    for(let j=-2;j<=2;j++){
     box(front,y+2.32,z+j*1.24,.017,.62,.021,ink)
@@ -813,6 +925,13 @@ export function buildWorld(T,scene){
     path(6.13,.7,z,.09,.07,4.05,white)
    }
    if(!bends&&!bridge&&!tunnel&&z%10===0){
+    if(area===2&&z%40===0){
+     for(let j=-6;j<=6;j++){
+      const h=6.8+j*j*.042
+      path(j*.82,h,z,.86,.038,.034,ink,j*.10)
+      shape(ball,j*.82,h-.19,z,.206,.274,.206,j%2?0xffdb97:0x8dffff,0,0,0,true)
+     }
+    }
     if(area!==0&&!mountain)house(-1,z,Math.abs(z/10))
     else tree(center(z)-7.1,road(z),z,z%40===0)
     if(area===2||area===1&&!mountain&&z%30!==0)house(1,z,z/10)
@@ -854,6 +973,7 @@ export function buildWorld(T,scene){
    const {x,z}=c,color=pick([0xf7784a,0xffcc42,0x299cae,0xf5f1df,0x3075be])
    path(x,.1,z,1.93,.06,4.3,ink)
    const parked=fleet.get(color===0xffcc42?'taxi':'sedan').clone()
+   parked.userData.obstacle={z,x,len:1.91,width:.93}
    parked.position.set(center(z)+x,road(z)+.015-target.position.y,-z-target.position.z)
    parked.rotation.set(-Math.atan((road(z+1)-road(z-1))*.5),Math.PI-Math.atan((center(z+1)-center(z-1))*.5),0,'YXZ')
    parked.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()})
@@ -990,9 +1110,39 @@ export function buildWorld(T,scene){
   activeRoute=route
  }
  function lighting(phase){
+  for(const mat of pools.values())mat.opacity=phase.night*.52+phase.dusk*.08
+  for(const mat of blades.values())mat.color.setScalar(.55+phase.dusk*.34+phase.night*.52)
   dusk.value=phase.dusk;night.value=phase.night
   scene.fog.color.set(0xf6dace).lerp(C(0xff916a),phase.dusk).lerp(C(0x283773),phase.night)
   scene.fog.density=.0062+.002*phase.night
  }
- return {lighting,skyMap,update,animateCity,collar}
+ // Fade only the car intersecting the chase boom, never a whole fleet material.
+ const ghosts=new Map()
+ function sightline(game,x,rear,back){
+  function check(o,c){
+   const d=game.z-c.z,near=clamp((d-c.len)/back,0,1),far=clamp((d+c.len)/back,0,1)
+   const cx=game.route.center(c.z)+c.x
+   const a=x+(rear-x)*near,b=x+(rear-x)*far
+   const gap=Math.max(Math.min(a,b)-cx,cx-Math.max(a,b))
+   const dim=!game.coast&&d>-c.len-.24&&d<back+c.len&&gap<c.width+.48
+   if(!!o.userData.dim===dim)return
+   o.userData.dim=dim
+   o.traverse(m=>{
+    if(!m.isMesh)return
+    if(!dim){m.material=m.userData.opaque;return}
+    const base=m.material
+    m.userData.opaque=base
+    if(!ghosts.has(base)){
+     const ghost=base.clone()
+     ghost.onBeforeCompile=base.onBeforeCompile
+     Object.assign(ghost,{transparent:true,opacity:.14,depthWrite:false,side:T.FrontSide})
+     ghosts.set(base,ghost)
+    }
+    m.material=ghosts.get(base)
+   })
+  }
+  for(const c of game.traffic)if(agents.has(c.id))check(agents.get(c.id),c)
+  for(const block of blocks.values())for(const o of block.children)if(o.userData.obstacle)check(o,o.userData.obstacle)
+ }
+ return {sightline,lighting,skyMap,update,animateCity,collar}
 }
