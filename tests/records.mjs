@@ -5,8 +5,11 @@ import {Ride} from '../src/ride.js'
 test('save secured high score immediately with no finish or reset required',()=>{
  const src=readFileSync('src/main.js','utf8')
  const g=new Ride(9),values=new Map(),storage={setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k)}
- const paint=new Function('game','window','localStorage','render','ui',
- src.slice(src.indexOf('let best='),src.indexOf('function resize'))+src.slice(src.indexOf('function paint'),src.indexOf('let prev='))+';return paint')(g,{},storage,{draw(){}},()=>{})
+ const factory=new Function('demo','game','window','localStorage','render','ui',
+ src.slice(src.indexOf('let best='),src.indexOf('function resize'))+src.slice(src.indexOf('function paint'),src.indexOf('let prev='))+';return paint')
+ const paint=factory(false,g,{},storage,{draw(){}},()=>{})
+ const preview=factory(true,g,{},storage,{draw(){}},()=>{})
+ g.bank=900;preview(0);assert.equal(values.size,0)
  g.bank=260;g.combo=43;paint(0)
  assert.equal(Number(values.get('shiomi.endless.best')),260)
  g.press('backspace');paint(0);assert.equal(Number(values.get('shiomi.endless.best')),260)

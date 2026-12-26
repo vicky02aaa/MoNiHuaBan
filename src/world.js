@@ -158,6 +158,13 @@ export function buildWorld(T,scene){
    for(let j=0;j<13;j++)box(x-side*4.2,y+2.65,z+(j-6)*.52,1.75,.23,.53,j%2?white:clr,0,0,side*.28)
    sign(x-side*4.92,y+4,z-3.2,2.5,.68,pick(['喫茶 潮風','サイダー','海 の 家','波乗り','青空商店','ラムネ']),pick(['#e44d38','#007f93','#156695']))
   }
+  const facade=x-side*3.69
+  // Ventilation unit, rain hood, wall battens and flower boxes.
+  box(facade,y+3.3,z+4,.54,.73,1.15,white)
+  for(let k=-2;k<=2;k++)box(facade-side*.28,y+3.32+k*.104,z+4,.03,.045,.87,metal)
+  for(let k=0;k<7;k++)box(facade,y+1.28,z-4.5+k*.12,.23,2.55,.064,0x964e37)
+  for(let k=0;k<8;k++)box(x-side*4.27,y+1.27,z+1.56+k*.15,.15,.16,.15,k%3?0xff7594:white)
+  box(x-side*4.18,y+1.08,z+2.1,.41,.18,1.33,0x477e46)
   if(i%4===1){
    let a=x-side*4
    box(a,y+1.18,z-2,1.14,2.36,1.35,0xf54432)
@@ -353,6 +360,35 @@ export function buildWorld(T,scene){
    if(z%12===0)path(10,-17,z,1.85,30,1.9,0x6d869b)
    if(z%40===0)flush()
   }
+  if(crossing||n===0){
+   for(let k=0;k<26;k++){
+    const z=start+7+k
+    path(14,-.86,z,4.6,.62,1.015,0x9eacc2)
+    path(12,-.53,z,.32,.055,.97,0xffb931)
+    path(14,3.47,z,5,.19,1.018,0x117b8d)
+    path(11.55,3.33,z,.12,.26,1.018,white)
+    if(k%6===0){
+     path(14,1.4,z,.21,4,.23,metal)
+     path(14,3.24,z,4.85,.24,.24,metal)
+     path(14.6,.04,z,.72,.18,2.46,0xfb7341)
+     path(14.6,-.27,z,.32,.54,2.14,metal)
+    }
+   }
+   sign(center(start+7)+13.95,road(start+7)+2.65,start+6.8,4.1,1.01,'潮見坂駅','#155778')
+  }
+  if(!bridge&&!tunnel){
+   flush()
+   for(let k=6;k<blockSize;k+=16){
+    const z=start+k
+    path(5.67,2.25,z,.075,4.5,.075,metal)
+    path(5.27,4.38,z,.97,.06,.06,white)
+    path(5.22,3.36,z,.78,1.92,.035,k%32===6?0xff533e:0x059fbc)
+    for(let j=0;j<3;j++)path(5.22,2.67+j*.28,z-.026,.71,.12,.021,white,.37)
+    shape(rod,5.22,3.87,z-.03,.45,.041,.45,white,Math.PI/2,0,0,true)
+   }
+   flush()
+   target.children.at(-1).userData.detail=true
+  }
   if(area===3||n===0){
    const f=start+15+Math.floor(rnd()*19)
    for(let i=0;i<3;i++){
@@ -384,6 +420,7 @@ export function buildWorld(T,scene){
   // Move the distant coast with the descent. Never bring water through the street.
   sea.position.set(0,route.road(z)-55,-z)
   skyline.position.set(0,sea.position.y+79,-z)
+  for(const [i,b] of blocks)for(const child of b.children)if(child.userData.detail)child.visible=i<=current+1
   if(current===last&&activeRoute===route){
    // Only the farthest block is built incrementally. It is ready before it enters view.
    if(pending){

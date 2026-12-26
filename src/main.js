@@ -3,6 +3,12 @@ import {Ride} from './ride.js'
 import {view} from './scene.js'
 import {overlay} from './hud.js'
 const sea=document.getElementById('sea'),hud=document.getElementById('hud')
+if(!globalThis.soraGLB){
+ const bytes=new Uint8Array(await (await fetch('Resources/Sora.glb')).arrayBuffer())
+ let raw=''
+ for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
+ globalThis.soraGLB=btoa(raw)
+}
 const demo=location.hash==='#demo'||document.title.includes('实时演示')
 const game=new Ride(demo?3101:undefined),render=view(T,sea),ui=overlay(hud)
 let best=0
