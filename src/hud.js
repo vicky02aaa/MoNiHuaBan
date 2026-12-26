@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   6.0',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   6.1',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -96,7 +96,7 @@ export function overlay(canvas){
    }
    if(g.z<45){
     bar(mid-198,h-65,396,34,'#242541d9',7)
-    text('自由选线    ·    右键长按横滑    ·    空中双键转体',mid,h-48,16,light,'center')
+    text('自由选线    ·    地面长按左键平衡    ·    空中 Shift + 双键 360 翻板',mid,h-48,16,light,'center')
    }
    text('ESC   暂停     /     BACKSPACE   重来',w-30,h-28,13,light,'right',true,true)
   }

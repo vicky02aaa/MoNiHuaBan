@@ -113,9 +113,17 @@ function playDemo(){
   }
   if(coast){
    const tap=k=>{game.press(k);game.release(k)}
+   if(z>=53&&z<69)game.press('j')
+   if(z>=69)game.release('j')
    if(z>=73&&z<76&&!air&&!grind)game.press(' ')
    if(z>78)game.release(' ')
-   if(grind?.stair&&z>=(grind.x<0?94:121)){tap(' ');tap('j')}
+   if(grind?.stair&&grind.style==='board'&&grind.held>.23)tap('j')
+   if(grind?.stair&&grind.x>0&&grind.style==='fifty'&&grind.held>.22)tap('j')
+   if(grind?.stair&&z>=(grind.x<0?94:121)){
+    tap(' ')
+    if(grind.x>0){game.press('shift');game.press('j');tap('k');game.release('j');game.release('shift')}
+    else tap('j')
+   }
    else if(air&&z<120&&game.vy<0&&game.y<1.33&&action.type!=='grab')tap('k')
    else if(air&&z>=121&&action.type==='heel'&&action.t>.41)tap('k')
   }
