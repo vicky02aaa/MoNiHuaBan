@@ -158,9 +158,31 @@ export function makeRoute(seed){
  }
  // The same local centreline drives contact, post clearance and street meshes.
  const railX=(r,z)=>r.x+(r.arc||0)*Math.sin(Math.PI*clamp((z-r.z)/r.len,0,1))**2
+ // Port roofs, towpath and handrails use the same station coordinates as their meshes.
+ const portStages=[
+  [1126,1136,'装卸斜坡',t=>2.9*ease(t)],
+  [1136,1144,'货车车厢',()=>2.9],
+  [1144,1156,'巴士车顶',()=>2.9],
+  [1156,1172,'扶梯',t=>2.9+1.45*t],
+  [1198,1208,'空调外机',()=>3.4],
+  [1208,1218,'商店雨棚',()=>3.05],
+  [1222,1246,'渡轮甲板',t=>2.45*(1-ease((t-.6)/.4))]
+ ]
+ function port(z,x){
+  const u=z%period
+  if(u<1126||u>=1246||Math.abs(x-2.55)>1.37)return null
+  const s=portStages.find(([a,b])=>u>=a&&u<b)
+  return s?{name:s[2],h:s[3]((u-s[0])/(s[1]-s[0]))}:null
+ }
+ const lineHeight=(z)=>{const u=z%period
+  return u<1172?3.68+1.45*clamp((u-1156)/16,0,1):5.13-1.22*Math.sin(Math.PI*clamp((u-1172)/26,0,1))}
  // Local surface above the outside line. The centre remains a rolling bypass.
  function park(z,x){
   const u=z%period,w=clamp(Math.abs(x)/3.6,0,1)
+  if(u>=1122&&u<=1198){
+   const dx=clamp((x+2.75)/2.08,-1,1)
+   return 1.88*(1-Math.sqrt(1-.95*dx*dx))*ease((-x-.38)/.5)*ease((u-1122)/9)*ease((1198-u)/9)
+  }
   if(u>=960&&u<1120)return ease((u-960)/20)*ease((1120-u)/20)*(1.42*ease((x-.3)/2.15)+1.28*(Math.abs(x)/5.1)**4)
   if(u<517||u>=599)return 0
   if(u<587){
@@ -204,7 +226,14 @@ export function makeRoute(seed){
   const night=ease((u-580)/190)*(1-ease((u-1250)/200))
   return {dusk,night}
  }
- return {park,roof,span,light,stairs,street,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ // A full turn returns to the same street station one storey lower.
+ function spiral(z,t,lane=0){
+  const anchor=z-z%period+708,a=2*Math.PI*t,r=9-lane,s=anchor+r*Math.sin(a)
+  const x=center(anchor)+fork(anchor)+13-r*Math.cos(a)
+  const y=height(anchor,true)+5.6*(1-t)
+  return {s,x,y,a}
+ }
+ return {spiral,port,lineHeight,park,roof,span,light,stairs,street,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -216,6 +245,7 @@ const free={shove:'水平转板',varial:'转板翻',double:'双重翻板',tre:'3
 export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0){
   this.route=makeRoute(seed)
+  this.lastPortAward=-1;this.loop=this.carJump=this.portName=this.departed=this.onCarriage=null
   this.charge=0;this.pump=0;this.pumpWork=0;this.compression=0;this.pumpLock=0;this.landingLoss=0;this.expressAt=null;this.arrival=null;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
   this.noseBalance=false;this.wallKick=0;this.balanceTime=0;this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
@@ -354,6 +384,7 @@ export class Ride{
   if(k==='w'||k==='shift')this.started=true
   if(k==='shift'){this.beginStroke();return}
   if(!this.started)return
+  if(this.loop!=null)return
   if(k==='j'&&this.grind?.style){
    const r=this.grind
    r.style={board:'fifty',fifty:'nose',nose:'board'}[r.style]
@@ -382,6 +413,15 @@ export class Ride{
    }
    this.launch('jump',5.65,{...g,base:g.base*(.36+.64*meters),grade:meters>.92?'Perfect':'Clean'})
    return
+  }
+  if(k==='k'&&this.coast&&!this.grind&&Math.abs(this.x-2.55)<.92){
+   const u=this.z%period,h=this.route.lineHeight(this.z),a=this.action
+   if(u>=1156&&u<1197&&this.y>=h-.89&&this.y<=h+1.1&&(!this.air||a.type==='jump'||a.type==='grab'||a.t>=a.duration*.8)){
+    if(this.air)this.storeMove()
+    this.enterRail({type:'rail',port:true,stair:true,z:this.z-u+1156,x:2.55,len:42,entry:this.z,h,base:750,name:u<1172?'自动扶梯扶手':'海港滑线'})
+    this.air=false;this.action=null;this.vy=this.lift=this.turn=this.vx=this.slide=0
+    this.say(this.grind.name,'ON LINE',.55);return
+   }
   }
   if(k==='k'&&this.coast&&this.air&&!this.keys.has('j')&&this.v>4&&this.vy<=0){
    const swap=this.fromRail!=null
@@ -434,6 +474,12 @@ export class Ride{
    return
   }
   if(this.grind)return
+  if(k===' '&&!this.air&&!this.coast&&this.v>8){
+   const car=this.cars.find(c=>c.z-this.z>=Math.max(5,2.1+this.v*.23)&&c.z-this.z<10&&Math.abs(c.x-this.x)<1)
+   if(car){
+    this.carJump=car;this.launch('jump',Math.max(7.3,1.68*this.v/(car.z-this.z-2.1)+7*(car.z-this.z-2.1)/this.v));this.say('车尾借力','POP',.46);return
+   }
+  }
   if(k===' '&&!this.air){const load=this.charge;this.launch('jump',4.65+2.83*load);this.lift=.175*(1-.6*load)}
   if(this.air&&[' ','j','k','q','e'].includes(k)){
    const a=this.action
@@ -478,6 +524,7 @@ export class Ride{
   if(k===' ')this.lift=0
  }
  launch(type,vy,q){
+  this.departed=this.onCarriage
   this.leap=this.coast&&this.roof>=5&&vy>0
   this.toAwning=this.coast&&this.roof===3.5&&vy>0
   this.charge=this.compression=0;this.fromRail=null
@@ -543,7 +590,22 @@ export class Ride{
   const offsetX=this.x+(this.coast?this.route.fork(old):0)
   const spread=this.coast?(this.route.fork(old+.5)-this.route.fork(old-.5)):0
   const scale=Math.hypot(1-offsetX*bend,spread)
+  if(this.loop!=null){
+   this.loop+=dt*Math.max(4,this.v)/(Math.PI*18)
+   this.x=clamp(this.x+dir*dt*2.8,3.1,4.83)
+   this.y=this.roof=5.6*Math.max(0,1-this.loop)
+   this.lean=smooth(this.lean,.47+dir*.28,10)
+   this.turn=this.vx=this.slide=this.skid=0
+   if(this.loop>=1){
+    this.loop=null;this.award('停车楼螺旋速降',1100,'Perfect',true)
+    this.x=Math.min(this.x,4.55)
+   }
+   return
+  }
   this.z+=this.v*Math.cos(this.turn)*dt/Math.max(.52,scale)
+  if(this.coast&&station<708&&this.z%period>=708&&this.x>=3.1&&this.y>5.4&&!this.air){
+   this.z=old-station+708;this.loop=0;this.say('停车楼螺旋速降','PARKING',.65)
+  }
   this.distance=Math.max(this.distance,this.z)
   this.stream()
   const surface=this.route.pavement(this.z)
@@ -654,7 +716,33 @@ export class Ride{
    this.x=1.13;this.vx=Math.min(0,this.vx)
   }
   const riding=alongside&&this.x>=1.34&&this.x<=4.7&&this.y>=.99
-  const surfaceY=riding?1.02:bank||(deck<=this.y+(!this.air?.12:.001)?deck:0)
+  const carriage=riding?Math.min(2,Math.floor(Math.max(0,this.z-tail)/11.35)):null
+  this.onCarriage=carriage
+  if(this.coast&&stationZ>1194&&stationZ<1234){
+   const limit=4.87-1.35*clamp((stationZ-1194)/4,0,1)
+   if(this.x>limit){this.x=limit;this.vx=Math.min(0,this.vx);this.turn=Math.min(0,this.turn)}
+  }
+  if(this.coast&&stationZ>1193&&stationZ<1222&&!this.air&&!this.grind&&this.y<1){
+   const avoid=clamp((stationZ-1193)/5,0,1)*1.39
+   if(this.x>2.55-avoid)this.x=2.55-avoid
+  }
+  const fixture=this.coast&&this.route.port(this.z,this.x)
+  const supported=fixture&&this.y>=fixture.h-(this.air?.012:.13)
+  if(fixture&&!supported&&!this.grind&&this.x>1.18&&this.x<3.92){
+   this.x=this.x<2.55||stationZ>=1198?1.16:3.94;this.turn=this.vx=0
+  }
+  const surfaceY=supported?fixture.h:riding?1.02:bank||(deck<=this.y+(!this.air?.12:.001)?deck:0)
+  if(!this.air&&!this.grind&&supported&&this.portName!==fixture.name){
+   if((fixture.name==='巴士车顶'||fixture.name==='货车车厢')&&this.z-this.lastPortAward>2){
+    this.lastPortAward=this.z;this.award(fixture.name,340,'Clean')
+   }
+   if(fixture.name==='商店雨棚'){this.launch('jump',clamp(126/Math.max(this.v,1)-1.1,4.8,7.6));this.award('雨棚弹跳',460,'Clean')}
+  }
+  this.portName=supported?fixture.name:null
+  if(this.carJump&&this.z>this.carJump.z+2.12){
+   if(Math.abs(this.x-this.carJump.x)<1.25&&this.y>=1.61)this.pending.push(['飞越汽车',440])
+   this.carJump=null
+  }
   if(this.coast&&!this.air&&old%period<599&&stationZ>=599&&this.y>.35&&this.v>6)
    this.launch('jump',this.v*.155*this.y/1.12)
   if(bank&&this.air&&this.y<bank&&(stationZ<960||this.vy<=0)){this.y=bank;this.vy=Math.min(0,this.vy)}
@@ -674,14 +762,20 @@ export class Ride{
      this.say(railNames[g.style],'',.42)
     }
    }
+   if(g.port){
+    g.h=this.route.lineHeight(this.z)
+    if(stationZ>=1172&&g.name==='自动扶梯扶手'){
+     this.pending.push([g.name,420]);g.name='海港滑线';this.say(g.name,'TRANSFER',.65)
+    }
+   }
    if(g.entry!=null){
     const goal=g.type==='wall'?1.38:g.h??.78
     const dy=smooth(this.y,goal,22)-this.y
-    this.y+=(g.sideCatch||g.type==='wall')?clamp(dy,-7*dt,7*dt):dy
+    this.y+=g.port?clamp(goal-this.y,-10*dt,10*dt):(g.sideCatch||g.type==='wall')?clamp(dy,-7*dt,7*dt):dy
    }
    else this.y=g.type==='wall'?f*1.38:.78*clamp((this.z-g.z+2)/2,0,1)
    if(this.z>g.z+g.len+(g.stair?0:this.v*.17)){
-    this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',1)
+    this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',g.port?-2.6:1)
    }
   }else if(!this.air){
    let h=this.coast?surfaceY:ramp(this.z,this.x,this.spots)
@@ -714,7 +808,9 @@ export class Ride{
      if(a.q.len&&a.type!=='jump')this.award(free[a.type],a.type==='tre'?560:230,'Clean')
     }
     else if(!a.caught&&this.v>=3)this.award(a.type==='spin'&&Math.abs(a.turns)===1?'转体 360°':a.type==='grab'&&a.direction?'侧抓板':free[a.type],a.type==='jump'?75:a.type==='tre'?560:a.type==='spin'?380:230,a.t<a.duration?'Sketchy':'Clean')
-    if(riding)this.award('列车冲浪',900,'Perfect',true)
+    if(riding)this.award(this.departed!=null&&carriage!==this.departed?'跨车厢飞跃':'列车冲浪',900,'Perfect',true)
+    if(supported)this.award(fixture.name,580,'Clean')
+    this.departed=null
     if(awning)this.award('雨棚落板',690,'Perfect',true)
     if(transfer){this.award('跨层飞跃',820,'Perfect',true);this.v=Math.min(24,this.v+2.6)}
     this.action=null
@@ -735,6 +831,7 @@ export class Ride{
     this.scrape=.32
    }
    if(!this.coast)for(const c of this.cars){
+    if(this.carJump===c&&this.air&&this.vy>0)continue
     const ahead=c.z-this.z
     // Widen the clearance envelope over the approach, instead of a lateral jump at the bumper.
     if(ahead>2.12&&ahead<9&&this.y<1.61&&this.v>0){

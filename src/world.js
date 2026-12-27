@@ -858,12 +858,104 @@ export function buildWorld(T,scene){
    diffuseColor.a+=.16*pow(max(0.,1.-abs(ripple)),7.);
   `)
  }
+ function harbor(z,route){
+  const u=z%1280,x=2.55,ink=0x132745,white=0xfff4df,cyan=0x48ffed,gold=0xffb82d,red=0xf55835
+  if(u>=1122&&u<1198){
+   parkSurface=route.park
+   for(let j=0;j<18;j++)shape(bankStrip,-4.97+(j+.5)*.255,.012,z+1,.256,1,2.005,j===0||j===16?gold:j===8?cyan:0x97aac0,0,0,0,true)
+   parkSurface=null
+  }
+  if(u===1124||u===1158||u===1194){
+   const title=u===1124?'港湾   07   ↗':u===1158?'RMB   ·   SKY LINE':'↓   FERRY'
+   sign(center(z)+x,road(z)+(u===1124?4.7:8),z,4.5,.94,title,'#095669')
+  }
+  const f=route.port(z,x)
+  if(f){
+   const truck=u>=1136&&u<1144,bus=u>=1144&&u<1156,ac=u>=1198&&u<1208
+   const canopy=u>=1208&&u<1218,ship=u>=1222,steps=u>=1156&&u<1172
+   const h=f.h
+   if(bus||truck){
+    path(x,h*.5,z+1,2.68,h-.08,1.998,truck?0x1e8299:white)
+    path(x,.54,z+1,2.73,.54,2.004,truck?ink:red)
+    for(const s of [-1,1]){
+     if(bus){
+      path(x+s*1.35,1.94,z+1,.036,1.14,1.94,ink)
+      path(x+s*1.372,2.26,z+1,.024,.37,1.7,0x7cc6da)
+     }else for(let i=0;i<6;i++)path(x+s*1.35,1.82,z+i/3,.05,1.83,.08,cyan)
+     if([1136,1142,1144,1154].includes(u)){
+      shape(ball,x+s*1.29,.48,z+1,.38,1.04,1.04,ink,0,0,0,true)
+      shape(ball,x+s*1.43,.48,z+1,.16,.64,.64,0xafbaca,0,0,0,true)
+     }
+    }
+    if(u===1144){path(x,1.98,z-.01,2.54,1.25,.04,ink);path(x,2.43,z-.05,1.6,.19,.04,gold)}
+   }
+   if(ac){
+    for(const side of [-1,1]){
+     for(let j=0;j<9;j++)path(x+side*.87,h+.023,z+.26+j*.18,.62,.025,.072,0x46566e)
+     path(x+side*.45,h+.025,z+1,.037,.028,1.75,0x8393a5)
+    }
+    path(x,h-.67,z+1,2.72,1.28,1.96,white)
+    for(const s of [-1,1]){
+     shape(ball,x+s*1.36,h-.68,z+1,.09,1.08,1.08,ink,0,0,0,true)
+     for(let i=-3;i<=3;i++)path(x+s*1.426,h-.67+i*.13,z+1,.035,.028,1.04,white)
+    }
+    path(4.64,3.24,z+1,1.23,6.48,2.02,0x405474)
+    path(3.99,5.55,z+1,.054,1.2,1.7,0xffc585)
+   }
+   if(canopy)path(x,h-.27,z+1,2.73,.5,2,red)
+   if(ship){
+    path(x,-1.64,z+1,2.72,3.2,2.03,ink)
+    if(u<1234){
+     path(x,h*.48,z+1,2.72,h*.96,2.01,white)
+     path(x,h*.46,z+1,2.75,.36,2,ink)
+     for(const side of [-1,1]){
+      path(x+side*1.32,h+.36,z,.048,.78,.05,white)
+      path(x+side*1.32,h+.75,z+1,.068,.06,2.01,red)
+     }
+     if(u===1222)for(const side of [-1,1]){
+      path(x+side*1.05,1.63,z-.06,.22,.23,.09,red)
+      path(x+side*.58,1.29,z-.06,.68,.48,.09,ink)
+     }
+    }
+    path(x,h-.22,z+1,2.74,.36,2.01,0x985132)
+    if(u<1234){
+     path(4.58,2.15,z+1,1.18,4.3,2.02,white)
+     path(3.97,3.45,z+1,.05,.92,1.75,ink)
+     path(4.58,4.3,z+1,1.25,.13,2.01,red)
+    }
+   }
+   parkSurface=(s)=>route.port(s,x)?.h??(u>=1244?0:h)
+   shape(bankStrip,x,.009,z+1,2.74,1,2,steps?0x394765:canopy?u%4?white:red:ship?0xca8150:truck?0x287d8d:bus?0xd55333:ac?white:ink,0,0,0,true)
+   for(const s of [-1,1])path(x+s*1.29,.027,z+1,.083,.03,2.004,cyan,0,true)
+   if(bus||truck)for(const s of [-1,1]){
+    path(x+s*.99,.021,z+1,.31,.02,1.81,truck?0x1a4356:0xe68661)
+    for(let j=0;j<7;j++)path(x+s*.99,.037,z+.21+j*.25,.25,.022,.058,ink)
+   }
+   if(steps||ship)for(let j=0;j<5;j++)path(x,.018,z+j*.4,2.48,.022,.04,steps?gold:0x824734)
+   if(u<1136||u===1146||u===1212)for(const s of [-1,1])path(x+s*.39,.032,z+1,.9,.025,.16,gold,0,true)
+   parkSurface=null
+  }
+  if(u>=1156&&u<1198){
+   parkSurface=s=>route.lineHeight(s)
+   for(const d of [.5,1.5]){
+    path(x,-.05,z+d,.124,.108,1.013,ink)
+    path(x,.009,z+d,.083,.024,1.013,u<1172?gold:cyan,0,true)
+   }
+   parkSurface=null
+   if(u<1172)path(x,f.h+.35,z,.093,.7,.1,ink)
+   if(u===1172||u===1196){
+    path(4.5,3,z,.21,6,.23,gold)
+    path(3.51,route.lineHeight(z)-.17,z,2,.13,.16,ink)
+   }
+  }
+ }
  function marina(z,route){
   const u=z%1280,baseX=center,baseY=road
   center=s=>baseX(s)+route.fork(s);road=s=>route.height(s,true)
   const navy=0x102844,cyan=0x79ffff,gold=0xffb948,ivory=0xfff1d0
   const board=(x,y,w,h,text,color,a=0)=>sign(center(z)+x,road(z)+y,z,w,h,text,color,a)
   const tube=u>=960&&u<1120,inside=u>=840&&u<960
+  if(u>=1122&&u<1246)harbor(z,route)
   if(u===804)board(5,6,7,1.24,'海底都市  ↗','#007575')
   if(tube){
    if(u%80===0){
@@ -1138,7 +1230,7 @@ export function buildWorld(T,scene){
      path(offset,-.045,z,2*pavement.branch,.088,2.04,0x536680)
      for(const r of [-1,1]){
       path(offset+4.34*r,.015,z,.11,.022,2.05,0xf5fbfb)
-      if(!pavement.joined||r>0){
+      if((!pavement.joined||r>0)&&!(r>0&&z%1280>=702&&z%1280<716)){
        path(offset+5*r,.61,z,.08,1.22,.09,white)
        path(offset+5*r,1.16,z,.11,.09,2.05,0x387b83)
       }
@@ -1192,7 +1284,24 @@ export function buildWorld(T,scene){
       if(u===706)sign(center(z)+offset-3.12,road(z)+3.82,z,3.29,.75,'连廊  ↖','#167c83')
       road=grade
      }
-     if(u>=680&&u<=752){
+     if(u===708){
+      sign(center(z)+offset+3.4,road(z)+9.15,z,3.32,.76,'P   ↻   右线','#1c5885')
+      for(let j=0;j<112;j++){
+       const t=(j+.5)/112,p=route.spiral(z,t)
+       const piece=(r,h,w,d,c)=>{const q=route.spiral(z,t,r)
+        box(q.x,q.y+h,q.s,w,.12,d,c,-.098,-p.a,0)}
+       piece(0,-.062,3.18,.634,0x374565)
+       for(const side of [-1,1]){
+        piece(side*1.39,.004,.086,.619,side<0?orange:mint)
+        if(j>10&&j<101){
+         piece(side*1.52,.63,.08,.626,white)
+         if(j%4===0){const q=route.spiral(z,t,side*1.52);box(q.x,q.y+.29,q.s,.074,.67,.074,steel)}
+        }
+       }
+       if(j%4===1)piece(0,-.045,.095,.44,white)
+      }
+     }
+     if(u>=680&&u<=752&&(u<694||u>722)){
       // Open parking bays: vehicles sit beyond the playable street width.
       const x=offset+8.21
       path(x,-2.84,z,5.79,5.59,2.01,steel)

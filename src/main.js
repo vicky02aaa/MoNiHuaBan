@@ -103,9 +103,10 @@ function playDemo(){
  if(active&&!game.keys.has('shift'))game.press('shift')
  if(!active)game.release('shift')
  const station=game.z%1280
- if(station>539.6&&station<543||station>1132&&station<1143)game.press('c')
+ if(station>539.6&&station<543)game.press('c')
  else game.release('c')
- if(station>1142&&station<1143&&!game.air){game.press(' ');game.release(' ');game.press('j');game.release('j')}
+ if(station>1158&&station<1168&&game.coast&&!game.grind){game.press('k');game.release('k')}
+ if(station>1208&&station<1215&&game.air&&game.action.type==='jump'){game.press('e');game.release('e')}
  if(game.z>=137&&game.z<153)game.press('e');else game.release('e')
  // Steer through a pair of linked bends, then set up the rail line.
  if(game.z>24&&game.z<154){
@@ -150,7 +151,8 @@ function playDemo(){
   if(air&&action.type==='heel'&&action.t>.42){game.press('k');game.release('k')}
  }else if(game.z>=794&&game.z%1280>=794){
   const u=game.z%1280
-  const goal=!game.coast&&u<830?3.6:u<884?-1.55:u<905?1.06:u<933?3.1:u<1043?-1.55:u<1110?2.8:0
+  if(u>915&&u<917&&game.onCarriage!=null&&!game.air){game.press(' ');game.release(' ');game.press('q');game.release('q')}
+  const goal=!game.coast&&u<830?3.6:u<884?-1.55:u<905?1.06:u<933?3.1:u<1043?-1.55:u<1110?2.8:u<1246?2.55:0
   const delta=goal-game.x-game.vx*.11
   for(const [k,s] of [['a',-1],['d',1]])if(!game.grind&&s*delta>.11)game.press(k);else game.release(k)
   for(const start of [858,880,899,932,977,1006,1039,1056,1090]){
