@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Ride,metroRoof} from '../src/ride.js'
+import {Ride,metroRoof,metroSide} from '../src/ride.js'
 import {readFileSync} from 'node:fs'
 
 test('marine route aligns at both ends, across loops and seeds',()=>{
@@ -40,7 +40,7 @@ test('missed train stays outside the carriage, and the platform clears after dep
  Object.assign(g,{z:902,x:3,v:15,coast:true,manualLine:true,arrival:0})
  g.stream();g.idx=g.spots.findIndex(s=>s.z>g.z)
  g.press('w');g.step(1/120)
- assert.equal(g.x,1.13)
+ assert.equal(g.x,metroSide(0))
  g.time=8;g.x=3;g.step(1/120)
  assert.equal(g.x,3);assert.equal(g.roof,0)
 })

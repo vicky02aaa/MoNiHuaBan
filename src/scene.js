@@ -1,6 +1,6 @@
 import {readActor} from './glb.js'
 import {buildWorld} from './world.js'
-import {clamp,absorb,flipProgress,obstacleParts,pickupSpecs} from './ride.js'
+import {clamp,absorb,flipProgress,obstacleParts,pickupSpecs,metro,metroRoof} from './ride.js'
 export function view(T,canvas,actorData=globalThis.soraGLB){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
@@ -960,7 +960,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
   const back=.55*rush+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-(g.pursuit.nearest??g.pursuit.gap))/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
-  const high=port||g.coast&&g.z%1280>=675&&g.z%1280<794
+  const trainTail=g.coast?g.train():null,trainNear=trainTail!=null&&g.z>=trainTail-12&&g.z<trainTail+metro.length+12
+  const high=port||trainNear&&g.y>1.6||g.coast&&g.z%1280>=675&&g.z%1280<794
   const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
   const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
   const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-776)/14))*ease((g.y-1.65)/2)*(.67+.29*dropLook):0
@@ -990,6 +991,23 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     const side=x+(camera.position.x-x)*f-center(z)
     const under=road(z)+Math.max(g.route.park(z,side),port?g.route.port(z,side)?.h||0:0)
     camera.position.y=Math.max(camera.position.y,y+.78+(under+.48-y-.78)/f)
+   }
+  }
+  // Keep the whole camera boom, not just the eye, outside the moving train.
+  // On the platform move the eye to the open left lane; on the roof lift the boom.
+  if(trainNear){
+   const reach=Math.max(.1,g.z+camera.position.z)
+   for(let i=1;i<=20;i++){
+    const f=i/20,z=g.z-reach*f
+    if(z<trainTail-.6||z>trainTail+metro.length+.6)continue
+    const edge=center(z)+metro.x-metro.half-.48
+    const roof=road(z)+metroRoof+.48
+    const pointX=x+(camera.position.x-x)*f,pointY=y+1.02+(camera.position.y-y-1.02)*f
+    if(pointX>edge&&pointX<center(z)+metro.x+metro.half+.48&&pointY<roof){
+     if(g.x<metro.x-metro.half-.38||g.y<metroRoof-.12)
+      camera.position.x=Math.min(camera.position.x,x+(edge-x)/f)
+     else camera.position.y=Math.max(camera.position.y,y+1.02+(roof-y-1.02)/f)
+    }
    }
   }
   sightline(g,x,camera.position.x,Math.max(.1,g.z+camera.position.z))

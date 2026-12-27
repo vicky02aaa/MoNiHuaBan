@@ -1,4 +1,4 @@
-import {clamp,blockSize,mixSeed,metroRoof} from './ride.js'
+import {clamp,blockSize,mixSeed,metroRoof,metro,metroLaunchZones} from './ride.js'
 // World coordinates use negative Z for downhill travel. Static geometry is baked into street blocks.
 export function buildWorld(T,scene){
  let seed=137
@@ -366,7 +366,12 @@ export function buildWorld(T,scene){
    }
    for(let k=-4;k<=4;k++)box(0,1.025,k*1.16,2.98,.012,.052,0x708da4)
   })
-  return Array.from({length:line?5:3},()=>{const o=car.clone();o.name=(line?'Express':'Metro')+' carriage';scene.add(o);return o})
+  const pad=line?null:prefab(()=>{
+   box(0,1.05,0,1.62,.018,3.4,0x173e5a)
+   for(const side of [-1,1])box(side*.77,1.064,0,.075,.014,3.4,0x58fcfa,0,0,0,false,true)
+   for(const z of [-1.1,0,1.1])for(const side of [-1,1])box(side*.29,1.064,z,.12,.015,.8,0xffefbb,0,side*.67,0,false,true)
+  })
+  return Array.from({length:line?5:3},()=>{const o=car.clone();o.name=(line?'Express':'Metro')+' carriage';if(pad){const q=pad.clone();q.name='moving roof boost';o.add(q)}scene.add(o);return o})
  })
  const shark=prefab(()=>{
   oval(0,0,0,7.8,1.64,2.24,0x215780)
@@ -402,9 +407,10 @@ export function buildWorld(T,scene){
   const tail=game.train()
   trains.forEach((o,i)=>{
    const express=i>=3
-   const s=express?b+1070+(((time-(game.expressAt??time))*23)%200)+(i-3)*11.35:(tail??0)+5.67+i*11.35
+   const s=express?b+1070+(((time-(game.expressAt??time))*23)%200)+(i-3)*11.35:(tail??0)+metro.first+i*metro.spacing
    o.visible=express?u>970&&s>b+1123&&s<b+1236:tail!==null
-   if(o.visible)locate(o,s,express?9:3,express?3.78:metroRoof-1.02)
+   if(o.visible)locate(o,s,express?9:metro.x,express?3.78:metroRoof-1.02)
+   if(!express){const pad=o.getObjectByName('moving roof boost');if(pad)pad.visible=game.mode==='escape'&&!((game.metroBoostLap===Math.floor(z/1280))&&game.metroBoostUsed.has(i))}
   })
   shoals.forEach((o,i)=>{
    o.visible=u>=830&&u<1130
@@ -1098,6 +1104,13 @@ export function buildWorld(T,scene){
      path(1.14,.014,z,.16,.024,2,gold)
      for(const x of [2,4])path(x,.037,z,.09,.07,2,0x7b93a8)
      if(u%4===0)path(3,.026,z,2.4,.046,.22,0x243c54)
+     // Flush elastic launch pads: distinct from the cyan horizontal boost lanes.
+     if(metroLaunchZones.some(([a,b])=>u>=a&&u<b)){
+      path(.31,.032,z,1.1,.035,2.01,0x254d45)
+      for(const side of [-1,1])path(.31+side*.5,.057,z,.055,.012,2.01,0x9aef83,0,true)
+      for(const side of [-1,1])shape(cube,.31+side*.22,.066,z,.11,.014,.62,0xe9ff9e,0,side*.68,0,true,true)
+     }
+     if(u===898||u===918)board(.3,5.12,2.4,.57,'↑  弹跳板','#3d7751')
     }
    }else if(u>=1120&&u<1240){
     path(9,.46,z,4.4,.83,2.02,0x425678)
