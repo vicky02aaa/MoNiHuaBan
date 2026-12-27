@@ -1,0 +1,770 @@
+import {readActor} from './glb.js'
+import {buildWorld} from './world.js'
+import {clamp,absorb,flipProgress} from './ride.js'
+export function view(T,canvas,actorData=globalThis.soraGLB){
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
+ const {sightline,lighting,skyMap,update,animateCity}=buildWorld(T,scene)
+ const ambient=new T.HemisphereLight(0xfffaf1,0x98afff,1.84);scene.add(ambient)
+ const sunlight=new T.DirectionalLight(0xffdfbb,2.14);sunlight.position.set(5,7,3);scene.add(sunlight)
+ const group=parent=>{const g=new T.Group();parent.add(g);return g}
+ const {rider,body,head,deck,spine,skirt,wheels,bob,bow,sides,materials:mats}=readActor(T,actorData)
+ scene.add(rider)
+ // Original joint covers duplicate the shaped skin at the elbows and knees.
+ for(const mesh of rider.children)if(mesh.isSkinnedMesh&&mesh.name.endsWith('.Flex'))mesh.visible=false
+ if(renderer.shadowMap){
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+  sunlight.castShadow=true;scene.add(sunlight.target)
+  Object.assign(sunlight.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:.5,far:75})
+  sunlight.shadow.camera.updateProjectionMatrix()
+  sunlight.shadow.mapSize.set(1024,1024);sunlight.shadow.bias=-.00045
+  rider.traverse(o=>o.castShadow=true)
+ }
+ // Draw rigid trim in one vertex-coloured mesh per moving parent.
+ // Five-petal enamel clips on the bob and collar move with their parent bones.
+ const jewel=new T.SphereGeometry(1,18,12)
+ function flower(parent,x,y,z,size,turn){
+  const pin=group(parent);pin.position.set(x,y,z);pin.rotation.y=turn
+  for(let i=0;i<6;i++){
+   const a=i*Math.PI*.4,r=i===5?0:size*.58
+   const bead=new T.Mesh(jewel,new T.MeshLambertMaterial({color:i===5?0xffb837:i%2?0xffc8c3:0xffe3cf}))
+   bead.position.set(r*Math.cos(a),r*Math.sin(a),i===5?.009:0)
+   bead.rotation.z=a;bead.scale.set(i===5?size*.31:size*.59,size*.33,.005)
+   pin.add(bead)
+  }
+ }
+ // Shoulder webbing follows the spine.
+ const sling=group(spine);sling.name='Sling'
+ const stitch=(parent,c,r,points)=>{
+  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+  const m=new T.Mesh(new T.TubeGeometry(curve,16,r,6,false),new T.MeshLambertMaterial({color:c}))
+  parent.add(m)
+ }
+ function detail(parent,c,x,y,z,w,h,d){
+  const m=new T.Mesh(jewel,new T.MeshLambertMaterial({color:c}))
+  m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m
+ }
+ // Re-loft the jacket around the original hip/spine bind pose.
+ const jacket=rider.getObjectByName('SailorBlouse')
+ const panel=spine.children[0]
+ for(const mesh of [...panel.children])if(mesh.isMesh&&(/^Sora_21[2-7]$/.test(mesh.name)||mesh.name==='Sora_209'||mesh.name==='Sailor seam'))panel.remove(mesh)
+ const pattern=new T.CatmullRomCurve3([[-.032,.185,.146],[.018,.225,.182],[.052,.232,.187],[.084,.222,.179],[.12,.224,.18],[.244,.197,.155],[.37,.225,.155],[.427,.246,.155],[.471,.21,.133],[.505,.127,.095],[.513,.083,.076]].map(p=>new T.Vector3(...p)))
+ const verts=[],bones=[],weights=[],faces=[]
+ for(let i=0;i<=40;i++){
+  const {x:y,y:rx,z:rz}=pattern.getPoint(i/40),w=clamp((y-.06)/.33,0,1)
+  for(let j=0;j<64;j++){
+   const a=j*Math.PI/32,k=i*64+j,l=i*64+(j+1)%64
+   const fold=(.004*Math.cos(a*9+4*y)+.003*Math.sin(14*a-y*7))*(1-w*w)
+   verts.push((rx+fold)*Math.sin(a),y,(rz+fold)*Math.cos(a))
+   bones.push(0,1,0,0);weights.push(1-w,w,0,0)
+   if(i)faces.push(k-64,l-64,k,l-64,l,k)
+  }
+ }
+ const cloth=new T.BufferGeometry()
+ cloth.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+ cloth.setAttribute('skinIndex',new T.Uint16BufferAttribute(bones,4))
+ cloth.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
+ cloth.setIndex(faces);cloth.computeVertexNormals()
+ jacket.geometry=cloth
+ // Curved sailor yoke with inset piping and a wind-blown, split scarf.
+ const yoke=(u,v)=>[.211*u*(1-.11*v),.266-.293*v+.052*u*u-.04*u*u*(1-v),.158+.047*v-.068*u*u]
+ surface(spine,0x192658,18,36,(u,v)=>yoke(2*u-1,v))
+ for(const h of [.84,.92])stitch(spine,0xfff2d7,.005,Array.from({length:17},(_,i)=>{const [x,y,z]=yoke(i/8-1,h);return [x,y,z+.003]}))
+ for(const r of [-1,1]){
+  stitch(sling,0x132349,.013,[[.19*r,.194,-.112],[.159*r,.271,.045],[.169*r,.19,.13],[.169*r,.061,.163]])
+  stitch(sling,0xf8cb73,.004,[[.17*r,.19,.14],[.172*r,.111,.151],[.169*r,.061,.176]])
+ }
+ // Stitched yoke and gold press studs.
+ for(const side of [-1,1]){
+  for(const offset of [.78,.87])stitch(spine,0xffebc5,.003,Array.from({length:9},(_,i)=>{
+   const [x,y,z]=yoke(side*offset,.08+.094*i)
+   return [x,y,z+.005]
+  }))
+  detail(spine,0xffb647,side*.144,.093,.175,.009,.009,.005)
+ }
+ const scarf=group(spine);scarf.name='SeaBreeze';scarf.position.set(0,.148,.19)
+ for(const r of [-1,1]){
+  const ribbon=(t,v)=>[r*(.016+.124*t+.052*Math.sin(t*4))+.039*v*(1+.3*t),-.317*t+.038*v*t*r+.03*Math.sin(t*6),.03+.117*t+.024*Math.sin(t*8+r)+.009*v*v]
+  surface(scarf,r>0?0xf5443c:0xd9253e,28,8,(t,v)=>ribbon(t,v*2-1))
+  for(const v of [-.89,.89])stitch(scarf,0xffb258,.0025,Array.from({length:13},(_,i)=>ribbon(i/12,v)))
+ }
+ detail(scarf,0xf94b3c,0,0,.028,.061,.037,.028)
+ flower(scarf,0,0,.056,.027,0)
+ for(const side of sides){
+  // Local Y runs shoulder to elbow. Keep the original bone pivots and wrist guards.
+  const {upper,arm,elbow}=side
+  upper.clear();arm.clear()
+  function tailor(parent,color,profile){
+   const geo=new T.LatheGeometry(profile.map(([y,r])=>new T.Vector2(r,y)),24)
+   const part=new T.Mesh(geo,new T.MeshLambertMaterial({color,side:T.DoubleSide}))
+   part.castShadow=true;parent.add(part)
+  }
+  // The sleeve ends above the elbow. Use one material across the joint.
+  const skin=0xffcdb5
+  tailor(upper,skin,[[-.32,.071],[-.12,.075],[.17,.068],[.4,.062],[.53,.061]])
+  tailor(upper,0xfffbf3,[[-.62,.032],[-.59,.069],[-.53,.09],[-.44,.108],[-.33,.114],[-.225,.113],[-.14,.116],[-.09,.112],[-.088,.069]])
+  tailor(upper,0x192e53,[[-.208,.115],[-.136,.118],[-.09,.116],[-.088,.106]])
+  tailor(upper,0x52dcd4,[[-.188,.117],[-.158,.119]])
+  tailor(upper,0xfff2ce,[[-.128,.12],[-.112,.12]])
+  elbow.scale.set(.106,.109,.106)
+  elbow.material=new T.MeshLambertMaterial({color:skin})
+  tailor(arm,skin,[[-.52,.059],[-.39,.067],[-.23,.069],[-.06,.064],[.12,.056],[.4,.044],[.51,.043]])
+  tailor(arm,0x142043,[[.18,.054],[.21,.06],[.38,.056]])
+  tailor(arm,0x46cfc4,[[.22,.061],[.25,.06]])
+  detail(arm,0xffc85a,0,.31,.054,.018,.043,.005)
+  // Tailor each pleated panel around its own thigh. There is no rigid
+  // cross-leg hem to cut through raised knees during a grab.
+  side.thigh.clear()
+  const shorts=group(side.thigh)
+  shorts.name=side.r>0?'R_Skort':'L_Skort'
+  tailor(shorts,0x152044,[[-.63,.06],[-.48,.119],[-.23,.122],[.09,.106],[.25,.096],[.26,.078]])
+  tailor(shorts,0x31466b,[[.193,.104],[.234,.101]])
+  const fold=(t,v,layer)=>{
+   const a=v*2*Math.PI,pleat=Math.cos(10*a-.68*t)
+   const radius=.127+.026*t+.007*t*pleat+layer
+   return [radius*Math.sin(a),-.49+t*(.634+.014*pleat),radius*Math.cos(a)]
+  }
+  for(const [lo,hi,c] of [[0,1,0x202e58],[.825,.852,0x5bd6d0],[.90,.954,0xfff4d6]])
+   surface(shorts,c,hi===1?10:2,80,(t,v)=>fold(lo+(hi-lo)*t,v,hi===1?0:.0016))
+  tailor(side.thigh,skin,[[.21,.089],[.31,.088],[.45,.079],[.53,.077]])
+  side.knee.scale.set(.135,.14,.135)
+  side.knee.material=elbow.material
+  side.calf.clear()
+  tailor(side.calf,skin,[[-.53,.076],[-.38,.076],[-.24,.083],[-.13,.082],[.04,.071],[.23,.055],[.43,.047],[.52,.046]])
+  side.sock.scale.x=side.sock.scale.z=.89
+  side.stripe.scale.x=side.stripe.scale.z=.94
+  side.stripe.material=new T.MeshLambertMaterial({color:0x188e9f})
+  for(let i=0;i<4;i++){
+   const x=.016+i*.019
+   stitch(side.foot,0xfff1da,.0033,[[x,.044,-.038],[x+.01,.059,0],[x,.044,.038]])
+  }
+  // Reinforced heel and contrast stitching on the skate shoes.
+  for(const sign of [-1,1]){
+   stitch(side.foot,0x57cfc2,.004,[[-.124,.008,sign*.047],[-.098,.027,sign*.059],[-.052,.032,sign*.069],[-.023,.015,sign*.076]])
+   stitch(side.foot,0xe8ae73,.002,[[-.128,-.032,sign*.045],[-.087,-.032,sign*.068],[0,-.032,sign*.08],[.081,-.032,sign*.069],[.129,-.032,sign*.046]])
+  }
+ }
+ // Rebuild the portrait in head-local coordinates. Skin, eyes and lashes
+ // share the same cheek profile, so their edges follow the face in profile.
+ head.clear();bob.clear();head.add(bob);bob.position.set(0,0,0)
+ head.scale.set(.99,1.01,.99)
+ const silk=group(head);silk.name='Silk'
+ function surface(parent,color,n,m,sample){
+  const points=[],indices=[]
+  for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
+   const k=points.length/3
+   points.push(...sample(i/n,j/m))
+   if(i&&j)indices.push(k-m-2,k-m-1,k,k-m-2,k,k-1)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  const part=new T.Mesh(geo,new T.MeshLambertMaterial({color,side:T.DoubleSide}))
+  parent.add(part)
+ }
+ const tau=2*Math.PI
+ function cheek(y){
+  const t=clamp((y+.18)/.39,0,1)
+  const r=Math.sqrt(Math.max(0,4*t*(1-t)))
+  return [.17*r*(.55+.45*Math.min(1,t*3.1)),.171*r,-.012-.087*(1-t)**4]
+ }
+ const faceZ=(x,y)=>{
+  const [w,d,z]=cheek(y)
+  return z-d*Math.sqrt(Math.max(.003,1-(x/w)**2))
+ }
+ surface(head,0xffdfcd,36,56,(u,v)=>{
+  const y=u*.39-.18,[w,d,z]=cheek(y)
+  return [w*Math.sin(v*tau),y,z-d*Math.cos(v*tau)]
+ })
+ function tint(c,x,y,w,h,layer,tilt=0){
+  surface(head,c,4,24,(u,v)=>{
+   const a=x+w*u*Math.cos(v*tau),b=y+h*u*Math.sin(v*tau)+tilt*(a-x)
+   return [a,b,faceZ(a,b)-layer*.00155]
+  })
+ }
+ const ink=0x311f36
+ for(const r of [-1,1]){
+  const x=.068*r
+  tint(0xfff6ee,x,-.04,.044,.027,1,.09*r)
+  tint(ink,x,-.04,.026,.03,2)
+  tint(0x31468f,x,-.042,.022,.026,3)
+  tint(0x51deed,x,-.055,.017,.011,4)
+  tint(0x132943,x,-.036,.013,.021,5)
+  for(let i=0;i<8;i++){
+   const a=.22+i*.385
+   tint(i%2?0x66ded3:0x3592a6,x+.018*Math.cos(a),-.042-.018*Math.sin(a),.0017,.0031,5)
+  }
+  for(let i=0;i<3;i++){
+   const a=r*(.105+i*.004)
+   stitch(head,ink,.0021,[[a,-.021,faceZ(a,-.021)-.008],[a+.008*r,-.014-i*.002,faceZ(a,-.021)-.008],[a+.011*r,-.01-i*.002,faceZ(a,-.021)-.006]])
+  }
+  // Two reflected light shapes and a lower iris crescent.
+  const gleam=[]
+  for(let i=-4;i<=4;i++){
+   const u=x+.004*i,y=-.061+.00052*i*i
+   gleam.push([u,y,faceZ(u,y)-.009])
+  }
+  stitch(head,0xa7fff8,.0016,gleam)
+  tint(0xffffff,x-.008,-.027,.008,.007,7)
+  tint(0xffffff,x+.006,-.032,.0025,.0025,7)
+  for(let i=0;i<3;i++){
+   const a=r*(.084+i*.009)
+   stitch(head,0xee927e,.001,[[a,-.083,faceZ(a,-.083)-.003],[a+.004*r,-.078,faceZ(a+.004*r,-.078)-.003]])
+  }
+  tint(0xe4fff6,x+.01,-.054,.004,.004,6)
+  tint(0xffc0ae,r*.094,-.081,.025,.006,1,.19*r)
+  for(const top of [true,false]){
+   const line=[]
+   for(let j=0;j<=8;j++){
+    const t=j/8,a=r*(.024+.093*t),y=top?.016+.01*Math.sin(t*3):-.035+.021*Math.sin(t*2.83)+.008*t
+    line.push([a,y,faceZ(a,y)-.009])
+   }
+   stitch(head,ink,top?.0032:.005,line)
+  }
+  detail(head,0xffc4ad,.151*r,-.06,-.014,.026,.042,.026)
+  detail(head,0xffc258,.159*r,-.097,-.04,.01,.015,.01)
+ }
+ detail(head,0xeaa18b,0,-.083,faceZ(0,-.083),.006,.006,.005)
+ stitch(head,0xae535b,.0026,[-2,-1,0,1,2].map(i=>{
+  const y=-.119+.0011*i*i
+  return [i*.012,y,faceZ(i*.012,y)-.003]
+ }))
+ // Chin-length swept bob with a continuous underlayer and tapered locks.
+ const hair=0x14152f
+ surface(silk,hair,24,52,(u,v)=>{
+  const a=v*tau,b=u*(1.47+Math.min(1,1.58*(1-Math.cos(a)))*.81)
+  return [.202*Math.sin(a)*Math.sin(b),.04+.217*Math.cos(b),-.202*Math.cos(a)*Math.sin(b)+.014]
+ })
+ const tuft=(a,t,b)=>{
+  const phi=a+.19*t*t+.026*Math.sin(7*a)*t+.144*b*(1-.99*t**6)
+  const R=.196+.029*Math.sin(t*3)-.018*t**5-.008*b*b
+  return [R*Math.sin(phi),.113-t*(.268+.014*Math.sin(6*a)+.015*Math.cos(3*a))+.016*b*b,.025+R*Math.cos(phi)+t*t*.016]
+ }
+ for(let i=-10;i<=10;i++){
+  const a=i*.201
+  surface(bob,[0x21224a,0x292858,0x191b3c,0x28254c][(i+12)%4],14,6,(u,v)=>tuft(a,u,2*v-1))
+  stitch(bob,0x10102b,.0021,[.41,.55,.71,.84,.94].map(t=>tuft(a,t,-.45)))
+  // Paint a broken cool highlight across curved locks, following head motion.
+  if(Math.abs(i)<9)surface(bob,i%3===0?0x7275aa:0x525486,3,8,(u,v)=>{
+   const t=.268+.044*Math.cos(a*3)+.026*Math.sin(i*4)+.058*u*Math.sin(Math.PI*v)
+   const [x,y,z]=tuft(a,t,(v-.5)*1.29)
+   return [x*1.012,y,z*1.012]
+  })
+  if(i%2===0)stitch(bob,0x505188,.0024,[.18,.25,.36,.48,.55].map(t=>tuft(a,t,.15)))
+ }
+ for(let i=-5;i<=5;i++){
+  const a=i*.205,side=i<0?-1:1
+  surface(silk,i%2?0x202347:0x272751,16,6,(u,v)=>{
+   const b=v*2-1,phi=a+.164*b*(1-u**5)+.31*(u-.54)
+   const theta=.08+u*(1.61+.42*(i/5)**4+.083*Math.sin(i*4))
+   const R=.223-.008*b*b+.002*Math.sin(3*u)
+   return [R*Math.sin(phi)*Math.sin(theta),.041+R*Math.cos(theta),.008-R*Math.cos(phi)*Math.sin(theta)]
+  })
+  if(Math.abs(i)===5)for(const n of [0,1])stitch(silk,n?0xffc354:0x56dbcf,.006,[[.143*side,.023+n*.024,-.17],[.173*side,.044+n*.024,-.134],[.189*side,.058+n*.024,-.104]])
+ }
+ for(const r of [-1,1]){
+  const wisp=[]
+  for(let i=0;i<=12;i++){
+   const t=i/12,a=r*(.62+.28*t),b=.43+1.45*t
+   wisp.push([.225*Math.sin(a)*Math.sin(b),.041+.224*Math.cos(b),.008-.226*Math.cos(a)*Math.sin(b)])
+  }
+  stitch(silk,0x44497d,.0017,wisp)
+ }
+ const windLocks=[]
+ for(const r of [-1,1]){
+  const lock=group(head);lock.name='Temple';windLocks.push(lock)
+  lock.position.set(r*.159,.084,-.104)
+  for(let j=0;j<3;j++)surface(lock,[0x21203e,0x323162,0x1b1936][j],14,6,(t,v)=>{
+   const taper=(2*v-1)*(1-t**4),b=.19+j*.32+.19*t+.22*taper
+   const radius=.208+.014*Math.sin(t*3.1)-.008*taper*taper
+   return [r*(radius*Math.cos(b)-.159),-t*(.294-j*.037),.104-radius*Math.sin(b)+t*t*.079]
+  })
+ }
+ for(const r of [-1,1]){
+  for(let i=0;i<3;i++){
+   const a=r*(.47+.169*i)
+   stitch(bob,i===1?0x878ec8:0x454976,.0018,[.22,.31,.42,.5,.6].map(t=>tuft(a,t,0)))
+  }
+  stitch(spine,0x1b4463,.004,[[r*.175,.206,-.127],[r*.176,.145,-.126],[r*.137,.058,-.143],[r*.105,-.045,-.146]])
+ }
+ // Ceramic earcups, brass bezel and enamel star.
+ for(const r of [-1,1]){
+  const cup=group(head);cup.position.set(.201*r,-.031,.018);cup.rotation.y=r*Math.PI/2
+  for(const [z,radius,color] of [[0,.096,0x10182e],[.022,.089,0xfff3d8],[.041,.074,0xffaa43],[.051,.064,0x17355c],[.057,.052,0x177f90]])
+   detail(cup,color,0,0,z,radius,radius,.016)
+  surface(cup,0xffe6a1,1,10,(t,v)=>{
+   const a=v*tau,h=(Math.round(v*10)%2?.016:.041)*t
+   return [h*Math.sin(a),h*Math.cos(a),.076]
+  })
+  for(let i=0;i<3;i++)detail(cup,0x18283a,-.018+i*.018,-.079,.031,.004,.004,.004)
+ }
+ stitch(head,0x101830,.014,Array.from({length:21},(_,i)=>[.221*Math.cos(i*Math.PI/20),.275*Math.sin(i*Math.PI/20),.014]))
+ flower(bob,.156,-.053,.179,.038,.82)
+ flower(bob,.126,-.097,.214,.024,.59)
+ flower(silk,-.168,.058,-.149,.034,Math.PI-.8)
+ // A separate stretch waistband bridges the two independently moving panels.
+ skirt.clear()
+ detail(skirt,0x192541,0,-.046,0,.245,.116,.212)
+ for(const [y,c] of [[-.011,0x25335c],[.009,0x485681]])
+  surface(skirt,c,2,64,(u,v)=>[.245*Math.sin(tau*v),y+.022*u,.21*Math.cos(tau*v)])
+ for(const r of [-1,1]){
+  stitch(bow,0xff8880,.0024,[[r*.021,.009,-.027],[r*.066,.033,-.029],[r*.11,.04,-.021],[r*.126,.026,-.012]])
+  stitch(bow,0x981539,.003,[[r*.019,-.01,-.027],[r*.073,-.013,-.027],[r*.115,.003,-.017]])
+ }
+ detail(bow,0xffb34d,0,0,-.052,.021,.026,.006)
+ detail(bow,0x137d8e,0,0,-.058,.015,.019,.005)
+ detail(bow,0xcffff3,.005,.008,-.063,.004,.005,.002)
+
+ const animated=new Set([bob,...windLocks,...wheels,...sides.flatMap(Object.values)])
+ const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ mats.trim=solid
+ const parents=[]
+ rider.traverse(o=>{if(o.children.length>1)parents.push(o)})
+ for(const p of parents){
+  const trim=p.children.filter(o=>o.isMesh&&!o.isSkinnedMesh&&!animated.has(o)&&!o.children.length)
+  if(trim.length<3)continue
+  const pos=[],norm=[],rgb=[],idx=[]
+  for(const o of trim){
+   o.updateMatrix()
+   const geo=o.geometry.clone().applyMatrix4(o.matrix)
+   const base=pos.length/3
+   pos.push(...geo.attributes.position.array);norm.push(...geo.attributes.normal.array)
+   for(let i=0;i<geo.attributes.position.count;i++)o.material.color.toArray(rgb,rgb.length)
+   for(const k of geo.index.array)idx.push(base+k)
+   p.remove(o)
+  }
+  const merged=new T.BufferGeometry()
+  for(const [name,values] of Object.entries({position:pos,normal:norm,color:rgb}))merged.setAttribute(name,new T.Float32BufferAttribute(values,3))
+  merged.setIndex(idx);const batch=new T.Mesh(merged,solid);batch.castShadow=true;p.add(batch)
+ }
+
+ const Vec=(...a)=>new T.Vector3(...a),up=Vec(0,1,0)
+ const cube=new T.BoxGeometry(),basic=new Map()
+ function box(parent,color,x,y,z,w,h,d){
+  if(!basic.has(color))basic.set(color,new T.MeshLambertMaterial({color}))
+  const o=new T.Mesh(cube,basic.get(color));o.position.set(x,y,z);o.scale.set(w,h,d);parent.add(o);return o
+ }
+ function link(obj,a,b){
+  obj.position.copy(a).lerp(b,.5)
+  const d=b.clone().sub(a);obj.scale.y=d.length()+.009
+  obj.quaternion.setFromUnitVectors(up,d.normalize())
+ }
+ // Use the animated sky tint for the rim without adding per-pixel lights.
+ const twilight={value:0}
+
+ for(const m of Object.values(mats)){
+  m.onBeforeCompile=shader=>{
+   shader.uniforms.twilight=twilight
+   shader.fragmentShader='uniform float twilight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float key = dot(normalize(normal),normalize(mat3(viewMatrix)*vec3(.5,.75,.4)));
+    float rim = pow(max(0.,1.-abs(normal.z)),2.4);
+    vec3 shade=mix(vec3(.47,.44,.66),vec3(1.,.93,.88),smoothstep(-.12,.04,key));
+    float band=pow(max(0.,1.-abs(normal.y-.37)),16.);
+    float edgeInk=smoothstep(.025,.18,abs(normal.z));
+    vec3 edge=mix(vec3(.58,.38,.24),mix(vec3(.12,.58,1.),vec3(.93,.16,.52),smoothstep(-.55,.55,normal.x)),twilight);
+    vec3 fabric=diffuseColor.rgb*(shade+.18*smoothstep(.22,.88,key));
+    outgoingLight=(fabric*mix(vec3(1.),vec3(.64,.74,1.),twilight)+edge*rim*(.19+.45*twilight+.35*max(0.,key))+band*.024)*(.49+.51*edgeInk);
+    #include <opaque_fragment>`)
+  }
+ }
+ // Individually tumbling petals on a short loop in front of the chase camera.
+ const petalShape=new T.SphereGeometry(1,6,4)
+ const petals=[0xffb8c6,0xffddd3,0xff89a1].map(color=>new T.MeshBasicMaterial({color}))
+ const fallingPetals=Array.from({length:58},(_,i)=>{
+  const leaf=new T.Mesh(petalShape,petals[i%3])
+  leaf.scale.set(.017+i%4*.003,.006,.038);scene.add(leaf);return leaf
+ })
+ const cameraRig={railTurn:0,anticipate:0,nose:0,manual:0,impact:0,time:0,route:null,x:0,h:0,yaw:0,roll:0,bank:0,orbit:0,boardYaw:0,flight:0,rail:0,zoom:0,sun:1}
+ const shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x18203a,transparent:true,opacity:.47,depthWrite:false}))
+ shade.rotation.x=-Math.PI/2-.115;scene.add(shade)
+ const spray=new T.MeshBasicMaterial({color:0xc6f1ff,transparent:true,opacity:.74})
+ const sparks=[]
+ for(let i=0;i<22;i++)sparks.push(box(scene,i%2?0xffb426:0xffeda1,0,0,0,.029,.032,.19))
+ const marks=[]
+ for(let i=0;i<32;i++){
+  const mark=box(scene,0x27334c,0,0,0,.046,.009,.46)
+  mark.visible=false;marks.push(mark)
+ }
+ let markAt=-1
+ const marker=group(scene)
+ for(let i of [-1,1]){
+  box(marker,0xffdb33,i*.16,0,0,.42,.095,.106).rotation.z=i*.57
+ }
+ // Keep a short world-space history per wheel, including aerial board rotations.
+ const halo=document.createElement('canvas');halo.width=halo.height=64
+ const ctx=halo.getContext('2d'),fade=ctx.createRadialGradient(32,32,0,32,32,32)
+ fade.addColorStop(0,'#fff');fade.addColorStop(.17,'#ffffffec');fade.addColorStop(.48,'#ffffff48');fade.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=fade;ctx.fillRect(0,0,64,64)
+ const glowMap=new T.CanvasTexture(halo)
+ const blend={transparent:true,blending:T.AdditiveBlending,depthWrite:false}
+ const trails=wheels.map((wheel,i)=>{
+  const glow=new T.Sprite(new T.SpriteMaterial({...blend,map:glowMap,color:i%2?0xff68ea:0x3bffff}))
+  scene.add(glow)
+  const geo=new T.BufferGeometry(),indices=[]
+  for(let j=0;j<31;j++){const k=j*2;indices.push(k,k+1,k+2,k+2,k+1,k+3)}
+  geo.setIndex(indices)
+  for(const key of ['position','color'])geo.setAttribute(key,new T.BufferAttribute(new Float32Array(192),3))
+  const uv=[]
+  for(let j=0;j<32;j++)uv.push(-1,j/31,1,j/31)
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  const glass=new T.ShaderMaterial({...blend,side:T.DoubleSide,vertexColors:true,
+   vertexShader:`varying vec3 hue;varying vec2 ribbon;
+    void main(){hue=color;ribbon=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec3 hue;varying vec2 ribbon;
+    void main(){
+     float w=abs(ribbon.x),u=ribbon.y;
+     float core=exp(-w*w*108.);
+     float rim=exp(-pow(abs(w-.49-.12*sin(13.*u))*16.,2.));
+     float veil=(1.-smoothstep(.04,1.,w));
+     gl_FragColor=vec4(hue*(.92*core+.32*rim+.36*veil)+vec3(.28*core*length(hue)),1.);
+    }`})
+  glass.forceSinglePass=true
+  const band=new T.Mesh(geo,glass);band.name='Prism wake'
+  const dust=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({...blend,map:glowMap,size:.083,vertexColors:true}))
+  for(const key of ['position','color'])dust.geometry.setAttribute(key,new T.BufferAttribute(new Float32Array(96),3))
+  band.frustumCulled=dust.frustumCulled=false;scene.add(band,dust)
+  const history=Array.from({length:32},()=>({p:new T.Vector3(),t:0}))
+  return {wheel,glow,band,dust,history,count:0}
+ })
+ const hue=new T.Color(),axis=new T.Vector3(),sample=new T.Vector3(),tangent=new T.Vector3()
+ function wheelLight(g,dt,level){
+  const intensity=level*clamp(g.v/10,0,1)
+  const life=.174+.067*g.skid+.033*g.impulse
+  rider.updateMatrixWorld(true)
+  trails.forEach((trail,i)=>{
+   const {wheel,glow,band,dust,history}=trail
+   if(dt>1||intensity<=.002)trail.count=0
+   glow.visible=band.visible=dust.visible=intensity>.002
+   if(!glow.visible)return
+   wheel.getWorldPosition(glow.position)
+   glow.scale.setScalar(.34+.12*g.impulse+.08*g.skid);glow.material.opacity=.76*intensity
+   if(dt>0||!trail.count){
+    const slot=history.pop();slot.p.copy(glow.position);slot.t=g.time;history.unshift(slot)
+    trail.count=Math.min(trail.count+1,32)
+   }
+   const strip=band.geometry,points=dust.geometry,sign=i%2?1:-1
+   const {position,color}=strip.attributes
+   const span=Math.min(life,g.time-history[trail.count-1].t)
+   let k=1
+   for(let j=0;j<32;j++){
+    const u=j/31,t=g.time-u*span
+    while(k<trail.count-1&&history[k].t>t)k++
+    const a=history[k-1],b=history[Math.min(k,trail.count-1)]
+    sample.lerpVectors(a.p,b.p,clamp((a.t-t)/Math.max(.00001,a.t-b.t),0,1))
+    tangent.subVectors(b.p,a.p)
+    axis.set(tangent.z,0,-tangent.x)
+    if(axis.lengthSq()<1e-7)axis.set(1,0,0)
+    axis.normalize()
+    const flared=(.105+.044*g.skid+.024*g.impulse)*(1-u*u*.83)
+    sample.addScaledVector(axis,sign*u*(.15+.27*g.skid))
+    sample.y+=.026+.028*u*Math.sin(11*u+i)
+    const fade=intensity*(1-u)**1.36*(g.air?.57:1)*(i<2?.41:.91)
+    hue.setHSL(.516+.258*u+sign*.049+.032*Math.sin(g.time*3+u*8),.96,.61).multiplyScalar(fade)
+    const {x,y,z}=sample
+    for(const r of [-1,1]){
+     const v=j*2+(r+1)/2
+     position.setXYZ(v,x+r*flared*axis.x,y+r*flared*.21,z+r*flared*axis.z)
+     color.setXYZ(v,hue.r,hue.g,hue.b)
+    }
+    const seed=Math.floor(g.time*61)-j+i*139,rand=Math.sin(seed*342.71)
+    points.attributes.position.setXYZ(j,x+rand*u*.46,y+u*(.33+.44*g.skid+.32*Math.cos(seed*71)),z+rand*.11)
+    points.attributes.color.setXYZ(j,hue.r+.24*fade,hue.g+.3*fade,hue.b+.2*fade)
+   }
+   strip.setDrawRange(0,span>0?186:0);points.setDrawRange(0,span>0?32:1)
+   for(const geo of [strip,points])geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true
+  })
+ }
+ function draw(g,t){
+  const road=z=>g.route.height(z,g.coast)
+  const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
+  update(g.route,g.z);animateCity(g)
+  const world=g.route.map(g.z),roadBend=g.route.curvature(g.z)
+  function place(o){
+   const p=o.position,f=g.route.map(-p.z,p.x)
+   p.x=f.x;p.z=f.z
+   o.rotateOnWorldAxis(up,-f.angle)
+  }
+  const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
+  lighting(light,g);twilight.value=light.night
+  const a=g.action,speed=g.v/20,dir=g.lean,gr=g.grind
+  const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*lift))/14
+  const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=a?.caught?0:Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',tre=a?.type==='tre',flip=['flip','heel','tre','double','varial','shove'].includes(a?.type)
+  const u=g.stroke
+  const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+  const out=ease(u/.24)*(1-ease((u-.62)/.38))
+  // Heel travel, toe roll and recovery height in normalized stroke time.
+  const keys=[[0,0,0,0],[.14,0,.17,.058],[.24,0,0,0],[.42,.43,0,0],[.62,1,0,0],[.78,1,.54,.176],[.91,.86,.18,.082],[1,.82,0,0]]
+  const seg=Math.max(1,keys.findIndex(k=>k[0]>=u)),from=keys[seg-1],to=keys[seg]
+  const sample=i=>from[i]+(to[i]-from[i])*ease((u-from[0])/(to[0]-from[0]))
+  const pull=sample(1)
+  const forward=Math.sin(u*Math.PI)
+  const rig=cameraRig,dt=rig.route!==g.route||Math.abs(rig.z-g.z)>6?2:Math.max(0,Math.min(.1,g.time-rig.time))
+  const damp=(field,value,hz)=>rig[field]+=(value-rig[field])*(1-Math.exp(-hz*dt))
+  // Exact critically damped response. No camera kick on pause or respawn.
+  function spring(key,target,hz){
+   const rate=key+'Rate'
+   if(dt===2){rig[rate]=0;return rig[key]=target}
+   const offset=rig[key]-target,v=rig[rate]||0,k=v+hz*offset,e=Math.exp(-hz*dt)
+   rig[rate]=(v-hz*k*dt)*e
+   return rig[key]=target+(offset+k*dt)*e
+  }
+  const slide=spring('slidePose',g.skid,g.air?33:39)
+  const preload=spring('preload',g.compression,29)
+  const load=absorb(g.land,g.impact),drive=out*Math.sin(Math.PI*pull)
+  const gather=spring('gather',flip?ease(phase/.32)*(1-ease((phase-.64)/.29)):0,58)
+  const rail=damp('rail',gr?1:0,gr?17:12)
+  const approach=g.coast&&g.air&&g.vy<0&&g.z%1280>599&&g.z%1280<606?ease((g.z%1280-599)/6)*ease(1-Math.abs(g.x-1.45)):0
+  const railLook=spring('railLook',approach*(1-rail),22)
+  const wheel=ease((g.balanceTime-.12)/.17)
+  const nose=spring('nose',gr?.style==='nose'?1:g.noseBalance?wheel:0,26)
+  const manual=spring('manual',g.noseBalance?0:wheel,g.air?38:21)
+  const flight=damp('flight',g.air?clamp((lift-.3)*.83,0,1):0,12)
+  const hang=flight*(1-rail)*(1-slide)
+  const wallAir=g.crossWall*hang*ease(a?.t/.17||0)*ease(remaining/.24)
+  const pivotArc=Math.sin(Math.PI*g.pivotTime/.46)
+  // Catch the deck on descent before the torso has finished absorbing the jump.
+  const loose=g.air?ease((lift-.09)/.44)*(1-ease((-g.vy-1)/3.7)):0
+  const balance=gr?.type==='wall'?0:rail*(.11*Math.sin(t*6.7)+.086*dir)
+  const grip=spring('grabbing',grab?ease(arc*1.33):0,44)
+  const catchBoard=g.air?ease((.31-remaining)/.23)*ease(-g.vy/2.6):0
+  const extend=spring('extension',Math.max(catchBoard,g.air?ease((-g.vy-.9)/3.35):0)*(1-grip),36)
+  const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)*(1-hang)*(1-manual)
+  const suspension=spring('absorption',load,34)
+  const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1,0,.73),55)
+  const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
+  const tilt=spring('wallLean',gr?.type==='wall'?1:0,26)
+  const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
+  const turn=Math.atan2(center(g.z+2)-center(g.z-2),4*metric)
+  const drift=g.driftSide??g.side
+  const tangent=gr?.arc?Math.atan(g.route.railX(gr,g.z+.5)-g.route.railX(gr,g.z-.5)):0
+  const yaw=-spring('railTurn',tangent,32)-turn-g.turn+spring('slideYaw',drift*(1.03*slide+.41*pivotArc),29)+spring('boardYaw',gr?.style==='board'?Math.PI/2:0,gr?25:20)
+  const x=center(g.z)+g.x,ground=road(g.z),y=ground+g.y
+  const blossom=!(g.coast&&g.z%1280>=836&&g.z%1280<1120)&&!['tunnel','bridge'].includes(g.route.landmark(g.z))
+  fallingPetals.forEach((leaf,i)=>{
+   leaf.visible=blossom
+   if(!blossom)return
+   const z=g.z+((i*9.973-g.z*.89+1e7)%31)-1.5
+   const y=(i*3.71-t*(.45+i%5*.09)+1e6)%6
+   leaf.position.set(center(z)+5.7*Math.sin(i*12.45+t*.24)+Math.sin(t+i),road(z)+.05+y,-z)
+   leaf.rotation.set(t*2+i,t*.8+i,t*3.4+i);place(leaf)
+  })
+  const loop=g.loop!=null?g.route.spiral(g.z,g.loop,g.x-4):null
+  rider.position.set(x,y+.028,-g.z)
+  rider.rotation.order='YXZ'
+  const spinAngle=spin?phase*phase*(3-2*phase)*Math.PI*2*(a.turns??1):0
+  const span=g.coast&&g.route.span(g.z)
+  const park=g.coast&&(g.z%1280>=517&&g.z%1280<599||g.z%1280>=960&&g.z%1280<1120)
+  const port=g.coast&&g.z%1280>=1120&&g.z%1280<1254
+  const contact=(park||port&&g.x<0)&&!g.air
+  const bankTarget=contact?Math.atan((g.route.park(g.z,g.x+.1)-g.route.park(g.z,g.x-.1))*5):0
+  const bankSlope=spring('wallRoll',bankTarget,contact?64:24)
+  const support=s=>gr?.port?g.route.lineHeight(s):g.route.port(s,g.x)?.h??g.y
+  const rampPitch=port&&!g.air&&g.x>1&&g.y>.02?clamp(support(g.z+1)-support(g.z-1),-.38,.8):contact?2*(g.route.park(g.z,g.x)-g.route.park(g.z-1,g.x)):g.roof&&!g.air&&(span?.id==='ramp'||span?.id==='walk')?g.route.roof(g.z+1,g.x)-g.route.roof(g.z-1,g.x):0
+  const slope=Math.atan((road(g.z+1)-road(g.z-1)+rampPitch)*.5)
+  // Keep the deck clear when its ends straddle a convex lip.
+  if(contact){
+   let liftDeck=0
+   for(const end of [-.36,.36]){
+    const dx=end*Math.sin(yaw),dz=-end*Math.cos(yaw)
+    const delta=g.route.park(g.z+dz,g.x+dx)-g.roof
+    liftDeck=Math.max(liftDeck,delta-dx*Math.tan(bankSlope)-dz*rampPitch*.5)
+   }
+   rider.position.y+=Math.min(.11,liftDeck)
+  }
+  // Retain only the residual rotation on a catch, never a whole extra turn.
+  if(dt===2||rig.move!==a){
+   const blend=dt!==2&&rig.move&&a
+   const rest=r=>blend?Math.atan2(Math.sin(r),Math.cos(r)):0
+   rig.oldRoll=rest(deck.rotation.z);rig.oldYaw=rest(deck.rotation.y)
+   rig.oldSpin=rest(rig.spin||0);rig.move=a
+  }
+  const tail=a?(1-ease(a.t/.116))*ease(remaining/.1):0
+  rig.spin=(a?.turns===.5?0:spinAngle)+rig.oldSpin*tail
+  rider.position.x-=.37*tilt
+  rider.rotation.set(slope*Math.cos(yaw)-bankSlope*Math.sin(yaw)+arc*.1,yaw+rig.spin,-dir*.09-tilt*1.08+slope*Math.sin(yaw)+bankSlope*Math.cos(yaw))
+  if(loop){
+   rider.position.set(loop.x,loop.y+.028,-loop.s)
+   rider.rotation.set(-.098,-loop.a,-.1*g.lean,'YXZ')
+  }
+  place(rider)
+  deck.rotation.order='YXZ'
+  const rotation=flip?flipProgress(phase)*Math.PI*2:0
+  deck.rotation.z=rig.oldRoll*tail+rotation*(a?.type==='heel'?-1:a?.type==='double'?2:a?.type==='shove'?0:1)
+  deck.rotation.x=.205*manual-.194*nose+(grab?.34:.12)*arc+g.pop*1.9-.17*gather*(phase-.5)
+  const swing=tre?1:a?.type==='shove'||a?.type==='varial'?.5:0
+  deck.rotation.y=rig.oldYaw*tail+rotation*swing*(a?.direction||1)+(a?.turns===.5?spinAngle:0)
+  const gripSide=a?.direction||-1
+  const pivot=.279*Math.sin(.205*manual+.194*nose)
+  deck.position.y=.106+.067*grip+pivot
+  body.position.set(-.035+dir*.172-.114*out+.195*slide*drift,.993-bend*.603-.034*slide-.047*preload+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.165*out-.085*preload+.076*pull*out+.077*tuck-.035*hang+.106*slide+.085*load)
+  body.rotation.set(-.102-bend*1.02-.126*tuck-.157*drive-.126*slide,-.77+.37*tuck+.28*out+.32*out*(pull-.5)+(a?.turns===.5?.6*arc:0)-drift*slide*.85-.65*rail+.76*tilt,-.052-dir*.42-drift*slide*.36+balance)
+  body.position.z+=.144*manual-.17*nose
+  body.position.y+=pivot*.54-.072*grip
+  body.rotation.x-=.13*pivotArc+.12*Math.abs(wallAir)
+  body.rotation.x+=.13*manual-.195*nose
+  body.rotation.y+=.44*rail-.27*gather*(tre?1:0)
+  body.rotation.z-=.31*gripSide*grip+.245*wallAir
+  spine.rotation.set(-bend*.26+.116*gather,-dir*.19+push*.11+.46*slide*drift-.39*out*(pull-.5),dir*.15+.086*hang+.065*extend)
+  skirt.position.copy(body.position)
+  skirt.rotation.set(-.04-bend*.14,-.63+.12*dir,body.rotation.z*.24)
+  skirt.scale.y=1-bend*.14
+  windLocks.forEach((l,i)=>l.rotation.x=-speed*.17+.051*Math.sin(7*t+i)+.12*load)
+  head.rotation.y=.76-.24*wallAir-.19*drift*pivotArc-.18*dir+.22*rail+.22*slide*drift
+  head.rotation.x=.12+.59*bend+.15*tuck
+  head.rotation.z=.125*dir+.115*slide*drift
+  for(const wheel of wheels)wheel.rotation.y=g.z/.052
+  bob.rotation.set(-.085*speed+.028*Math.sin(t*9),dir*.09,.036*Math.sin(t*6)-dir*.082)
+  scarf.rotation.set(-.39*speed-.17*hang+.078*Math.sin(t*9),.29*dir,.26*dir+.108*Math.sin(t*6))
+  bow.rotation.x=.14*speed+.075*Math.sin(t*12)
+  for(const l of sides){
+   const r=l.r,back=r===1,foot=l.foot
+   const heel=Vec(.012+r*.04+(back?Math.abs(push)*.205:0),.2+(back?Math.max(0,-push)*.125-Math.max(0,push)*.094:0)+spring('footLift'+r,arc*(flip||a?.turns===.5?.19:.045),62)-r*.266*Math.sin(deck.rotation.x),r*.279+(back?push*.214:0))
+   heel.z-=.091*gather*r
+   heel.y+=pivot+(tre?.092*gather:0)+gather*(back?.097:.043)+.067*grip+loose*hang*(.091*(1-arc)+(back?.018:.069))
+   if(back&&u){
+    heel.x+=.244*out
+    heel.z+=out*(-.54+.89*pull)
+    heel.y+=(.041-heel.y)*out+sample(3)
+   }
+   foot.position.copy(heel);foot.rotation.set(deck.rotation.x,back?-.21+1.68*out:.84+.27*out,back?-sample(2):0)
+   const hip=body.position.clone().add(Vec(r*.084,-.052,r*.112))
+   const axis=heel.clone().sub(hip),pole=Vec(.78-.48*tuck,0,r*.59-.62*tuck)
+   const reach=Math.sqrt(Math.max(.003,.395**2-axis.lengthSq()*.25))
+   axis.normalize();pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+   const knee=hip.clone().lerp(heel,.5).addScaledVector(pole,reach)
+   link(l.thigh,hip,knee);l.knee.position.copy(knee);link(l.calf,knee,heel)
+   link(l.sock,heel,knee.clone().lerp(heel,.763))
+   link(l.stripe,knee.clone().lerp(heel,.762),knee.clone().lerp(heel,.803))
+   const shoulder=Vec(r*.192,.234,0).applyEuler(spine.rotation)
+   shoulder.y+=.21;shoulder.applyEuler(body.rotation).add(body.position)
+   const spread=Math.max(Math.abs(dir)*.8,slide,rail,arc)
+   const hand=shoulder.clone().add(Vec(r*(.16+.405*spread),
+    -.505+spread*.405+.105*arc-dir*r*.26,r*.19+push*.2+r*.26*forward+.18*speed))
+   hand.lerp(shoulder.clone().add(Vec(.23*r,-.19,.57+.049*r)),tuck*.94)
+   hand.lerp(shoulder.clone().add(Vec(.192*r,-.384,r*(.55-1.1*pull))),out)
+   hand.lerp(shoulder.clone().add(Vec(.594*r,.045-r*balance*1.85,.18*r+balance)),rail)
+   hand.lerp(shoulder.clone().add(Vec(.53*r,r*.2,.25*r-.21)),nose)
+   hand.lerp(shoulder.clone().add(Vec(.59*r,-.053-r*.097,-.135)),manual)
+   if(!back)hand.lerp(shoulder.clone().add(Vec(-.31,.552,-.24)),flight*(1-grip))
+   if(back)hand.lerp(shoulder.clone().add(Vec(.52,.054,.365)),hang*(1-grip))
+   if(grip&&r===gripSide)hand.lerp(Vec(r*.139,.066,-.124).applyEuler(deck.rotation).add(deck.position),grip)
+   hand.lerp(shoulder.clone().add(Vec(r*.51,back?.24:.36,r*.21)),gather)
+   if(wallAir*r<0)hand.lerp(shoulder.clone().add(Vec(.49*r,.41,-.135)),Math.abs(wallAir))
+   const inside=r*drift>0
+   hand.lerp(inside?Vec(r*.55,.074,-.14):shoulder.clone().add(Vec(r*.48,.38,.19)),slide*Math.abs(drift))
+   if(tilt&&r<0)hand.lerp(shoulder.clone().add(Vec(-.35,-.46,.19)),tilt)
+   // Open the leading arm to arrest rotation, then draw both arms back.
+   const catchWeight=(g.air?Math.max(flight,extend)*ease(-g.vy/3.5):load*2.6)*(1-grip)*(1-rail)
+   hand.lerp(shoulder.clone().add(Vec(.51*r,back?.315:-.065,.29*r)),clamp(catchWeight,0,1))
+   const reachArm=hand.clone().sub(shoulder).clampLength(.19,.667)
+   hand.copy(shoulder).add(reachArm)
+   const axisArm=hand.clone().sub(shoulder).normalize()
+   const poleArm=Vec(r*.55,-.62,.86)
+   poleArm.addScaledVector(axisArm,-poleArm.dot(axisArm)).normalize()
+   const elbow=shoulder.clone().lerp(hand,.5).addScaledVector(poleArm,Math.sqrt(Math.max(.005,.339**2-shoulder.distanceToSquared(hand)*.25)))
+   l.glove.quaternion.setFromUnitVectors(Vec(0,-1,0),hand.clone().sub(elbow).normalize())
+   l.elbow.position.copy(elbow);l.glove.position.copy(hand)
+   link(l.upper,shoulder,elbow);link(l.arm,elbow,hand);link(l.cuff,hand,hand.clone().lerp(elbow,.23))
+  }
+  shade.rotation.set(-Math.PI/2+slope,0,bankSlope,'ZXY')
+  shade.position.set(x-.14,ground+g.roof+.059,-g.z+.06);shade.scale.set(.48,.95,1);shade.material.opacity=.46/(1+lift*.34)
+  if(loop)shade.position.set(loop.x,loop.y+.046,-loop.s)
+  place(shade)
+  sparks.forEach((s,i)=>{
+   s.visible=!loop&&!!(gr||slide>.09||g.land>.08||g.scrape)
+   if(!s.visible)return
+   s.userData.hot??=s.material
+   s.material=gr||g.scrape?s.userData.hot:spray
+   let u=(i*.37+t*2.5)%1
+   s.position.set(x+Math.sin(i*3.78)*u*(slide+.55),y+.13+u*(1-u)*((i%4)*.44),-g.z+.16+u*1.96)
+   s.rotation.set(0,Math.cos(i)*.45,0);place(s)
+  })
+  if(g.brake>.36||slide>.09||g.scrape){
+   if(!g.air&&!gr&&g.v>1&&Math.abs(markAt-g.z)>.19){
+    markAt=g.z
+    const m=marks.shift()
+    m.position.set(x,ground+g.roof+.03,-g.z);m.rotation.set(slope,yaw,0,'YXZ')
+    place(m);m.visible=true;m.userData.birth=t;marks.push(m)
+   }
+  }
+  for(const m of marks)if(t-m.userData.birth>1.25||m.userData.birth>t)m.visible=false
+  let next=g.spots[g.idx];marker.visible=!g.coast&&!!next&&next.z-g.z<46&&next.z-g.z>4&&!gr
+  if(marker.visible)marker.position.set(center(next.z)+next.x,road(next.z)+1.54+.22*Math.sin(t*5),-next.z)
+  if(marker.visible){marker.rotation.set(0,0,0);place(marker)}
+  const aspect=canvas.width/canvas.height
+  const curve=clamp((center(g.z+15)-2*center(g.z)+center(g.z-15))*.16,-1,1)
+  // Changing lanes changes the coordinate origin, not the camera position.
+  if(rig.route===g.route&&rig.coast!==g.coast)rig.x+=(g.coast?-1:1)*g.route.fork(g.z)
+  rig.coast=g.coast
+  const lateral=damp('x',g.x-.165*dir-.13*curve,14)
+  // The wall is on the left. Blend onto a street-side tracking line before entry.
+  const wall=g.coast?null:g.spots.find(s=>s.type==='wall'&&g.z>s.z-16&&g.z<s.z+s.len+22)
+  const safe=wall?ease((g.z-wall.z+16)/13)*ease((wall.z+wall.len+22-g.z)/13)*ease((-.45-g.x)/2.1):0
+  const orbit=spring('orbit',.12*(gr?.port?1:0)+.16*railLook+.125*wallAir+.15*drift*pivotArc+(grab?.58:spin?.39:tre?.37:flip?.207:.13)*arc*(a?.direction||1)+rail*.305*(1-tilt)+manual*.16-.17*nose+.23*tilt,grab?25:15)
+  const preview=clamp((g.route.map(g.z+7+g.v*.31).angle-world.angle)*.42,-.19,.19)*(1-safe)
+  const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
+  const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
+  const back=5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const high=port||g.coast&&g.z%1280>=675&&g.z%1280<794
+  const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
+  const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
+  const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-776)/14))*ease((g.y-1.65)/2)*(.67+.29*dropLook):0
+  const shock=-spring('impact',load,21)*(high?.24:.56)-preload*.105
+  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1+1.32*rooftop-speed*.46-.42*flight+.115*extend+(-slope+rampPitch*.48-.115)*back+shock-.26*slide-.12*pivotArc-.09*rail-.12*manual-.16*nose,-g.z+Math.cos(yawCam)*back)
+  if(safe){
+   const follow=center(g.z-back)+g.x+1.38
+   camera.position.x+=(follow-camera.position.x)*safe
+   camera.position.z+=(-g.z+back-camera.position.z)*safe
+  }
+  // Bound the boom against the curved street, including jumps and wide orbits.
+  // Keep the follow camera on the rider's side of overhanging decks.
+  if(high&&!port&&g.y<1.7){
+   const z=-camera.position.z
+   const ceiling=g.route.roof(z,camera.position.x-center(z))
+   if(ceiling>2.4)camera.position.y=Math.min(camera.position.y,road(z)+ceiling-.51)
+   if(z%1280>=677&&z%1280<701&&g.x< -1.84)camera.position.x=Math.min(camera.position.x,center(z)-2.11)
+  }
+  const rear=center(-camera.position.z)
+  const room=g.coast?Math.min(g.route.pavement(g.z).branch,g.route.pavement(-camera.position.z).branch)-.48:4.24
+  camera.position.x=clamp(camera.position.x,rear-(wall?3.18:room),rear+room)
+  if(g.coast){
+   // Sample the actual camera boom as well as the endpoint on curved walls.
+   const reach=g.z+camera.position.z
+   for(const f of [.35,.62,.83,1]){
+    const z=g.z-reach*f
+    const side=x+(camera.position.x-x)*f-center(z)
+    const under=road(z)+Math.max(g.route.park(z,side),port?g.route.port(z,side)?.h||0:0)
+    camera.position.y=Math.max(camera.position.y,y+.78+(under+.48-y-.78)/f)
+   }
+  }
+  sightline(g,x,camera.position.x,Math.max(.1,g.z+camera.position.z))
+  const aim=g.route.map(g.z,center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe+preview*.85+.18*railLook)
+  const boom=camera.position,dx=boom.x,dz=boom.z+g.z
+  boom.x=world.x+dx*Math.cos(world.angle)-dz*Math.sin(world.angle)
+  boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
+  camera.lookAt(aim.x,base+1.29-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide-.085*hang,aim.z)
+  if(loop){
+   const p=g.route.map(loop.s,loop.x),blend=ease(Math.min(g.loop,1-g.loop)/.054)
+   const cam=g.route.spiral(g.z,g.loop-.065,g.x-4),eye=g.route.map(cam.s,cam.x)
+   camera.position.lerp(Vec(eye.x,cam.y+1.54,eye.z),blend)
+   const aimLoop=camera.quaternion.clone()
+   camera.lookAt(p.x,loop.y+.89,p.z)
+   camera.quaternion.slerp(aimLoop,1-blend)
+  }
+  const bank=damp('bank',dir,13)
+  camera.rotateZ(spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
+  camera.aspect=aspect;camera.fov=spring('zoom',49+speed*14.3+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
+  wheelLight(g,dt,light.dusk)
+  rig.time=g.time;rig.z=g.z;rig.route=g.route
+  skyMap.repeat.set(.84,.59);skyMap.offset.set(.08-.04*Math.cos(world.angle)+turn*.051+.012*Math.sin(t*.023),.016)
+  const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
+  ambient.intensity=1.84-.48*light.dusk-.57*light.night
+  ambient.color.set(0xfffaf1).lerp(new T.Color(0x94acff),light.night)
+  sunlight.color.set(0xffdfbb).lerp(new T.Color(0xff9d69),light.dusk).lerp(new T.Color(0x90bfff),light.night)
+  sunlight.intensity=(2.14-.25*light.dusk-1.17*light.night)*damp('sun',shadeFactor,7)
+  sunlight.target.position.set(aim.x,ground,aim.z)
+  sunlight.position.set(aim.x+13,ground+22,aim.z+4)
+  renderer.render(scene,camera)
+ }
+ return {draw,resize(w,h){renderer.setSize(w,h,false)}}
+}
