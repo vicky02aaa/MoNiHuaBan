@@ -488,7 +488,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   lighting(light,g);twilight.value=light.night
   const a=g.action,speed=g.v/20,dir=g.lean,gr=g.grind
   const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*lift))/14
-  const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',tre=a?.type==='tre',flip=['flip','heel','tre'].includes(a?.type)
+  const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=a?.caught?0:Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',tre=a?.type==='tre',flip=['flip','heel','tre','double','varial','shove'].includes(a?.type)
   const u=g.stroke
   const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
   const out=ease(u/.24)*(1-ease((u-.62)/.38))
@@ -515,8 +515,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const rail=damp('rail',gr?1:0,gr?17:12)
   const approach=g.coast&&g.air&&g.vy<0&&g.z%1280>599&&g.z%1280<606?ease((g.z%1280-599)/6)*ease(1-Math.abs(g.x-1.45)):0
   const railLook=spring('railLook',approach*(1-rail),22)
-  const nose=spring('nose',gr?.style==='nose'?1:0,26)
-  const manual=spring('manual',ease((g.balanceTime-.12)/.17),g.air?38:21)
+  const wheel=ease((g.balanceTime-.12)/.17)
+  const nose=spring('nose',gr?.style==='nose'?1:g.noseBalance?wheel:0,26)
+  const manual=spring('manual',g.noseBalance?0:wheel,g.air?38:21)
   const flight=damp('flight',g.air?clamp((lift-.3)*.83,0,1):0,12)
   const hang=flight*(1-rail)*(1-slide)
   const wallAir=g.crossWall*hang*ease(a?.t/.17||0)*ease(remaining/.24)
@@ -524,13 +525,13 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   // Catch the deck on descent before the torso has finished absorbing the jump.
   const loose=g.air?ease((lift-.09)/.44)*(1-ease((-g.vy-1)/3.7)):0
   const balance=gr?.type==='wall'?0:rail*(.11*Math.sin(t*6.7)+.086*dir)
-  const grip=grab?ease(arc*1.33):0
+  const grip=spring('grabbing',grab?ease(arc*1.33):0,44)
   const catchBoard=g.air?ease((.31-remaining)/.23)*ease(-g.vy/2.6):0
   const extend=spring('extension',Math.max(catchBoard,g.air?ease((-g.vy-.9)/3.35):0)*(1-grip),36)
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)*(1-hang)*(1-manual)
-  const bend=clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+load*1.19+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1,0,.73)
+  const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+load*1.19+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1,0,.73),55)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
-  const tilt=gr?.type==='wall'?1:0
+  const tilt=spring('wallLean',gr?.type==='wall'?1:0,26)
   const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
   const turn=Math.atan2(center(g.z+2)-center(g.z-2),4*metric)
   const drift=g.driftSide??g.side
@@ -566,12 +567,24 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    }
    rider.position.y+=Math.min(.11,liftDeck)
   }
-  rider.rotation.set(slope*Math.cos(yaw)-bankSlope*Math.sin(yaw)+arc*.1,yaw+(a?.turns===.5?0:spinAngle),-dir*.09-tilt*.78+slope*Math.sin(yaw)+bankSlope*Math.cos(yaw))
+  // Retain only the residual rotation on a catch, never a whole extra turn.
+  if(dt===2||rig.move!==a){
+   const blend=dt!==2&&rig.move&&a
+   const rest=r=>blend?Math.atan2(Math.sin(r),Math.cos(r)):0
+   rig.oldRoll=rest(deck.rotation.z);rig.oldYaw=rest(deck.rotation.y)
+   rig.oldSpin=rest(rig.spin||0);rig.move=a
+  }
+  const tail=a?(1-ease(a.t/.116))*ease(remaining/.1):0
+  rig.spin=(a?.turns===.5?0:spinAngle)+rig.oldSpin*tail
+  rider.position.x-=.37*tilt
+  rider.rotation.set(slope*Math.cos(yaw)-bankSlope*Math.sin(yaw)+arc*.1,yaw+rig.spin,-dir*.09-tilt*1.08+slope*Math.sin(yaw)+bankSlope*Math.cos(yaw))
   place(rider)
   deck.rotation.order='YXZ'
-  deck.rotation.z=flip?flipProgress(phase)*Math.PI*2*(a.type==='heel'?-1:1):0
+  const rotation=flip?flipProgress(phase)*Math.PI*2:0
+  deck.rotation.z=rig.oldRoll*tail+rotation*(a?.type==='heel'?-1:a?.type==='double'?2:a?.type==='shove'?0:1)
   deck.rotation.x=.205*manual-.194*nose+(grab?.34:.12)*arc+g.pop*1.9-.17*gather*(phase-.5)
-  deck.rotation.y=tre?flipProgress(phase)*Math.PI*2*(a.direction||1):(a?.turns===.5?spinAngle:0)
+  const swing=tre?1:a?.type==='shove'||a?.type==='varial'?.5:0
+  deck.rotation.y=rig.oldYaw*tail+rotation*swing*(a?.direction||1)+(a?.turns===.5?spinAngle:0)
   const gripSide=a?.direction||-1
   const pivot=.279*Math.sin(.205*manual+.194*nose)
   deck.position.y=.106+.067*grip+pivot
@@ -626,12 +639,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    hand.lerp(shoulder.clone().add(Vec(.59*r,-.053-r*.097,-.135)),manual)
    if(!back)hand.lerp(shoulder.clone().add(Vec(-.31,.552,-.24)),flight*(1-grip))
    if(back)hand.lerp(shoulder.clone().add(Vec(.52,.054,.365)),hang*(1-grip))
-   if(grab&&r===gripSide)hand.lerp(Vec(r*.139,.066,-.124).applyEuler(deck.rotation).add(deck.position),grip)
+   if(grip&&r===gripSide)hand.lerp(Vec(r*.139,.066,-.124).applyEuler(deck.rotation).add(deck.position),grip)
    hand.lerp(shoulder.clone().add(Vec(r*.51,back?.24:.36,r*.21)),gather)
    if(wallAir*r<0)hand.lerp(shoulder.clone().add(Vec(.49*r,.41,-.135)),Math.abs(wallAir))
    const inside=r*drift>0
    hand.lerp(inside?Vec(r*.55,.074,-.14):shoulder.clone().add(Vec(r*.48,.38,.19)),slide*Math.abs(drift))
-   if(tilt&&r<0)hand.lerp(shoulder.clone().add(Vec(-.35,-.46,.19)),rail)
+   if(tilt&&r<0)hand.lerp(shoulder.clone().add(Vec(-.35,-.46,.19)),tilt)
    // Open the leading arm to arrest rotation, then draw both arms back.
    const catchWeight=(g.air?Math.max(flight,extend)*ease(-g.vy/3.5):load*2.6)*(1-grip)*(1-rail)
    hand.lerp(shoulder.clone().add(Vec(.51*r,back?.315:-.065,.29*r)),clamp(catchWeight,0,1))
@@ -678,7 +691,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   // The wall is on the left. Blend onto a street-side tracking line before entry.
   const wall=g.coast?null:g.spots.find(s=>s.type==='wall'&&g.z>s.z-16&&g.z<s.z+s.len+22)
   const safe=wall?ease((g.z-wall.z+16)/13)*ease((wall.z+wall.len+22-g.z)/13)*ease((-.45-g.x)/2.1):0
-  const orbit=spring('orbit',.16*railLook+.125*wallAir+.15*drift*pivotArc+(grab?.58:spin?.39:tre?.37:flip?.207:.13)*arc*(a?.direction||1)+rail*.305*(1-tilt)+manual*.16,grab?32:16)
+  const orbit=spring('orbit',.16*railLook+.125*wallAir+.15*drift*pivotArc+(grab?.58:spin?.39:tre?.37:flip?.207:.13)*arc*(a?.direction||1)+rail*.305*(1-tilt)+manual*.16-.17*nose+.23*tilt,grab?25:15)
   const preview=clamp((g.route.map(g.z+7+g.v*.31).angle-world.angle)*.42,-.19,.19)*(1-safe)
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
@@ -688,7 +701,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
   const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-776)/14))*ease((g.y-1.65)/2)*(.67+.29*dropLook):0
   const shock=-spring('impact',load,17)*(high?.24:.56)-preload*.105
-  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1+1.32*rooftop-speed*.46-.32*flight+.115*extend+(-slope+rampPitch*.48-.115)*back+shock-.26*slide-.12*pivotArc-.09*rail-.12*manual,-g.z+Math.cos(yawCam)*back)
+  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1+1.32*rooftop-speed*.46-.42*flight+.115*extend+(-slope+rampPitch*.48-.115)*back+shock-.26*slide-.12*pivotArc-.09*rail-.12*manual-.16*nose,-g.z+Math.cos(yawCam)*back)
   if(safe){
    const follow=center(g.z-back)+g.x+1.38
    camera.position.x+=(follow-camera.position.x)*safe
