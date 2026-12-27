@@ -33,8 +33,8 @@ resize();addEventListener('resize',resize)
 const arrows={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
 for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
  if(ev==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey))return
- const k=/^Key[WASDCQE]$/.test(e.code)?e.code.slice(3).toLowerCase():(game.mode==='escape'&&e.key.toLowerCase()==='arrowup'?' ':game.mode==='escape'&&e.key.toLowerCase()==='arrowdown'?'c':arrows[e.key.toLowerCase()]||e.key.toLowerCase())
- if(!['q','e','c','shift','w','s','a','d',' ','escape','backspace','m'].includes(k))return
+ const k=/^Key[WASDCQEFR]$/.test(e.code)?e.code.slice(3).toLowerCase():(game.mode==='escape'&&e.key.toLowerCase()==='arrowup'?' ':game.mode==='escape'&&e.key.toLowerCase()==='arrowdown'?'c':arrows[e.key.toLowerCase()]||e.key.toLowerCase())
+ if(!['q','e','c','shift','w','s','a','d',' ','escape','backspace','m','f','r'].includes(k))return
  e.preventDefault()
  if(e.repeat)return
  if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode));return}
@@ -102,8 +102,16 @@ function playDemo(){
  if(game.paused||game.pursuit?.caught)return
  if(!game.keys.has('w'))game.press('w')
  // In the escape replay, use ordinary controls to negotiate the same warning volumes.
- const hazard=game.nextObstacle(29)
- if(game.mode==='escape'&&hazard){
+ const hazard=game.nextObstacle(38)
+ // Deterministic demonstration uses the same keys and energy rules as a player.
+ if(game.mode==='escape'&&!game.skill.active){
+  const s=game.skill,near=hazard&&hazard.z-game.z<22
+  if(s.uses.dash===0&&s.energy>=50&&!near){game.press('f');game.release('f')}
+  else if(s.uses.dash>0&&s.energy>=40&&s.cooldown.shield<=0&&hazard&&hazard.kind==='duck'&&hazard.z-game.z<17){game.press('r');game.release('r')}
+  else if(s.energy>=70&&s.cooldown.dash<=0&&!near){game.press('f');game.release('f')}
+ }
+
+ if(game.mode==='escape'&&hazard&&hazard.z-game.z<Math.max(29,game.v*1.15)){
   const gap=hazard.z-game.z,target=hazard.kind==='side'?-Math.sign(hazard.baseX)*2.65:0
   const error=target-game.x-game.vx*.13
   for(const [key,sign] of [['a',-1],['d',1]])if(sign*error>.12)game.press(key);else game.release(key)

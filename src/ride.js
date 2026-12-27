@@ -267,6 +267,7 @@ export function makeObstacles(route,block){
  }
  return out
 }
+export const skillSpecs=Object.freeze({dash:Object.freeze({cost:50,duration:4,cooldown:12}),shield:Object.freeze({cost:40,duration:5,cooldown:10})})
 export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0,mode='free'){
   this.route=makeRoute(seed)
@@ -283,11 +284,57 @@ export class Ride{
    bank:0,combo:0,count:0,hit:0,falls:0,idx:0,lift:0,protected:0,msg:'',ttl:0,flash:0,
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
   this.mode=mode
+  this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
   this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,stars:1,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=13.5}
  }
+ gainSkill(name,n,grade,big=false,source='trick'){
+  const s=this.skill
+  if(grade==='Sketchy'||!this.started||this.pursuit?.caught)return
+  let gain
+  if(source==='dodge'){
+   s.dodgeChain=s.chainTime>0?s.dodgeChain+1:1;s.chainTime=5
+   gain=16+4*Math.min(3,s.dodgeChain-1)
+  }else{
+   if(this.time-(s.last[name]??-100)<1.5)return
+   s.last[name]=this.time
+   gain=big?16:n>=340?12:n>=160?8:4
+   if(grade==='Perfect')gain+=4
+  }
+  s.earned+=gain;s.energy=Math.min(100,s.energy+gain)
+ }
+ useSkill(kind){
+  const s=this.skill,spec=skillSpecs[kind]
+  if(!spec||!this.started||this.paused||this.pursuit?.caught||s.active||s.cooldown[kind]>1e-6||s.energy<spec.cost)return false
+  if(kind==='dash'&&(this.grind||this.loop!=null))return false
+  s.energy-=spec.cost;s.active=kind;s.left=spec.duration;s.cooldown[kind]=spec.duration+spec.cooldown;s.uses[kind]++;s.fx=.32;s.fxType=kind
+  if(kind==='dash'){this.say('琉光冲刺','BOOST',.85)}else{this.say('潮晶护盾','GUARD',.85)}
+  return true
+ }
+ endSkill(){
+  const s=this.skill
+  if(s.active)s.cooldown[s.active]=skillSpecs[s.active].cooldown
+  s.active=null;s.left=0
+ }
+ skillStep(dt){
+  const s=this.skill
+  for(const k of Object.keys(s.cooldown))s.cooldown[k]=Math.max(0,s.cooldown[k]-dt)
+  s.chainTime=Math.max(0,s.chainTime-dt);if(!s.chainTime)s.dodgeChain=0
+  s.fx=Math.max(0,s.fx-dt)
+  if(s.active){s.left=Math.max(0,s.left-dt);if(s.left<1e-6)this.endSkill()}
+ }
+ absorbShield(reason){
+  const s=this.skill
+  s.dodgeChain=0;s.chainTime=0
+  if(s.active!=='shield')return false
+  this.endSkill();s.blocks++;s.fx=.62;s.fxType='block'
+  this.say('护盾吸收 · '+reason,'GUARD',.95)
+  if(this.pursuit){this.pursuit.pending=0;this.pursuit.evade=Math.max(this.pursuit.evade,.45)}
+  return true
+ }
+ speedCeiling(){return this.skill.active==='dash'?32:Math.max(24,this.v)}
  obstacleStream(){
   if(!this.pursuit&&this.mode!=='escape')return
   while(this.obstacleBlock*160<=this.z+195){
@@ -319,10 +366,13 @@ export class Ride{
      const probe={...o,x:oldX+(o.x-oldX)*t}
      if(Math.abs(x-probe.x)<o.w+.5)o.near=true
      if(obstacleOverlap(probe,x,y,obstacleHeight(duck))){
-      o.hit=o.resolved=true;this.obstacleHits++
-      this.v*=.62;this.scrape=.46;this.protected=Math.max(this.protected,.45)
-      if(this.pursuit)this.pursuit.pending=1.25
-      this.say('碰到软质路障 · 速度下降','BRAKE',.85)
+      o.hit=o.resolved=true
+      if(this.absorbShield('路障')){this.scrape=.12;this.protected=Math.max(this.protected,.45)}
+      else{
+       this.obstacleHits++;this.v*=.62;this.scrape=.46;this.protected=Math.max(this.protected,.45)
+       if(this.pursuit)this.pursuit.pending=1.25
+       this.say('碰到软质路障 · 速度下降','BRAKE',.85)
+      }
       break
      }
     }
@@ -331,7 +381,7 @@ export class Ride{
     o.resolved=true
     if(before.coast&&this.coast&&!o.near)continue
     this.avoided++
-    this.award(o.kind==='jump'&&o.near?'跃过围挡':o.kind==='duck'&&o.near?'低姿穿越':'侧向闪避',220,'Clean',false)
+    this.award(o.kind==='jump'&&o.near?'跃过围挡':o.kind==='duck'&&o.near?'低姿穿越':'侧向闪避',220,'Clean',false,'dodge')
     if(this.pursuit)this.pursuit.evade=Math.max(this.pursuit.evade,.32)
    }
   }
@@ -402,8 +452,10 @@ export class Ride{
    this.x=c.x+away*radius
    if(this.turn*away<0&&gap<=0){this.vx=0;this.turn=0}
    if(!this.air&&!this.protected&&gap<=0&&dx<c.width+.43){
-    this.v=onPass?this.v*(.75+.15*clamp(dx/(c.width+.26),0,1)):Math.min(this.v*.78,Math.max(4,c.v))
-    this.scrape=.32;this.protected=.7;this.say('车辆擦碰','BRAKE',.6)
+    if(this.absorbShield('车辆')){this.scrape=.12;this.protected=.7}
+    else{this.v=onPass?this.v*(.75+.15*clamp(dx/(c.width+.26),0,1)):Math.min(this.v*.78,Math.max(4,c.v))
+     this.scrape=.32;this.protected=.7;this.say('车辆擦碰','BRAKE',.6)}
+
    }
   }
  }
@@ -426,7 +478,8 @@ export class Ride{
   return delta<1.46&&delta>=-.17?{...q,delta}:null
  }
  say(msg,grade='',ttl=1.18){Object.assign(this,{msg,grade,ttl})}
- award(name,n,grade,big=false){
+ award(name,n,grade,big=false,source='trick'){
+  this.gainSkill(name,n,grade,big,source)
   this.mult=this.count&&name!==this.lastMove?Math.min(2.2,this.mult+.2):1
   this.lastMove=name
   this.combo+=Math.round(n*this.mult*(grade==='Perfect'?1.25:grade==='Sketchy'?.6:1))
@@ -472,6 +525,7 @@ export class Ride{
   if(k==='escape'){if(this.paused)this.paused=false;else if(this.started)this.pause();return}
   if(this.paused||this.keys.has(k))return
   this.keys.add(k)
+  if(k==='f'||k==='r'){this.useSkill(k==='f'?'dash':'shield');return}
   if(k==='a'||k==='d')this.manualLine=true
   if(k==='w'||k==='shift')this.started=true
   if(k==='shift'){this.beginStroke();return}
@@ -550,7 +604,7 @@ export class Ride{
    }
    if(k==='k'&&!this.pivotTime&&!this.slide){
     this.pivotTime=.46;this.slide=.38;this.side=this.driftSide=-side
-    this.turn=-side*.27;this.v=Math.min(24,this.v+1.6)
+    this.turn=-side*.27;this.v=Math.min(this.speedCeiling(),this.v+1.6)
     this.award(u<549?'碗池回切':'半管折返',u<549?310:390,'Clean')
     return
    }
@@ -625,6 +679,7 @@ export class Ride{
  }
  step(dt){
   if(this.paused||!this.started||this.pursuit?.caught)return
+  this.skillStep(dt)
   const scrape=this.scrape,before={z:this.z,x:this.x,y:this.y,coast:this.coast,duck:this.duck}
   this.advance(dt)
   this.obstacleStep(dt,before)
@@ -664,7 +719,10 @@ export class Ride{
   p.gap=this.z-p.z
   p.lead=p.gap>32?p.lead+dt:0
   if(p.lead>=2){p.respite=5;p.lead=0;p.escapes++;this.say('成功拉开追兵','ESCAPED',1.8);return}
-  if(!p.grace&&p.gap<=1.5&&this.y<1.05&&!this.air&&!this.grind&&this.loop==null&&p.coast===this.coast&&Math.abs(p.x-this.x)<1.8){p.caught=true;this.keys.clear();this.lock()}
+  if(!p.grace&&p.gap<=1.5&&this.y<1.05&&!this.air&&!this.grind&&this.loop==null&&p.coast===this.coast&&Math.abs(p.x-this.x)<1.8){
+   if(this.absorbShield('抓捕')){p.grace=2.5;p.v*=.4;p.evade=1.2}
+   else{p.caught=true;this.keys.clear();this.lock()}
+  }
  }
  advance(dt){
   if(this.paused||!this.started)return
@@ -719,9 +777,10 @@ export class Ride{
   const carving=this.slide&&(station>=174&&station<317||Math.abs(bend)>.003)
   const sideways=Math.abs(Math.sin(this.turn))
   const scrub=this.slide?(carving?.78:2.9)+sideways*this.v*.34:0
-  const force=9.81*grade/Math.hypot(1,grade)+thrust+boost-drag-this.brake*14-scrub
+  const surge=this.skill.active==='dash'&&!input('s')&&!this.grind&&this.loop==null?30*clamp((33-this.v)/8,0,1):0
+  const force=surge+9.81*grade/Math.hypot(1,grade)+thrust+boost-drag-this.brake*14-scrub
    +(carving&&input('w')?clamp((24-this.v)*.84,1.8,5.5):0)
-  this.v=clamp(this.v+(this.air?0:force)*dt,0,24)
+  this.v=clamp(this.v+(this.air?0:force)*dt,0,this.speedCeiling())
   if(input("s")&&!this.air&&this.v<.04)this.v=0
   const offsetX=this.x+(this.coast?this.route.fork(old):0)
   const spread=this.coast?(this.route.fork(old+.5)-this.route.fork(old-.5)):0
@@ -824,7 +883,7 @@ export class Ride{
    const delta=previousRoof-bank
    const banked=station>=517&&station<587||station>=960&&station<1120
    // Exchange kinetic and potential energy across the bank, excluding deck steps.
-   if(banked&&Math.abs(delta)<.55)this.v=Math.min(24,Math.sqrt(Math.max(0,this.v*this.v+19.62*delta)))
+   if(banked&&Math.abs(delta)<.55)this.v=Math.min(this.speedCeiling(),Math.sqrt(Math.max(0,this.v*this.v+19.62*delta)))
   }
   if(pressing&&this.v>5&&this.charge<.34&&!this.pumpLock){
    const descent=this.coast&&bank>0?(previousRoof-bank)/dt:0
@@ -838,7 +897,7 @@ export class Ride{
   if(this.air||this.grind||input('s')||this.scrape)this.pumpWork=0
   if(this.pumpWork>0){
    const portion=this.pumpWork*Math.min(1,dt/Math.max(dt,this.pump-.30))
-   this.v=Math.min(24,Math.sqrt(this.v*this.v+portion))
+   this.v=Math.min(this.speedCeiling(),Math.sqrt(this.v*this.v+portion))
    this.pumpWork-=portion
   }
   if(stationZ<1100||stationZ>=1250)this.expressAt=null
@@ -948,7 +1007,7 @@ export class Ride{
     if(supported)this.award(fixture.name,580,'Clean')
     this.departed=null
     if(awning)this.award('雨棚落板',690,'Perfect',true)
-    if(transfer){this.award('跨层飞跃',820,'Perfect',true);this.v=Math.min(24,this.v+2.6)}
+    if(transfer){this.award('跨层飞跃',820,'Perfect',true);this.v=Math.min(this.speedCeiling(),this.v+2.6)}
     this.action=null
    }
   }
@@ -962,9 +1021,10 @@ export class Ride{
     const away=this.x<lo?1:-1
     // Remove only the incoming normal component. No spring impulse back into traffic.
     this.x=clamp(this.x,lo+.001,hi-.001)
-    if(!this.scrape)this.v*=Math.max(.72,.96*Math.cos(this.turn))
+    const guarded=!this.scrape&&this.absorbShield('路肩')
+    if(!this.scrape&&!guarded)this.v*=Math.max(.72,.96*Math.cos(this.turn))
     if(away*this.turn<0){this.turn=0;this.vx=0}
-    this.scrape=.32
+    this.scrape=guarded?.12:.32
    }
    if(!this.coast)for(const c of this.cars){
     if(this.carJump===c&&this.air&&this.vy>0)continue
@@ -986,8 +1046,9 @@ export class Ride{
      if(pass<lo+.1||pass>hi-.1)side=-side
      this.x=clamp(c.x+side*1.37,lo+.05,hi-.05)
      if(side*this.turn<0){this.turn=0;this.vx=0}
-     if(!this.scrape)this.v*=.86
-     this.scrape=.38
+     const guarded=!this.scrape&&this.absorbShield('车辆')
+     if(!this.scrape&&!guarded)this.v*=.86
+     this.scrape=guarded?.12:.38
     }
     if(old<c.z&&this.z>=c.z&&dx>=1.37&&dx<1.72&&this.y<1)this.award('贴身掠过',160,'Clean')
    }

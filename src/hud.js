@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   7.2',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   7.3',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -73,6 +73,18 @@ export function overlay(canvas){
    if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-p.gap/32,0,1),4,p.gap<5?red:gold,2)
    if(g.avoided||g.obstacleHits)text('闪避 '+g.avoided+'    碰撞 '+g.obstacleHits,mid,by+70,14,light,'center',false,true)
    if(p.time<1.6&&!p.caught&&g.ttl<=0)text('追捕开始 · W 滑行 / ↑ 跳 / ↓ 蹲',mid,h*.24,20,gold,'center',true,true)
+  }
+  if(g.started&&!g.paused&&!p?.caught){
+   const s=g.skill,bx=32,by=h-107
+   bar(bx,by,233,76,'#142039e6',5)
+   text('蓄能',bx+12,by+13,15,mint)
+   text(Math.floor(s.energy)+' / 100',bx+220,by+13,16,light,'right',true)
+   bar(bx+11,by+24,211,6,'#34445d',2);bar(bx+11,by+24,211*s.energy/100,6,'#7ce7e2',2)
+   const state=(kind,cost)=>s.active===kind?s.left.toFixed(1)+'s':s.cooldown[kind]>.01?Math.ceil(s.cooldown[kind])+'s':s.active?'等待':s.energy>=cost?'就绪':cost+' 能量'
+   const active=(kind,cost)=>s.active===kind?gold:s.energy>=cost&&!s.active&&s.cooldown[kind]<.01?mint:'#aab5ca'
+   text('F  冲刺',bx+12,by+45,14,active('dash',50));text(state('dash',50),bx+109,by+45,13,active('dash',50),'right')
+   text('R  护盾',bx+12,by+64,14,active('shield',40));text(state('shield',40),bx+109,by+64,13,active('shield',40),'right')
+   if(s.dodgeChain>1)text('闪避 ×'+s.dodgeChain,bx+220,by+57,13,gold,'right',true)
   }
   if(p?.caught){
    bar(0,0,w,h,'#10182aab')

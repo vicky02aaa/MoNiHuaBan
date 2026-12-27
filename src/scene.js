@@ -458,6 +458,28 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  ctx.fillStyle=fade;ctx.fillRect(0,0,64,64)
  const glowMap=new T.CanvasTexture(halo)
  const blend={transparent:true,blending:T.AdditiveBlending,depthWrite:false}
+ // Thin cinematic effects: world-space wheel ribbons, refractive rim and orbiting arcs.
+ const skillHalo=new T.Group();skillHalo.name='潮晶护盾';scene.add(skillHalo);skillHalo.visible=false
+ const shellMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.FrontSide,blending:T.AdditiveBlending,
+  uniforms:{strength:{value:0},clock:{value:0}},
+  vertexShader:`varying vec3 N;varying vec3 V;varying vec3 P;
+   void main(){P=position;vec4 v=modelViewMatrix*vec4(position,1.);N=normalize(normalMatrix*normal);V=-v.xyz;gl_Position=projectionMatrix*v;}`,
+  fragmentShader:`varying vec3 N;varying vec3 V;varying vec3 P;uniform float strength;uniform float clock;
+   void main(){float rim=pow(1.-abs(dot(normalize(N),normalize(V))),3.3);
+    float scan=pow(max(0.,sin(P.y*18.-clock*5.)),9.)*.12;
+    vec3 col=mix(vec3(.10,.6,.93),vec3(.63,1.,.91),rim);
+    gl_FragColor=vec4(col,(rim*.57+scan+.015)*strength);}`})
+ const shell=new T.Mesh(new T.SphereGeometry(1,32,24),shellMat);skillHalo.add(shell)
+ const skillArcs=[]
+ for(let i=0;i<6;i++){
+  const mat=new T.MeshBasicMaterial({color:i%2?0x8dffe7:0x61caff,transparent:true,opacity:.78,depthWrite:false,blending:T.AdditiveBlending})
+  const arc=new T.Mesh(new T.TorusGeometry(1,.015,8,44,Math.PI*.78),mat)
+  skillHalo.add(arc);skillArcs.push(arc)
+ }
+ const skillBurst=new T.Group();skillBurst.name='技能脉冲';scene.add(skillBurst);skillBurst.visible=false
+ const burstRing=new T.Mesh(new T.TorusGeometry(1,.022,8,64),new T.MeshBasicMaterial({color:0x9afaff,transparent:true,opacity:.72,depthWrite:false,blending:T.AdditiveBlending}));skillBurst.add(burstRing)
+ const burstPoints=[]
+ for(let i=0;i<18;i++){const m=new T.Mesh(new T.OctahedronGeometry(.038),new T.MeshBasicMaterial({color:i%3===0?0xffe1a6:0x68f6ff,transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending}));skillBurst.add(m);burstPoints.push(m)}
  const trails=wheels.map((wheel,i)=>{
   const glow=new T.Sprite(new T.SpriteMaterial({...blend,map:glowMap,color:i%2?0xff68ea:0x3bffff}))
   scene.add(glow)
@@ -485,15 +507,18 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   for(const key of ['position','color'])dust.geometry.setAttribute(key,new T.BufferAttribute(new Float32Array(96),3))
   band.frustumCulled=dust.frustumCulled=false;scene.add(band,dust)
   const history=Array.from({length:32},()=>({p:new T.Vector3(),t:0}))
-  return {wheel,glow,band,dust,history,count:0}
+  const fins=Array.from({length:6},()=>{const m=new T.Mesh(new T.CylinderGeometry(.013,.013,1,6),new T.MeshBasicMaterial({color:i%2?0xdca0ff:0x67faff,transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending}));m.visible=false;scene.add(m);return m})
+  return {wheel,glow,band,dust,history,fins,count:0}
  })
  const hue=new T.Color(),axis=new T.Vector3(),sample=new T.Vector3(),tangent=new T.Vector3()
  function wheelLight(g,dt,level){
-  const intensity=level*clamp(g.v/10,0,1)
-  const life=.174+.067*g.skid+.033*g.impulse
+  const rushing=g.skill.active==='dash'
+  const intensity=Math.max(level,rushing?.96:0)*clamp(g.v/10,0,1)
+  const life=.174+.067*g.skid+.033*g.impulse+(rushing?.26:0)
   rider.updateMatrixWorld(true)
   trails.forEach((trail,i)=>{
-   const {wheel,glow,band,dust,history}=trail
+   const {wheel,glow,band,dust,history,fins}=trail
+   fins.forEach(f=>f.visible=false)
    if(dt>1||intensity<=.002)trail.count=0
    glow.visible=band.visible=dust.visible=intensity>.002
    if(!glow.visible)return
@@ -503,6 +528,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     const slot=history.pop();slot.p.copy(glow.position);slot.t=g.time;history.unshift(slot)
     trail.count=Math.min(trail.count+1,32)
    }
+   if(rushing)fins.forEach((fin,j)=>{if(j+1>=trail.count)return;const a=history[j].p,b=history[j+1].p,age=g.time-history[j+1].t; tangent.subVectors(a,b);const len=tangent.length();if(len<.001||age>.48)return;fin.visible=true;fin.position.copy(a).lerp(b,.5);fin.position.y+=.035;fin.scale.y=len;fin.quaternion.setFromUnitVectors(up,tangent.multiplyScalar(1/len));fin.material.opacity=.8*(1-age/.5)})
    const strip=band.geometry,points=dust.geometry,sign=i%2?1:-1
    const {position,color}=strip.attributes
    const span=Math.min(life,g.time-history[trail.count-1].t)
@@ -516,11 +542,11 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     axis.set(tangent.z,0,-tangent.x)
     if(axis.lengthSq()<1e-7)axis.set(1,0,0)
     axis.normalize()
-    const flared=(.105+.044*g.skid+.024*g.impulse)*(1-u*u*.83)
+    const flared=(.105+.044*g.skid+.024*g.impulse+(rushing?.065:0))*(1-u*u*.83)
     sample.addScaledVector(axis,sign*u*(.15+.27*g.skid))
     sample.y+=.026+.028*u*Math.sin(11*u+i)
     const fade=intensity*(1-u)**1.36*(g.air?.57:1)*(i<2?.41:.91)
-    hue.setHSL(.516+.258*u+sign*.049+.032*Math.sin(g.time*3+u*8),.96,.61).multiplyScalar(fade)
+    hue.setHSL((rushing?.47:.516)+.258*u+sign*.049+.032*Math.sin(g.time*3+u*8),.96,.61).multiplyScalar(fade)
     const {x,y,z}=sample
     for(const r of [-1,1]){
      const v=j*2+(r+1)/2
@@ -600,7 +626,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)*(1-hang)*(1-manual)
   const suspension=spring('absorption',load,34)
   const duck=g.duck||0
-  const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1+.25*duck,0,.73+.035*duck),55)
+  const rush=spring('rush',g.skill.active==='dash'?1:0,14)
+  const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1+.25*duck+.055*rush,0,.73+.035*duck),55)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=spring('wallLean',gr?.type==='wall'?1:0,26)
   const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
@@ -727,6 +754,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    // Open the leading arm to arrest rotation, then draw both arms back.
    const catchWeight=(g.air?Math.max(flight,extend)*ease(-g.vy/3.5):load*2.6)*(1-grip)*(1-rail)
    hand.lerp(shoulder.clone().add(Vec(.51*r,back?.315:-.065,.29*r)),clamp(catchWeight,0,1))
+   hand.lerp(shoulder.clone().add(Vec(.22*r,-.24,.46)),rush*.45*(1-rail)*(1-hang)*(1-arc))
    hand.lerp(shoulder.clone().add(Vec(.15*r,-.16,.23)),duck*.93)
    const reachArm=hand.clone().sub(shoulder).clampLength(.19,.667)
    hand.copy(shoulder).add(reachArm)
@@ -776,7 +804,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const preview=clamp((g.route.map(g.z+7+g.v*.31).angle-world.angle)*.42,-.19,.19)*(1-safe)
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
-  const back=(g.pursuit&&!g.pursuit.respite?3.7*ease((8-g.pursuit.gap)/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const back=.55*rush+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-g.pursuit.gap)/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
   const high=port||g.coast&&g.z%1280>=675&&g.z%1280<794
   const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
   const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
@@ -827,8 +855,24 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const bank=damp('bank',dir,13)
   camera.rotateZ(spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
-  camera.aspect=aspect;camera.fov=spring('zoom',49+speed*14.3+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
+  camera.aspect=aspect;camera.fov=spring('zoom',49+speed*14.3+3.1*rush+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
   wheelLight(g,dt,light.dusk)
+  const skill=g.skill,aura=skill.active==='shield'
+  skillHalo.visible=aura
+  if(aura){
+   const footPos=rider.position,cap=Math.max(.35,1-.46*duck)
+   skillHalo.position.set(footPos.x,footPos.y+.94*cap,footPos.z)
+   skillHalo.scale.set(1.02, .91*cap,1.02);shellMat.uniforms.clock.value=g.time;shellMat.uniforms.strength.value=Math.min(1,skill.left*3)
+   skillArcs.forEach((a,i)=>{a.rotation.set(.53+i*.52,g.time*(i%2?-.7:.8)+i*1.4,i*Math.PI/3);a.material.opacity=.62+Math.sin(g.time*4+i)*.18})
+  }
+  skillBurst.visible=skill.fx>0
+  if(skillBurst.visible){
+   const u=1-skill.fx/(skill.fxType==='block'?.62:.32),base=rider.position
+   skillBurst.position.set(base.x,base.y+.36,base.z);skillBurst.scale.setScalar(.6+1.28*u)
+   burstRing.rotation.set(Math.PI/2,0,g.time*.9);burstRing.material.opacity=.8*(1-u)
+   burstRing.material.color.set(skill.fxType==='dash'?0x6be8ff:0x8dffe7)
+   burstPoints.forEach((p,i)=>{const a=i*2.399;p.position.set(Math.cos(a)*(1+.32*u),.16+Math.sin(i*4.13)*.42+u*.75,Math.sin(a)*(1+.32*u));p.rotation.set(a,g.time*3+i,u);p.material.opacity=.9*(1-u)})
+  }
   rig.time=g.time;rig.z=g.z;rig.route=g.route
   skyMap.repeat.set(.84,.59);skyMap.offset.set(.08-.04*Math.cos(world.angle)+turn*.051+.012*Math.sin(t*.023),.016)
   const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
