@@ -263,7 +263,14 @@ export function makeObstacles(route,block){
   if(out.length&&z-out.at(-1).z<21||features.some(s=>z>s.z-8&&z<s.z+(s.len||0)+9)||parked.some(c=>Math.abs(c.z-z)<8))continue
   if(Math.abs(route.curvature(z))>.045||route.pavement(z).joined)continue
   const i=out.length,kind=kinds[(i+((seed>>>8)%3))%3]
-  out.push(shape(kind,z,i,((seed>>>i)&1)?1:-1))
+  const o=shape(kind,z,i,((seed>>>i)&1)?1:-1)
+  // Seeded arcade traffic events use the existing swept collision and leave a side opening.
+  if(kind==='side'&&block>=2){
+   const area=route.section(Math.floor(z/blockSize)).area
+   const variant=area===3?'tram':(seed%3!==0?'van':null)
+   if(variant)Object.assign(o,{variant,w:variant==='tram'?1.62:1.36,h:variant==='tram'?1.83:1.62,depth:variant==='tram'?.82:.76,motion:variant==='tram'?.48:.59})
+  }
+  out.push(o)
  }
  return out
 }
@@ -365,7 +372,8 @@ export function makeBoostPads(route,block){
 export const challengeSpecs=Object.freeze({
  boost:{name:'疾驰接力',goal:2,duration:10,reward:450},
  dodge:{name:'极限闪避',goal:2,duration:12,reward:500},
- chase:{name:'拉开追兵',goal:1,duration:9,reward:400}
+ chase:{name:'拉开追兵',goal:1,duration:9,reward:400},
+ stunt:{name:'高速特技连段',goal:3,duration:16,reward:850}
 })
 export const skillSpecs=Object.freeze({dash:Object.freeze({cost:50,duration:4,cooldown:12}),shield:Object.freeze({cost:40,duration:5,cooldown:10})})
 export class Ride{
@@ -385,11 +393,11 @@ export class Ride{
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
   this.mode=mode
   this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
-  this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;
+  this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
   this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0
   if(mode==='escape')this.obstacleStream()
-  this.pursuit=mode==='escape'?{time:0,stars:1,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
+  this.pursuit=mode==='escape'?{time:0,stars:1,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=13.5;this.pickupStream();this.boostStream()}
  }
  gainSkill(name,n,grade,big=false,source='trick'){
@@ -523,14 +531,14 @@ export class Ride{
    this.challengeBlock=block
    const seed=mixSeed(this.route.seed,block+951),pads=this.boostPads.filter(p=>p.z>this.z&&p.z<this.z+130&&!p.used),gates=this.obstacles.filter(o=>o.z>this.z+5&&o.z<this.z+150&&!o.resolved)
    if(block===0||seed%3!==0){
-    const kind=block===0&&pads.length>=2?'boost':seed%3===1&&pads.length>=2?'boost':gates.length>=2?'dodge':'chase',s=challengeSpecs[kind]
-    this.challenge={kind,left:s.duration,goal:s.goal,startBoost:this.roadBoost.hits,startDodge:this.avoided,lead:0}
+    const kind=this.pursuit.stars>=3&&pads.length&&seed%4===1?'stunt':block===0&&pads.length>=2?'boost':seed%3===1&&pads.length>=2?'boost':gates.length>=2?'dodge':'chase',s=challengeSpecs[kind]
+    this.challenge={kind,left:s.duration,goal:s.goal,startBoost:this.roadBoost.hits,startDodge:this.avoided,startRush:this.rushTricks,lead:0}
    }
   }
   const c=this.challenge;if(!c)return
   const s=challengeSpecs[c.kind];c.left-=dt
-  if(c.kind==='chase')c.lead=this.pursuit.gap>18||this.pursuit.respite>0?c.lead+dt:0
-  c.progress=c.kind==='boost'?this.roadBoost.hits-c.startBoost:c.kind==='dodge'?this.avoided-c.startDodge:Math.min(1,c.lead/1.2)
+  if(c.kind==='chase')c.lead=this.pursuit.nearest>18||this.pursuit.respite>0?c.lead+dt:0
+  c.progress=c.kind==='boost'?this.roadBoost.hits-c.startBoost:c.kind==='dodge'?this.avoided-c.startDodge:c.kind==='stunt'?Math.min(1,this.roadBoost.hits-c.startBoost)+Math.min(2,this.rushTricks-c.startRush):Math.min(1,c.lead/1.2)
   if(c.progress>=c.goal){
    this.bank+=s.reward;this.skill.energy=Math.min(100,this.skill.energy+16);this.challengeWins++
    this.challengeResult={name:s.name,won:true,left:2.4};this.challenge=null
@@ -552,7 +560,7 @@ export class Ride{
   this.obstacleStream()
   for(const o of this.obstacles){
    const oldX=o.x
-   if(o.kind==='side')o.x=o.baseX+.65*Math.sin(this.time*1.75+o.phase)
+   if(o.kind==='side')o.x=o.baseX+(o.motion??.65)*Math.sin(this.time*(o.variant==='tram'?1.05:1.75)+o.phase)
    if(o.hit||o.resolved)continue
    if(this.loop!=null){if(this.z>o.z+o.depth+.38)o.resolved=true;continue}
    const oldSide=before.x+(before.coast?this.route.fork(before.z):0),side=this.x+(this.coast?this.route.fork(this.z):0)
@@ -573,7 +581,7 @@ export class Ride{
       else{
        this.obstacleHits++;this.v*=.62;this.scrape=.46;this.protected=Math.max(this.protected,.45)
        if(this.pursuit)this.pursuit.pending=1.25
-       this.say('碰到软质路障 · 速度下降','BRAKE',.85)
+       this.say(o.variant?'封路擦碰 · 速度下降':'碰到软质路障 · 速度下降','BRAKE',.85)
       }
       break
      }
@@ -583,7 +591,7 @@ export class Ride{
     o.resolved=true
     if(before.coast&&this.coast&&!o.near)continue
     this.avoided++
-    this.award(o.kind==='jump'&&o.near?'跃过围挡':o.kind==='duck'&&o.near?'低姿穿越':'侧向闪避',220,'Clean',false,'dodge')
+    this.award(o.kind==='jump'&&o.near?'跃过围挡':o.kind==='duck'&&o.near?'低姿穿越':o.variant==='tram'?'电车穿越':o.variant==='van'?'封路突破':'侧向闪避',o.variant?320:220,'Clean',false,'dodge')
     if(this.pursuit)this.pursuit.evade=Math.max(this.pursuit.evade,.32)
    }
   }
@@ -628,16 +636,19 @@ export class Ride{
    for(const o of this.obstacles){
     if(o.hit)continue
     const gap=(o.z-c.z)*c.dir-c.len-o.depth
-    if(gap> -1&&gap<23&&obstacleOverlap(o,c.x,0,3,c.width+.12))limit=Math.min(limit,Math.max(0,(gap-1.1)*.65))
+    if(gap> -1&&gap<23&&obstacleOverlap(o.variant?{...o,x:o.baseX,w:o.w+o.motion}:o,c.x,0,3,c.width+.12))limit=Math.min(limit,Math.max(0,(gap-1.1)*.65))
    }
    c.v+=clamp(limit-c.v,-10*dt,3*dt)
    const previousCarZ=c.z
    c.z+=c.dir*c.v*dt
    // Prevent a moving construction cart from crossing the vehicle volume.
    for(const o of this.obstacles){
-    if(o.hit||!obstacleOverlap(o,c.x,0,3,c.width+.12))continue
+    if(o.hit||!obstacleOverlap(o.variant?{...o,x:o.baseX,w:o.w+o.motion}:o,c.x,0,3,c.width+.12))continue
     const stop=o.z-c.dir*(c.len+o.depth+.22)
     if((stop-previousCarZ)*c.dir>=0&&(c.z-stop)*c.dir>0){c.z=stop;c.v=0}
+    else if(Math.abs(c.z-o.z)<c.len+o.depth&&obstacleOverlap(o,c.x,0,3,c.width)){
+     c.z=o.z+((previousCarZ-o.z)*c.dir>0?c.dir:-c.dir)*(c.len+o.depth+.22);c.v=0
+    }
    }
    const dx=Math.abs(c.x-this.x)
    const height=({bus:2.89,van:2.18,bike:1.94})[c.kind]||1.61
@@ -682,6 +693,10 @@ export class Ride{
  say(msg,grade='',ttl=1.18){Object.assign(this,{msg,grade,ttl})}
  award(name,n,grade,big=false,source='trick'){
   this.gainSkill(name,n,grade,big,source)
+  const challenge=this.challenge
+  if(challenge?.kind==='stunt'&&this.roadBoost.hits>challenge.startBoost&&this.v>=19&&grade!=='Sketchy'&&source==='trick'&&n>=75&&this.time-this.rushLast>.8&&(big||this.action&&!this.air||name.includes('滑杆')||name.includes('滑台'))){
+   this.rushTricks++;this.rushLast=this.time
+  }
   this.mult=this.count&&name!==this.lastMove?Math.min(2.2,this.mult+.2):1
   this.lastMove=name
   this.combo+=Math.round(n*this.mult*(grade==='Perfect'?1.25:grade==='Sketchy'?.6:1)*(this.items.buff.score>0&&source==='trick'&&grade!=='Sketchy'?2:1))
@@ -897,7 +912,7 @@ export class Ride{
   if(p.respite>0){
    p.respite=Math.max(0,p.respite-dt)
    if(p.respite===0){
-    p.z=this.z-18;p.x=-2;p.coast=this.coast;p.v=Math.max(12,this.v-1);p.gap=18;p.grace=2
+    p.z=this.z-18;p.x=-2;p.coast=this.coast;p.v=Math.max(12,this.v-1);p.gap=p.nearest=18;p.grace=2;p.wings=[]
     const gate=!p.coast&&this.obstacles.find(o=>!o.hit&&Math.abs(p.z-o.z)<o.depth+.94&&obstacleOverlap(o,p.x,0,1.9,.48))
     if(gate)p.x=gate.kind==='side'?-Math.sign(gate.baseX)*3.45:-3.45
    }
@@ -910,23 +925,81 @@ export class Ride{
   p.v+=(target-p.v)*(1-Math.exp(-2.2*dt))
   if(p.grace>0)p.v=Math.min(p.v,Math.max(0,this.v-.15))
   if(this.loop!=null)p.v=Math.min(p.v,this.v*.8)
-  const nextZ=Math.min(this.z-1.15,p.z+Math.max(0,p.v)*dt)
+  const previousZ=p.z,previousX=p.x,nextZ=Math.min(this.z-1.15,p.z+Math.max(0,p.v)*dt)
   if(p.z>=0&&this.route.fork(p.z)<.45)p.coast=this.coast
   const width=p.coast?Math.max(1.3,this.route.pavement(Math.max(0,p.z)).branch-.65):3.5
   let targetX=clamp(this.x-1.35,-width,width)
   const obstacle=!p.coast&&this.obstacles.find(o=>!o.hit&&o.z>p.z-.9&&o.z-p.z<17)
   if(obstacle)targetX=obstacle.kind==='side'?-Math.sign(obstacle.baseX)*3.25:(p.x>0?3.45:-3.45)
+  const movingCar=!p.coast&&this.traffic.find(c=>Math.abs(c.z-p.z)<c.len+9&&Math.abs(c.x-p.x)<c.width+1.2)
+  if(movingCar&&!obstacle)targetX=clamp(movingCar.x-movingCar.dir*1.85,-width,width)
   p.x+=(targetX-p.x)*(1-Math.exp(-(obstacle?5:2.5)*dt))
   p.z=nextZ
   if(obstacle&&p.z>obstacle.z-obstacle.depth-.93&&p.z<obstacle.z+obstacle.depth+.93&&obstacleOverlap(obstacle,p.x,0,1.9,.48)){
    p.z=obstacle.z-obstacle.depth-.94;p.v=Math.min(p.v,3)
   }
+  if(!this.patrolClear(p,p.z,p.x)){
+   if(this.patrolClear(p,previousZ,p.x))p.z=previousZ
+   else if(this.patrolClear(p,previousZ,previousX)){p.z=previousZ;p.x=previousX}
+   else{p.z=previousZ;for(let k=0;k<24&&!this.patrolClear(p,p.z,p.x);k++)p.z-=.35}
+   p.v=Math.min(p.v,2)
+  }
   p.gap=this.z-p.z
-  p.lead=p.gap>32?p.lead+dt:0
-  if(p.lead>=2){p.respite=5;p.lead=0;p.escapes++;this.say('成功拉开追兵','ESCAPED',1.8);return}
-  if(!p.grace&&p.gap<=1.5&&this.y<1.05&&!this.air&&!this.grind&&this.loop==null&&p.coast===this.coast&&Math.abs(p.x-this.x)<1.8){
-   if(this.absorbShield('抓捕')){p.grace=2.5;p.v*=.4;p.evade=1.2}
+  this.squadStep(dt)
+  const units=[p,...p.wings]
+  p.nearest=Math.min(...units.map(u=>this.z-u.z+(u.coast!==this.coast&&this.route.fork(Math.max(0,u.z))>8?12:0)))
+  p.lead=p.nearest>32?p.lead+dt:0
+  if(p.lead>=2){p.respite=5;p.lead=0;p.escapes++;p.wings=[];this.say('成功拉开追兵','ESCAPED',1.8);return}
+  const contact=units.find(u=>this.z-u.z<=1.5&&u.coast===this.coast&&Math.abs(u.x-this.x)<(u===p?1.8:1.3))
+  if(!p.grace&&contact&&this.y<1.05&&!this.air&&!this.grind&&this.loop==null){
+   if(this.absorbShield('抓捕')){p.grace=2.5;contact.v*=.4;p.evade=1.2}
    else{p.caught=true;this.keys.clear();this.lock()}
+  }
+ }
+ patrolClear(u,z,x){
+  if(u.coast)return true
+  if(this.obstacles.some(o=>!o.hit&&Math.abs(o.z-z)<o.depth+.94&&obstacleOverlap(o,x,0,1.9,.48)))return false
+  if(this.cars.some(c=>Math.abs(c.z-z)<2.86&&Math.abs(c.x-x)<1.45))return false
+  return !this.traffic.some(c=>Math.abs(c.z-z)<c.len+.94&&Math.abs(c.x-x)<c.width+.49)
+ }
+ squadStep(dt){
+  const p=this.pursuit,targetCount=p.stars>=5?3:p.stars>=3?2:p.stars>=2?1:0
+  const safe=(u,z,x)=>this.patrolClear(u,z,x)
+  while(p.wings.length<targetCount){
+   const id=p.wings.length+1,side=id%2?1:-1,u={id,side,x:side*2.85,z:this.z-30-(id-1)*9,v:Math.min(18,this.v),coast:p.coast}
+   if(this.route.fork(u.z)<.45)u.coast=false
+   if(u.coast)u.x=clamp(u.x,-this.route.pavement(u.z).branch+.65,this.route.pavement(u.z).branch-.65)
+   for(let retry=0;retry<20&&(!safe(u,u.z,u.x)||[p,...p.wings].some(a=>a.coast===u.coast&&Math.abs(a.z-u.z)<3&&Math.abs(a.x-u.x)<1.15));retry++)u.z-=3
+   if(!safe(u,u.z,u.x))break
+   p.wings.push(u);p.deployments++;p.maxTeam=Math.max(p.maxTeam,p.wings.length+1)
+  }
+  for(const u of p.wings){
+   if(u.z>=0&&this.route.fork(u.z)<.45)u.coast=this.coast
+   const room=u.coast?Math.max(1.3,this.route.pavement(Math.max(0,u.z)).branch-.65):3.48
+   const gap=this.z-u.z,bend=Math.min(1,Math.abs(this.route.curvature(Math.max(0,u.z)))*12)
+   let desired=clamp(this.x+u.side*(gap<9?.65:2.12),-room,room)
+   const gate=!u.coast&&this.obstacles.find(o=>!o.hit&&o.z>u.z-2&&o.z-u.z<18)
+   if(gate)desired=gate.kind==='side'?-Math.sign(gate.baseX)*3.3:u.side*3.42
+   const car=!u.coast&&this.traffic.find(c=>Math.abs(c.z-u.z)<c.len+9&&Math.abs(c.x-u.x)<c.width+1.2)
+   if(car&&!gate)desired=clamp(car.x-car.dir*1.85,-room,room)
+   const aim=15.3+p.stars*.82+.048*this.v+u.id*.18-2.8*bend-4.8*(p.evade>0)
+   u.v+=(aim-u.v)*(1-Math.exp(-1.8*dt))
+   if(p.grace>0)u.v=Math.min(u.v,Math.max(0,this.v-.2))
+   if(this.loop!=null)u.v=Math.min(u.v,this.v*.72)
+   const nextX=clamp(u.x+(desired-u.x)*(1-Math.exp(-(gate?5:3)*dt)),-room,room)
+   let nextZ=Math.min(this.z-1.15,u.z+Math.max(0,u.v)*dt)
+   for(const a of [p,...p.wings]){
+    if(a===u||a.coast!==u.coast||a.z<u.z||Math.abs(a.x-nextX)>1.2)continue
+    nextZ=Math.min(nextZ,Math.max(u.z,a.z-2.6))
+   }
+   if(safe(u,nextZ,nextX)){u.z=nextZ;u.x=nextX}
+   else if(safe(u,u.z,nextX)){u.x=nextX;u.v=Math.min(u.v,2)}
+   else if(!safe(u,u.z,u.x)){
+    // Recede only as far as needed when a moving obstacle encroaches.
+    for(let k=0;k<24&&!safe(u,u.z,u.x);k++)u.z-=.35
+    u.v=0
+   }else u.v=Math.min(u.v,2)
+   u.gap=this.z-u.z
   }
  }
  advance(dt){

@@ -27,16 +27,52 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  for(const sign of [-1,1]){piece(ball,silver,sign*.16,.42,.50,.06,.065,.45);piece(ball,signal,sign*.22,.76,.91,.075,.055,.065);piece(ball,silver,sign*.27,1.4,.12,.10,.13,.12)}
  piece(ball,silver,0,1.79,-.03,.205,.24,.22);piece(ball,navy,0,1.805,.154,.165,.075,.045);piece(ball,visor,0,1.79,-.17,.185,.125,.10)
  for(const sign of [-1,1]){piece(ball,navy,sign*.26,1.16,-.2,.10,.29,.10).rotation.x=.91;piece(ball,navy,sign*.29,.78,.16,.11,.39,.12).rotation.x=-.55;piece(ball,rubber,sign*.28,.50,.20,.12,.09,.22);piece(patrolBox,signal,sign*.19,.94,-.68,.12,.075,.08)}
+ // Additional patrols use the same original model, with individual signal colours.
+ patrol.name='Patrol:0'
+ const patrols=[patrol]
+ for(let i=1;i<=3;i++){
+  const unit=patrol.clone(true),lamp=signal.clone();lamp.color.set(i===2?0x69d9ff:0xffb35e);lamp.emissive.copy(lamp.color)
+  unit.name='Patrol:'+i;unit.traverse(o=>{if(o.isMesh&&o.material===signal)o.material=lamp})
+  unit.visible=false;scene.add(unit);patrols.push(unit)
+ }
  // Reusable lightweight obstacle objects. Each part matches the simulation box.
  let challengeRoute;const challengeNodes=new Map(),challengeRoot=new T.Group();scene.add(challengeRoot)
  const warningMat=new T.MeshStandardMaterial({color:0xeba635,roughness:.51,metalness:.16}),darkGate=new T.MeshStandardMaterial({color:0x263449,roughness:.66}),brightGate=new T.MeshStandardMaterial({color:0xffe8c0,roughness:.67}),cyanGate=new T.MeshStandardMaterial({color:0x32c8cb,emissive:0x12676c,emissiveIntensity:.45}),redGate=new T.MeshStandardMaterial({color:0xef5a3c,roughness:.58}),gateGeo=new T.BoxGeometry(1,1,1)
  function gateMesh(parent,mat,x,y,z,w,h,d){
   const mesh=new T.Mesh(gateGeo,mat);mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh
  }
+ const gateGlass=new T.MeshStandardMaterial({color:0x33536d,roughness:.19,metalness:.27}),gateTrim=new T.MeshStandardMaterial({color:0xbeced6,metalness:.55,roughness:.34})
+ const shellShape=new T.Shape()
+ shellShape.moveTo(-.42,-.46);shellShape.lineTo(.42,-.46);shellShape.quadraticCurveTo(.46,-.46,.46,-.42);shellShape.lineTo(.46,.38);shellShape.quadraticCurveTo(.46,.46,.36,.46);shellShape.lineTo(-.36,.46);shellShape.quadraticCurveTo(-.46,.46,-.46,.38);shellShape.lineTo(-.46,-.42);shellShape.quadraticCurveTo(-.46,-.46,-.42,-.46)
+ const shellGeo=new T.ExtrudeGeometry(shellShape,{depth:.9,bevelEnabled:true,bevelSize:.035,bevelThickness:.045,bevelSegments:2,curveSegments:5});shellGeo.translate(0,0,-.45)
+ const vehicleShell=(parent,mat,x,y,z,w,h,d)=>{const m=new T.Mesh(shellGeo,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=true;parent.add(m);return m}
  function buildGate(o){
   const root=new T.Group();root.name='Obstacle:'+o.id;challengeRoot.add(root)
   const solid=new T.Group();root.add(solid)
-  for(const part of obstacleParts({...o,x:0})){
+  if(o.variant){
+   const w=o.w*2,d=o.depth*2,h=o.h,tram=o.variant==='tram',paint=tram?cyanGate:warningMat
+   // A compact fictional crossing shuttle / service van, not a solid full-road wall.
+   gateMesh(solid,darkGate,0,.28,0,w*.95,.32,d*.84)
+   vehicleShell(solid,paint,0,h*.52,0,w*.96,h*.72,d*.92)
+   vehicleShell(solid,tram?brightGate:paint,0,h*.90,0,w*.88,h*.17,d*.85)
+   const glass=gateGlass
+   for(const side of [-1,1]){
+    for(let i=0;i<(tram?3:2);i++){
+     const x=(i-((tram?3:2)-1)*.5)*w/(tram?3.15:2.4)
+     gateMesh(solid,gateTrim,x,h*.68,side*d*.462,w/(tram?3.35:2.8),h*.30,.028)
+     gateMesh(solid,glass,x,h*.68,side*d*.479,w/(tram?3.5:2.9),h*.27,.026)
+    }
+    gateMesh(solid,glass,side*w*.467,h*.65,0,.026,h*.29,d*.68)
+    gateMesh(solid,gateTrim,0,h*.38,side*d*.479,w*.83,.055,.027)
+    gateMesh(solid,darkGate,0,h*.44,side*d*.481,.035,h*.31,.028)
+    gateMesh(solid,gateTrim,side*w*.468,h*.25,0,.028,.10,d*.75)
+    for(const z of [-d*.30,d*.30])gateMesh(solid,side===-Math.sign(o.baseX)?brightGate:redGate,side*w*.486,h*.36,z,.025,.14,.23)
+    for(const x of [-w*.31,w*.31]){
+     const wheel=new T.Mesh(tire,rubber);wheel.scale.setScalar(.78);wheel.rotation.x=Math.PI/2;wheel.position.set(x,.235,side*d*.39);solid.add(wheel);const hub=new T.Mesh(rim,gateTrim);hub.scale.setScalar(.78);hub.rotation.x=Math.PI/2;hub.position.set(x,.235,side*d*.448);solid.add(hub)
+    }
+   }
+   gateMesh(solid,cyanGate,0,h*.97,0,.36,.075,.29)
+  }else for(const part of obstacleParts({...o,x:0})){
    const h=part.h-part.bottom,wide=part.w*2
    gateMesh(solid,o.kind==='side'?redGate:warningMat,part.x,(part.h+part.bottom)/2,0,wide,h,o.depth*2)
    if(part.w>.2){
@@ -47,7 +83,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     }
    }
   }
-  if(o.kind==='side'){
+  if(o.kind==='side'&&!o.variant){
    for(const x of [-.76,.76])for(const z of [-.48,.48])gateMesh(solid,darkGate,x,.09,z,.28,.18,.27)
    for(const x of [-.73,.73])gateMesh(solid,cyanGate,x,1.04,o.depth+.015,.22,.11,.025)
   }
@@ -674,13 +710,16 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
   lighting(light,g);twilight.value=light.night
   drawGates(g);drawItems(g);drawBoostPads(g)
-  const hunter=g.pursuit
-  patrol.visible=!!hunter&&!hunter.respite&&hunter.gap<55
-  if(patrol.visible){
-   const s=hunter.z,x=g.route.center(s)+(hunter.coast?g.route.fork(s):0)+hunter.x,pt=g.route.map(s,x)
-   patrol.position.set(pt.x,g.route.height(s,hunter.coast)+(hunter.coast?g.route.park(s,hunter.x):0),pt.z)
-   patrol.rotation.set(0,-pt.angle,clamp(-g.route.curvature(Math.max(0,s))*4,-.28,.28))
-  }
+  const pursuit=g.pursuit,units=pursuit?[pursuit,...pursuit.wings]:[]
+  patrols.forEach((model,i)=>{
+   const hunter=units[i]
+   model.visible=!!hunter&&!pursuit.respite&&g.z-hunter.z<64
+   if(model.visible){
+    const s=hunter.z,x=g.route.center(s)+(hunter.coast?g.route.fork(s):0)+hunter.x,pt=g.route.map(s,x)
+    model.position.set(pt.x,g.route.height(s,hunter.coast)+(hunter.coast?g.route.park(s,hunter.x):0),pt.z)
+    model.rotation.set(0,-pt.angle,clamp(-g.route.curvature(Math.max(0,s))*4,-.28,.28))
+   }
+  })
   const a=g.action,speed=g.v/20,dir=g.lean,gr=g.grind
   const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*lift))/14
   const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=a?.caught?0:Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',tre=a?.type==='tre',flip=['flip','heel','tre','double','varial','shove'].includes(a?.type)
@@ -904,7 +943,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const preview=clamp((g.route.map(g.z+7+g.v*.31).angle-world.angle)*.42,-.19,.19)*(1-safe)
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
-  const back=.55*rush+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-g.pursuit.gap)/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const back=.55*rush+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-(g.pursuit.nearest??g.pursuit.gap))/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
   const high=port||g.coast&&g.z%1280>=675&&g.z%1280<794
   const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
   const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
@@ -950,7 +989,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
   }
   // Prevent a close patrol from clipping through the chase camera.
-  if(patrol.visible&&Math.hypot(patrol.position.x-camera.position.x,patrol.position.z-camera.position.z)<2.9)patrol.visible=false
+  for(const model of patrols){
+   if(!model.visible)continue
+   const dx=model.position.x-camera.position.x,dz=model.position.z-camera.position.z,px=rider.position.x-camera.position.x,pz=rider.position.z-camera.position.z
+   const f=clamp((dx*px+dz*pz)/Math.max(.01,px*px+pz*pz),0,1)
+   if(Math.hypot(dx,dz)<3.4||f>0&&f<.96&&Math.hypot(dx-f*px,dz-f*pz)<.8)model.visible=false
+  }
   camera.lookAt(aim.x,base+1.29-.16*duck-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide-.085*hang,aim.z)
   if(loop){
    const p=g.route.map(loop.s,loop.x),blend=ease(Math.min(g.loop,1-g.loop)/.054)

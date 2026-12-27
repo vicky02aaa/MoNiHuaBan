@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   7.5',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   7.6',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -66,11 +66,11 @@ export function overlay(canvas){
   }
   const p=g.pursuit
   if(p){
-   const bx=mid-113,by=34
+   const gap=p.nearest??p.gap,team=1+p.wings.length,bx=mid-113,by=34
    bar(bx,by,226,54,'#182038df',5)
    text('★'.repeat(p.stars)+'☆'.repeat(5-p.stars),mid,by+16,24,p.stars>=4?red:gold,'center',true)
-   text(p.respite>0?'甩开追兵 · '+Math.ceil(p.respite)+'s':p.caught?'追捕结束':('追兵  '+p.gap.toFixed(1)+' m'),mid,by+42,15,p.gap<5?red:mint,'center')
-   if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-p.gap/32,0,1),4,p.gap<5?red:gold,2)
+   text(p.respite>0?'甩开追兵 · '+Math.ceil(p.respite)+'s':p.caught?'追捕结束':('追兵 '+team+' 名 · '+gap.toFixed(1)+' m'),mid,by+42,15,gap<5?red:mint,'center')
+   if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-gap/32,0,1),4,gap<5?red:gold,2)
    if(g.avoided||g.obstacleHits)text('闪避 '+g.avoided+'    碰撞 '+g.obstacleHits,mid,by+70,14,light,'center',false,true)
    if(p.time<1.6&&!p.caught&&g.ttl<=0)text('追捕开始 · W 滑行 / ↑ 跳 / ↓ 蹲',mid,h*.24,20,gold,'center',true,true)
   }
@@ -82,7 +82,7 @@ export function overlay(canvas){
    }
    if(g.challenge){
     const c=g.challenge,s=challengeSpecs[c.kind]
-    bar(w-274,223,237,30,'#182038e4',5);text(s.name+'  '+Math.floor(c.progress||0)+'/'+c.goal+'  ·  '+Math.ceil(c.left)+'s',w-155,238,15,gold,'center',true)
+    bar(w-274,223,237,30,'#182038e4',5);text((c.kind==='stunt'?'1冲刺 + 2特技':s.name)+'  '+Math.floor(c.progress||0)+'/'+c.goal+'  ·  '+Math.ceil(c.left)+'s',w-155,238,15,gold,'center',true)
     bar(w-274,253,237*clamp(c.left/s.duration,0,1),3,mint,3)
    }else if(g.challengeResult){const r=g.challengeResult;text(r.name+(r.won?' · 完成奖励':' · 已结束'),w-155,238,15,r.won?mint:light,'center',true,true)}
   }
@@ -138,7 +138,7 @@ export function overlay(canvas){
    const hazard=g.nextObstacle?.(36)
    if(hazard){
     const gap=Math.max(0,hazard.z-g.z),kind=hazard.kind,ready=gap<Math.max(7,g.v*.42)
-    const label=kind==='jump'?'↑ / 空格   跃过围挡':kind==='duck'?'↓ / C   下蹲穿越':'A / D   侧向闪避'
+    const label=kind==='jump'?'↑ / 空格   跃过围挡':kind==='duck'?'↓ / C   下蹲穿越':hazard.variant==='tram'?'A / D   电车穿越':hazard.variant==='van'?'A / D   车辆封路':'A / D   侧向闪避'
     bar(mid-160,h-112,320,36,'#182038e9',6);text(label,mid,h-94,19,ready?gold:mint,'center',true)
     bar(mid-160,h-73,320*clamp(1-gap/36,0,1),4,ready?gold:mint,3)
     text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)
