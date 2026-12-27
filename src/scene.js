@@ -127,6 +127,46 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   for(const [id,e] of itemNodes)if(!visible.has(id)){itemRoot.remove(e.root);itemNodes.delete(id)}
  }
+ // Flat, route-conforming boost lanes: no raised collider or billboard.
+ const boostRoot=new T.Group();boostRoot.name='RoadBoostPads';scene.add(boostRoot)
+ const boostNodes=new Map();let boostRoute
+ const padBase=new T.MeshBasicMaterial({color:0x17465e,side:T.DoubleSide})
+ const padEdge=new T.MeshBasicMaterial({color:0x7bfff0,side:T.DoubleSide})
+ const padArrow=new T.MeshBasicMaterial({color:0xe8ffff,side:T.DoubleSide})
+ const padUsed=new T.MeshBasicMaterial({color:0x466978,side:T.DoubleSide}),padHit=new T.MeshBasicMaterial({color:0xffe2a2,side:T.DoubleSide})
+ function boostMesh(p,route){
+  const root=new T.Group();root.name='BoostPad:'+p.id;boostRoot.add(root)
+  const floor=(s,x,h)=>{const a=route.map(s,route.center(s)+p.x+x);return [a.x,route.height(s,false)+h,a.z]}
+  const create=(polygons,mat,h)=>{
+   const pos=[]
+   for(const poly of polygons)for(let i=1;i<poly.length-1;i++)for(const v of [poly[0],poly[i],poly[i+1]])pos.push(...floor(p.z+v[0],v[1],h))
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.computeVertexNormals()
+   const m=new T.Mesh(geo,mat);root.add(m);return m
+  }
+  const rect=(a,b,l,r)=>[[a,l],[a,r],[b,r],[b,l]]
+  const road=[],edges=[],arrows=[]
+  for(let d=0;d<p.len;d+=.4){
+   const end=Math.min(d+.4,p.len);road.push(rect(d,end,-p.w,p.w))
+   edges.push(rect(d,end,-p.w,-p.w+.11),rect(d,end,p.w-.11,p.w))
+  }
+  for(let d=.35;d<p.len-1.0;d+=1.24){
+   // Two chevron wings, broad at the rear and pointed downhill.
+   arrows.push([[d,-.76],[d+.31,-.76],[d+1.08,0],[d+.70,0]],[[d,.76],[d+.70,0],[d+1.08,0],[d+.31,.76]])
+  }
+  const plate=create(road,padBase,.045),edge=create(edges,padEdge,.067),arrow=create(arrows,padArrow,.079)
+  return {root,plate,edge,arrow}
+ }
+ function drawBoostPads(g){
+  if(boostRoute!==g.route){for(const e of boostNodes.values()){e.root.traverse(o=>o.geometry?.dispose());boostRoot.remove(e.root)}boostNodes.clear();boostRoute=g.route}
+  const live=new Set()
+  for(const p of g.boostPads){
+   if(p.z+p.len<g.z-12||p.z>g.z+100)continue
+   live.add(p.id);let e=boostNodes.get(p.id);if(!e){e=boostMesh(p,g.route);boostNodes.set(p.id,e)}
+   const justHit=p.used&&g.z<p.z+p.len+7&&g.roadBoost.fx>0
+   e.edge.material=justHit?padHit:p.used?padUsed:padEdge;e.arrow.material=justHit?padHit:p.used?padUsed:padArrow
+  }
+  for(const [id,e] of boostNodes)if(!live.has(id)){e.root.traverse(o=>o.geometry?.dispose());boostRoot.remove(e.root);boostNodes.delete(id)}
+ }
  const lootFX=new T.Group();lootFX.name='拾取光粒';scene.add(lootFX);lootFX.visible=false
  const lootMat=new T.MeshBasicMaterial({color:0x51f5d6,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending})
  const lootRing=itemMesh(lootFX,itemGeo.ring,lootMat);lootRing.rotation.x=Math.PI/2
@@ -572,7 +612,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  })
  const hue=new T.Color(),axis=new T.Vector3(),sample=new T.Vector3(),tangent=new T.Vector3()
  function wheelLight(g,dt,level){
-  const rushing=g.skill.active==='dash'||g.items.buff.wind>0
+  const rushing=g.skill.active==='dash'||g.items.buff.wind>0||g.roadBoost.left>0
   const intensity=Math.max(level,rushing?.96:0)*clamp(g.v/10,0,1)
   const life=.174+.067*g.skid+.033*g.impulse+(rushing?.26:0)
   rider.updateMatrixWorld(true)
@@ -633,7 +673,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
   lighting(light,g);twilight.value=light.night
-  drawGates(g);drawItems(g)
+  drawGates(g);drawItems(g);drawBoostPads(g)
   const hunter=g.pursuit
   patrol.visible=!!hunter&&!hunter.respite&&hunter.gap<55
   if(patrol.visible){
@@ -686,7 +726,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)*(1-hang)*(1-manual)
   const suspension=spring('absorption',load,34)
   const duck=g.duck||0
-  const rush=spring('rush',g.skill.active==='dash'?1:g.items.buff.wind>0?.44:0,14)
+  const rush=spring('rush',g.skill.active==='dash'?1:g.roadBoost.left>0?.75:g.items.buff.wind>0?.44:0,14)
   const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1+.25*duck+.055*rush,0,.73+.035*duck),55)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=spring('wallLean',gr?.type==='wall'?1:0,26)

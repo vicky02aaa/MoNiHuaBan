@@ -121,6 +121,15 @@ function playDemo(){
   if(hazard.kind==='duck'&&gap<Math.max(9,game.v*.44))game.press('c');else game.release('c')
   return
  }
+ if(game.mode==='escape'&&!game.coast&&!game.air&&!game.grind){
+  const pad=game.boostPads.find(p=>!p.used&&p.z-game.z<22&&p.z+p.len>game.z)
+  if(pad){
+   game.release('c');game.release(' ');game.release('k');game.release('shift')
+   const error=pad.x-game.x-game.vx*.13
+   for(const [key,sign] of [['a',-1],['d',1]])if(sign*error>.12)game.press(key);else game.release(key)
+   return
+  }
+ }
  if(game.mode==='escape'&&game.z<110){game.release('c');game.release(' ');game.release('a');game.release('d')}
  const active=game.z>22&&game.z<85||game.z>189&&game.z<233||game.z>311&&game.z<358||game.z>642&&game.z<789
  if(active&&!game.keys.has('shift'))game.press('shift')

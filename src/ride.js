@@ -336,6 +336,37 @@ export function makePickups(route,block){
  }
  return out.sort((a,b)=>a.z-b.z)
 }
+// Ground strips share a route station and footprint with the visual mesh.
+export function makeBoostPads(route,block){
+ const start=block*160,h=mixSeed(route.seed,block+7123),out=[]
+ const obstacles=[block-1,block,block+1].filter(b=>b>=0).flatMap(b=>makeObstacles(route,b))
+ const features=[block*2-1,block*2,block*2+1,block*2+2].filter(n=>n>=0).flatMap(n=>{const s=route.section(n);return [...s.spots,...s.cars.map(c=>({...c,parked:true}))]})
+ const clear=(z,x,len)=>{
+  if(obstacles.some(o=>o.z>=z-7&&o.z<=z+len+17))return false
+  if(features.some(s=>Math.abs(s.x-x)<(s.parked?2.35:2.05)&&z<s.z+(s.len||0)+5&&z+len>s.z-5))return false
+  if(out.some(p=>Math.abs(p.z-z)<18))return false
+  for(let d=0;d<=len;d+=1){
+   const s=route.pavement(z+d)
+   if(Math.abs(route.curvature(z+d))>.034||s.joined&&x>1.1)return false
+  }
+  return true
+ }
+ const add=(z,x)=>{const len=5.6;if(clear(z,x,len)){out.push({id:block*4+out.length,z,x,len,w:1.07,used:false});return true}return false}
+ const targets=block===0?[85,116,138]:[start+10+h%10,start+60+(h>>>5)%12,start+108+(h>>>10)%12]
+ for(const target of targets){
+  for(let shift=0;shift<=15;shift+=3){
+   const z=target+shift;if(z+6>start+153)break
+   const x=block===0?(target===85?-1.15:target===116?-1:2.35):[0,-.65,.65][(h+out.length)%3]
+   if(add(z,x)||add(z,0)||add(z,-.65))break
+  }
+ }
+ return out.sort((a,b)=>a.z-b.z)
+}
+export const challengeSpecs=Object.freeze({
+ boost:{name:'疾驰接力',goal:2,duration:10,reward:450},
+ dodge:{name:'极限闪避',goal:2,duration:12,reward:500},
+ chase:{name:'拉开追兵',goal:1,duration:9,reward:400}
+})
 export const skillSpecs=Object.freeze({dash:Object.freeze({cost:50,duration:4,cooldown:12}),shield:Object.freeze({cost:40,duration:5,cooldown:10})})
 export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0,mode='free'){
@@ -354,11 +385,12 @@ export class Ride{
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
   this.mode=mode
   this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
+  this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
   this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,stars:1,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
-  if(this.pursuit){this.started=true;this.v=13.5;this.pickupStream()}
+  if(this.pursuit){this.started=true;this.v=13.5;this.pickupStream();this.boostStream()}
  }
  gainSkill(name,n,grade,big=false,source='trick'){
   const s=this.skill
@@ -456,7 +488,55 @@ export class Ride{
   if(spec.duration)it.buff[k]=Math.max(it.buff[k],spec.duration)
   this.say(k==='prism'&&it.riskChain===2?'琉璃双连 · +350':spec.name,'PICKUP',.8);return true
  }
- speedCeiling(){return this.skill.active==='dash'?32:Math.max(this.items.buff.wind>0?27:24,this.v)}
+ boostStream(){
+  if(this.mode!=='escape')return
+  this.boostBlock=Math.max(this.boostBlock,Math.max(0,Math.floor((this.z-35)/160)))
+  while(this.boostBlock*160<=this.z+165)this.boostPads.push(...makeBoostPads(this.route,this.boostBlock++))
+  this.boostPads=this.boostPads.filter(p=>p.z+p.len>=this.z-35)
+ }
+ activateBoost(p){
+  if(p.used)return false
+  p.used=true;const b=this.roadBoost
+  b.hits++;b.chain=b.chainTime>0?Math.min(3,b.chain+1):1;b.chainTime=5.5;b.left=Math.max(b.left,2.8);b.fx=.85
+  if(b.chain>1)this.bank+=150*(b.chain-1)
+  this.say(b.chain>1?'疾驰接力 ×'+b.chain:'踏入疾驰带','BOOST',.8)
+  return true
+ }
+ boostStep(dt,before){
+  const b=this.roadBoost
+  b.left=Math.max(0,b.left-dt);b.fx=Math.max(0,b.fx-dt);b.chainTime=Math.max(0,b.chainTime-dt);if(!b.chainTime)b.chain=0
+  if(this.mode!=='escape')return
+  this.boostStream()
+  if(this.keys.has('s')||this.coast||before.coast||this.air||before.air||this.grind||before.grind||this.loop!=null||before.loop!=null||this.y>.22||before.y>.22)return
+  for(const p of this.boostPads){
+   if(p.used||this.z<p.z||before.z>p.z+p.len)continue
+   const span=this.z-before.z,a=span>1e-8?clamp((p.z-before.z)/span,0,1):0,c=span>1e-8?clamp((p.z+p.len-before.z)/span,0,1):1
+   const from=before.x+(this.x-before.x)*a,to=before.x+(this.x-before.x)*c
+   if(Math.min(from,to)<=p.x+p.w&&Math.max(from,to)>=p.x-p.w)this.activateBoost(p)
+  }
+ }
+ challengeStep(dt){
+  if(this.mode!=='escape')return
+  if(this.challengeResult){this.challengeResult.left-=dt;if(this.challengeResult.left<=0)this.challengeResult=null}
+  const block=Math.floor(this.z/160),u=this.z%160
+  if(!this.challenge&&block!==this.challengeBlock&&u>=9&&u<=35){
+   this.challengeBlock=block
+   const seed=mixSeed(this.route.seed,block+951),pads=this.boostPads.filter(p=>p.z>this.z&&p.z<this.z+130&&!p.used),gates=this.obstacles.filter(o=>o.z>this.z+5&&o.z<this.z+150&&!o.resolved)
+   if(block===0||seed%3!==0){
+    const kind=block===0&&pads.length>=2?'boost':seed%3===1&&pads.length>=2?'boost':gates.length>=2?'dodge':'chase',s=challengeSpecs[kind]
+    this.challenge={kind,left:s.duration,goal:s.goal,startBoost:this.roadBoost.hits,startDodge:this.avoided,lead:0}
+   }
+  }
+  const c=this.challenge;if(!c)return
+  const s=challengeSpecs[c.kind];c.left-=dt
+  if(c.kind==='chase')c.lead=this.pursuit.gap>18||this.pursuit.respite>0?c.lead+dt:0
+  c.progress=c.kind==='boost'?this.roadBoost.hits-c.startBoost:c.kind==='dodge'?this.avoided-c.startDodge:Math.min(1,c.lead/1.2)
+  if(c.progress>=c.goal){
+   this.bank+=s.reward;this.skill.energy=Math.min(100,this.skill.energy+16);this.challengeWins++
+   this.challengeResult={name:s.name,won:true,left:2.4};this.challenge=null
+  }else if(c.left<=0){this.challengeResult={name:s.name,won:false,left:1.8};this.challenge=null}
+ }
+ speedCeiling(){return this.skill.active==='dash'?32:Math.max(this.roadBoost.left>0?30:this.items.buff.wind>0?27:24,this.v)}
  obstacleStream(){
   if(!this.pursuit&&this.mode!=='escape')return
   while(this.obstacleBlock*160<=this.z+195){
@@ -802,11 +882,13 @@ export class Ride{
  step(dt){
   if(this.paused||!this.started||this.pursuit?.caught)return
   this.skillStep(dt)
-  const scrape=this.scrape,before={z:this.z,x:this.x,y:this.y,coast:this.coast,duck:this.duck,loop:this.loop}
+  const scrape=this.scrape,before={z:this.z,x:this.x,y:this.y,coast:this.coast,duck:this.duck,loop:this.loop,air:this.air,grind:this.grind}
   this.advance(dt)
   this.obstacleStep(dt,before)
   this.itemStep(dt,before)
+  this.boostStep(dt,before)
   if(this.pursuit)this.chase(dt,scrape)
+  this.challengeStep(dt)
  }
  chase(dt,oldScrape){
   const p=this.pursuit
@@ -901,8 +983,9 @@ export class Ride{
   const sideways=Math.abs(Math.sin(this.turn))
   const scrub=this.slide?(carving?.78:2.9)+sideways*this.v*.34:0
   const surge=this.skill.active==='dash'&&!input('s')&&!this.grind&&this.loop==null?30*clamp((33-this.v)/8,0,1):0
-  const wind=this.items.buff.wind>0&&this.skill.active!=='dash'&&!input('s')&&!this.grind&&this.loop==null?6*clamp((28-this.v)/6,0,1):0
-  const force=surge+wind+9.81*grade/Math.hypot(1,grade)+thrust+boost-drag-this.brake*14-scrub
+  const wind=this.items.buff.wind>0&&this.roadBoost.left<=0&&this.skill.active!=='dash'&&!input('s')&&!this.grind&&this.loop==null?6*clamp((28-this.v)/6,0,1):0
+  const roadForce=this.roadBoost.left>0&&!input('s')&&!this.grind&&this.loop==null&&this.skill.active!=='dash'?17*clamp((31-this.v)/7,0,1):0
+  const force=surge+wind+roadForce+9.81*grade/Math.hypot(1,grade)+thrust+boost-drag-this.brake*14-scrub
    +(carving&&input('w')?clamp((24-this.v)*.84,1.8,5.5):0)
   this.v=clamp(this.v+(this.air?0:force)*dt,0,this.speedCeiling())
   if(input("s")&&!this.air&&this.v<.04)this.v=0

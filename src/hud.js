@@ -1,4 +1,4 @@
-import {clamp,pickupSpecs} from './ride.js'
+import {clamp,pickupSpecs,challengeSpecs} from './ride.js'
 export function overlay(canvas){
  const c=canvas.getContext('2d'),ink='#242541',light='#fffdf5',gold='#ffdd8e',mint='#a5f6e4',red='#f06c87'
  function text(str,x,y,s,col=light,align='left',italic=false,shadow=false){
@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   7.4',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   7.5',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -73,6 +73,18 @@ export function overlay(canvas){
    if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-p.gap/32,0,1),4,p.gap<5?red:gold,2)
    if(g.avoided||g.obstacleHits)text('闪避 '+g.avoided+'    碰撞 '+g.obstacleHits,mid,by+70,14,light,'center',false,true)
    if(p.time<1.6&&!p.caught&&g.ttl<=0)text('追捕开始 · W 滑行 / ↑ 跳 / ↓ 蹲',mid,h*.24,20,gold,'center',true,true)
+  }
+  if(g.started&&!g.paused&&!p?.caught&&g.mode==='escape'){
+   const b=g.roadBoost
+   if(b.left>0){
+    bar(w-208,182,170,29,'#12394ee6',6);text('疾驰 ×'+b.chain+'  '+b.left.toFixed(1)+'s',w-124,197,15,mint,'center',true)
+    bar(w-208,211,170*b.left/2.8,3,mint,3)
+   }
+   if(g.challenge){
+    const c=g.challenge,s=challengeSpecs[c.kind]
+    bar(w-274,223,237,30,'#182038e4',5);text(s.name+'  '+Math.floor(c.progress||0)+'/'+c.goal+'  ·  '+Math.ceil(c.left)+'s',w-155,238,15,gold,'center',true)
+    bar(w-274,253,237*clamp(c.left/s.duration,0,1),3,mint,3)
+   }else if(g.challengeResult){const r=g.challengeResult;text(r.name+(r.won?' · 完成奖励':' · 已结束'),w-155,238,15,r.won?mint:light,'center',true,true)}
   }
   if(g.started&&!g.paused&&!p?.caught){
    const s=g.skill,bx=32,by=h-107
