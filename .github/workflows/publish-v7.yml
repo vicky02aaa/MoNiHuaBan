@@ -1,0 +1,85 @@
+name: Publish skate v7.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v7.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: skate-v7-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.repository == 'vicky02aaa/MoNiHuaBan'
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build, test and assemble downloads
+        run: |
+          set -eu
+          node build.mjs
+          node --experimental-test-isolation=none --test tests/*.mjs
+          mkdir public downloads
+          cp dist/疾速滑行.html public/index.html
+          cp dist/疾速滑行-v7.0-海港练习.html public/harbor.html
+          cp dist/疾速滑行-v7.0-实时演示.html public/demo.html
+          cp -r media public/
+          cp watch.html LICENSE public/
+          cp Resources/LICENSE public/THREE-LICENSE.txt
+          cp public/index.html downloads/skate-v7.0.html
+          cp public/harbor.html downloads/harbor-v7.0.html
+          cp public/demo.html downloads/demo-v7.0.html
+          cp media/demo.mp4 downloads/ride-v7.0.mp4
+          git archive --format=zip --prefix=MoNiHuaBan-7.0/ -o downloads/source-v7.0.zip HEAD
+          (cd downloads && sha256sum *.html *.mp4 *.zip > SHA256SUMS.txt)
+      - name: Publish static site branch without rewriting history
+        run: |
+          set -eu
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          tree=$(cd public && export GIT_INDEX_FILE="$RUNNER_TEMP/pages-index" GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD" && git add -f -A . && git write-tree)
+          if git show-ref --quiet refs/remotes/origin/gh-pages; then
+            parent=origin/gh-pages
+          else
+            parent=HEAD
+          fi
+          site=$(git commit-tree "$tree" -p "$parent" -m 'Publish playable v7.0 and harbor practice')
+          git ls-tree --name-only "$site"
+          git cat-file -e "$site:index.html"
+          git push origin "$site:refs/heads/gh-pages"
+      - name: Publish immutable game snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if ! gh release view v7.0 >/dev/null 2>&1; then
+            gh release create v7.0 --target "$GITHUB_SHA" --title "疾速滑行 v7.0 · 万物皆可滑" --notes-file docs/v7.0.md downloads/* --latest
+          fi
+          gh release view v7.0 --json url,assets,isDraft,isPrerelease,tagName
+          gh release download v7.0 -D verify-downloads
+          (cd verify-downloads && sha256sum --check SHA256SUMS.txt)
+      - name: Verify online game and video
+        run: |
+          set -eu
+          base="https://vicky02aaa.github.io/MoNiHuaBan/"
+          for trial in {1..65}; do
+            if curl --silent --fail --location "${base}index.html?build=${GITHUB_SHA}&attempt=$trial" -o live.html && cmp -s public/index.html live.html; then break; fi
+            sleep 8
+          done
+          cmp public/index.html live.html
+          npm install --prefix tools --no-audit --no-fund --ignore-scripts playwright@1.55.0
+          node tools/check-site.mjs "$base"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-check
+          path: '*.html.png'
+          if-no-files-found: ignore
+
