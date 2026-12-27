@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   7.0',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   7.1',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -64,7 +64,23 @@ export function overlay(canvas){
    text('SHIFT   蹬地  × '+g.strokes,w-120,158,15,g.impulse>.1?gold:mint,'center')
    bar(w-208,172,170*g.stroke,4,gold,3)
   }
-  if(!g.started){
+  const p=g.pursuit
+  if(p){
+   const bx=mid-113,by=34
+   bar(bx,by,226,54,'#182038df',5)
+   text('★'.repeat(p.stars)+'☆'.repeat(5-p.stars),mid,by+16,24,p.stars>=4?red:gold,'center',true)
+   text(p.respite>0?'甩开追兵 · '+Math.ceil(p.respite)+'s':p.caught?'追捕结束':('追兵  '+p.gap.toFixed(1)+' m'),mid,by+42,15,p.gap<5?red:mint,'center')
+   if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-p.gap/32,0,1),4,p.gap<5?red:gold,2)
+   if(p.time<4&&!p.caught)text('追捕开始 · W 滑行 / SHIFT 加速',mid,h*.24,20,gold,'center',true,true)
+  }
+  if(p?.caught){
+   bar(0,0,w,h,'#10182aab')
+   bar(mid-215,h*.5-130,430,260,ink,12)
+   text('被追上了',mid,h*.5-77,42,light,'center',true)
+   text('坚持 '+Math.floor(p.time)+' 秒  ·  甩开 '+p.escapes+' 次  ·  '+distance,mid,h*.5-13,18,mint,'center')
+   text('BACKSPACE  再挑战',mid,h*.5+48,23,gold,'center',true)
+   text('M  自由滑行',mid,h*.5+93,18,light,'center')
+  }else if(!g.started){
    const veil=c.createLinearGradient(0,h*.48,0,h)
    veil.addColorStop(0,'#231d4300');veil.addColorStop(1,'#221739bb')
    c.fillStyle=veil;c.fillRect(0,h*.48,w,h*.52)
@@ -111,7 +127,7 @@ export function overlay(canvas){
     bar(mid-198,h-65,396,34,'#242541d9',7)
     text('左键 / E 后前轮平衡   ·   空中 Q / E 转板   ·   空格收板',mid,h-48,16,light,'center')
    }
-   text('ESC   暂停     /     BACKSPACE   重来',w-30,h-28,13,light,'right',true,true)
+   text('M  切换模式     /     ESC   暂停     /     BACKSPACE   重来',w-30,h-28,13,light,'right',true,true)
   }
  }
 }

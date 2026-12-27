@@ -243,7 +243,7 @@ function ramp(z,x,nearby){
 const railNames={board:'横板滑杆',fifty:'双桥滑杆',nose:'前桥滑杆'}
 const free={shove:'水平转板',varial:'转板翻',double:'双重翻板',tre:'360 翻板',flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转体 180°',slide:'横滑',jump:'豚跳'}
 export class Ride{
- constructor(seed=(Math.random()*4294967296)>>>0){
+ constructor(seed=(Math.random()*4294967296)>>>0,mode='free'){
   this.route=makeRoute(seed)
   this.lastPortAward=-1;this.loop=this.carJump=this.portName=this.departed=this.onCarriage=null
   this.charge=0;this.pump=0;this.pumpWork=0;this.compression=0;this.pumpLock=0;this.landingLoss=0;this.expressAt=null;this.arrival=null;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
@@ -257,6 +257,9 @@ export class Ride{
   Object.assign(this,{keys:new Set,z:0,x:0,v:0,vx:0,y:0,vy:0,time:0,started:false,paused:false,
    bank:0,combo:0,count:0,hit:0,falls:0,idx:0,lift:0,protected:0,msg:'',ttl:0,flash:0,
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
+  this.mode=mode
+  this.pursuit=mode==='escape'?{time:0,stars:1,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
+  if(this.pursuit){this.started=true;this.v=13.5}
  }
  trafficStep(dt){
   while(this.spawnAt<this.z+175){
@@ -342,6 +345,7 @@ export class Ride{
   this.combo+=Math.round(n*this.mult*(grade==='Perfect'?1.25:grade==='Sketchy'?.6:1))
   this.count++;this.chain++
   if(big)this.hit++
+  if(this.pursuit&&grade!=='Sketchy'&&!this.pursuit.caught&&big){this.pursuit.evade=Math.max(this.pursuit.evade,1.25)}
   this.bestChain=Math.max(this.bestChain,this.chain)
   let safe=this.count>=4
   if(safe)this.lock()
@@ -376,7 +380,8 @@ export class Ride{
  }
  pause(){this.pumpWork=this.charge=this.compression=0;this.stroke=this.impulse=0;this.keys.clear();this.lift=0;this.paused=true}
  press(k){
-  if(k==='backspace'){Object.assign(this,new Ride());return}
+  if(k==='backspace'||k==='m'){Object.assign(this,new Ride(undefined,k==='m'?(this.mode==='escape'?'free':'escape'):this.mode));return}
+  if(this.pursuit?.caught)return
   if(k==='escape'){if(this.paused)this.paused=false;else if(this.started)this.pause();return}
   if(this.paused||this.keys.has(k))return
   this.keys.add(k)
@@ -532,6 +537,38 @@ export class Ride{
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
  step(dt){
+  if(this.paused||!this.started||this.pursuit?.caught)return
+  const scrape=this.scrape
+  this.advance(dt)
+  if(this.pursuit)this.chase(dt,scrape)
+ }
+ chase(dt,oldScrape){
+  const p=this.pursuit
+  p.time+=dt;p.stars=1+[45,90,150,240].filter(s=>p.time>=s).length
+  p.grace=Math.max(0,p.grace-dt);p.evade=Math.max(0,p.evade-dt)
+  if(p.respite>0){
+   p.respite=Math.max(0,p.respite-dt)
+   if(p.respite===0){p.z=this.z-18;p.x=-2;p.coast=this.coast;p.v=Math.max(12,this.v-1);p.gap=18;p.grace=2}
+   return
+  }
+  if(this.scrape>.25&&oldScrape<=.25)p.pending=.85
+  p.pending=Math.max(0,p.pending-dt)
+  const bend=Math.min(1,Math.abs(this.route.curvature(Math.max(0,p.z)))*12)
+  const target=15.1+p.stars*.95+.06*this.v-2*bend-4.5*(p.evade>0)+1.4*(p.pending>0)
+  p.v+=(target-p.v)*(1-Math.exp(-2.2*dt))
+  if(p.grace>0)p.v=Math.min(p.v,Math.max(0,this.v-.15))
+  if(this.loop!=null)p.v=Math.min(p.v,this.v*.8)
+  p.z=Math.min(this.z-1.15,p.z+Math.max(0,p.v)*dt)
+  if(p.z>=0&&this.route.fork(p.z)<.45)p.coast=this.coast
+  const width=p.coast?Math.max(1.3,this.route.pavement(Math.max(0,p.z)).branch-.65):3.5
+  const targetX=clamp(this.x-1.35,-width,width)
+  p.x+=(targetX-p.x)*(1-Math.exp(-2.5*dt))
+  p.gap=this.z-p.z
+  p.lead=p.gap>32?p.lead+dt:0
+  if(p.lead>=2){p.respite=5;p.lead=0;p.escapes++;this.say('成功拉开追兵','ESCAPED',1.8);return}
+  if(!p.grace&&p.gap<=1.5&&this.y<1.05&&!this.air&&!this.grind&&this.loop==null&&p.coast===this.coast&&Math.abs(p.x-this.x)<1.8){p.caught=true;this.keys.clear();this.lock()}
+ }
+ advance(dt){
   if(this.paused||!this.started)return
   this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt)
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')

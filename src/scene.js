@@ -10,6 +10,23 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  const group=parent=>{const g=new T.Group();parent.add(g);return g}
  const {rider,body,head,deck,spine,skirt,wheels,bob,bow,sides,materials:mats}=readActor(T,actorData)
  scene.add(rider)
+ // Original fictional patrol rider, sharing the same road projection as the player.
+ const patrol=new T.Group();scene.add(patrol);patrol.visible=false;patrol.scale.setScalar(.89)
+ const navy=new T.MeshStandardMaterial({color:0x253d58,roughness:.6}),silver=new T.MeshStandardMaterial({color:0xdce8eb,metalness:.4,roughness:.36}),rubber=new T.MeshStandardMaterial({color:0x232631,roughness:.9}),visor=new T.MeshStandardMaterial({color:0x183b52,roughness:.22}),signal=new T.MeshStandardMaterial({color:0xff714a,emissive:0xff4820,emissiveIntensity:1.6})
+ const piece=(geo,mat,x,y,z,sx=1,sy=1,sz=1)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);patrol.add(m);m.castShadow=true;return m}
+ const ball=new T.SphereGeometry(1,20,12),patrolBox=new T.BoxGeometry(1,1,1),tire=new T.CylinderGeometry(.29,.29,.13,24),rim=new T.CylinderGeometry(.16,.16,.145,20)
+ for(const z of [-.72,.72]){piece(tire,rubber,0,.29,z).rotation.z=Math.PI/2;piece(rim,silver,0,.29,z).rotation.z=Math.PI/2}
+ piece(ball,navy,0,.58,0,.30,.33,.81);piece(ball,silver,0,.79,-.39,.30,.36,.49);piece(patrolBox,navy,0,.91,.29,.38,.12,.52)
+ piece(ball,navy,0,1.24,.22,.28,.46,.19).rotation.x=.28
+ piece(ball,silver,0,1.39,.32,.255,.115,.13).rotation.x=.28
+ piece(patrolBox,silver,0,1.23,.402,.34,.09,.025).rotation.x=.28
+ piece(ball,silver,0,.81,.67,.26,.19,.34)
+ piece(patrolBox,signal,0,.84,1.0,.29,.09,.06)
+ piece(patrolBox,navy,0,.63,.95,.23,.15,.035)
+ piece(patrolBox,silver,0,.63,.98,.19,.09,.025)
+ for(const sign of [-1,1]){piece(ball,silver,sign*.16,.42,.50,.06,.065,.45);piece(ball,signal,sign*.22,.76,.91,.075,.055,.065);piece(ball,silver,sign*.27,1.4,.12,.10,.13,.12)}
+ piece(ball,silver,0,1.79,-.03,.205,.24,.22);piece(ball,navy,0,1.805,.154,.165,.075,.045);piece(ball,visor,0,1.79,-.17,.185,.125,.10)
+ for(const sign of [-1,1]){piece(ball,navy,sign*.26,1.16,-.2,.10,.29,.10).rotation.x=.91;piece(ball,navy,sign*.29,.78,.16,.11,.39,.12).rotation.x=-.55;piece(ball,rubber,sign*.28,.50,.20,.12,.09,.22);piece(patrolBox,signal,sign*.19,.94,-.68,.12,.075,.08)}
  // Original joint covers duplicate the shaped skin at the elbows and knees.
  for(const mesh of rider.children)if(mesh.isSkinnedMesh&&mesh.name.endsWith('.Flex'))mesh.visible=false
  if(renderer.shadowMap){
@@ -486,6 +503,13 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
   lighting(light,g);twilight.value=light.night
+  const hunter=g.pursuit
+  patrol.visible=!!hunter&&!hunter.respite&&hunter.gap<55
+  if(patrol.visible){
+   const s=hunter.z,x=g.route.center(s)+(hunter.coast?g.route.fork(s):0)+hunter.x,pt=g.route.map(s,x)
+   patrol.position.set(pt.x,g.route.height(s,hunter.coast)+(hunter.coast?g.route.park(s,hunter.x):0),pt.z)
+   patrol.rotation.set(0,-pt.angle,clamp(-g.route.curvature(Math.max(0,s))*4,-.28,.28))
+  }
   const a=g.action,speed=g.v/20,dir=g.lean,gr=g.grind
   const remaining=!g.air?Infinity:(g.vy+Math.sqrt(g.vy*g.vy+28*lift))/14
   const phase=a?clamp(a.t/Math.max(.001,Math.min(a.duration,a.t+remaining)),0,1):0,arc=a?.caught?0:Math.sin(phase*Math.PI),spin=a?.type==='spin',grab=a?.type==='grab',tre=a?.type==='tre',flip=['flip','heel','tre','double','varial','shove'].includes(a?.type)
@@ -704,7 +728,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const preview=clamp((g.route.map(g.z+7+g.v*.31).angle-world.angle)*.42,-.19,.19)*(1-safe)
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
-  const back=5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const back=(g.pursuit&&!g.pursuit.respite?3.7*ease((8-g.pursuit.gap)/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
   const high=port||g.coast&&g.z%1280>=675&&g.z%1280<794
   const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
   const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
@@ -742,6 +766,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
   boom.x=world.x+dx*Math.cos(world.angle)-dz*Math.sin(world.angle)
   boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
+  // Prevent a close patrol from clipping through the chase camera.
+  if(patrol.visible&&Math.hypot(patrol.position.x-camera.position.x,patrol.position.z-camera.position.z)<2.9)patrol.visible=false
   camera.lookAt(aim.x,base+1.29-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide-.085*hang,aim.z)
   if(loop){
    const p=g.route.map(loop.s,loop.x),blend=ease(Math.min(g.loop,1-g.loop)/.054)

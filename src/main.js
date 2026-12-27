@@ -19,9 +19,11 @@ if(typeof Image!=='undefined'){
  globalThis.coastSky=panorama
 }
 const demo=location.hash==='#demo'||document.title.includes('实时演示')
-const game=new Ride(demo?3101:undefined),render=view(T,sea),ui=overlay(hud)
+const mode=location.hash==='#escape'||document.title.includes('无限逃亡')?'escape':'free'
+const game=new Ride(demo?3101:undefined,mode),render=view(T,sea),ui=overlay(hud)
 let best=0
-try{best=Number(localStorage.getItem('shiomi.endless.best'))||0}catch{}
+const recordKey=()=>game.mode==='escape'?'shiomi.escape.best':'shiomi.endless.best'
+try{best=Number(localStorage.getItem(recordKey()))||0}catch{}
 function resize(){
  let w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio,1920/w,1200/h)
  if(window.renderTest){w=window.renderTest.w;h=window.renderTest.h;scale=1}
@@ -32,11 +34,11 @@ const arrows={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
 for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
  if(ev==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey))return
  const k=/^Key[WASDCQE]$/.test(e.code)?e.code.slice(3).toLowerCase():arrows[e.key.toLowerCase()]||e.key.toLowerCase()
- if(!['q','e','c','shift','w','s','a','d',' ','escape','backspace'].includes(k))return
+ if(!['q','e','c','shift','w','s','a','d',' ','escape','backspace','m'].includes(k))return
  e.preventDefault()
  if(e.repeat)return
- if(demo&&k==='backspace'){Object.assign(game,new Ride(3101));return}
- if(ev==='keydown')game.press(k);else game.release(k)
+ if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode));return}
+ if(ev==='keydown'){game.press(k);if(k==='m'){best=0;try{best=Number(localStorage.getItem(recordKey()))||0}catch{}}}else game.release(k)
 })
 for(const ev of ['mousedown','mouseup'])addEventListener(ev,e=>{
  const k=e.button===0?'j':e.button===2?'k':null
@@ -52,7 +54,7 @@ addEventListener('blur',()=>{game.keys.clear();game.pumpWork=game.charge=game.co
 function paint(time){
  if(game.bank>best){
   best=game.bank
-  if(!window.renderTest&&!demo)try{localStorage.setItem('shiomi.endless.best',best)}catch{}
+  if(!window.renderTest&&!demo)try{localStorage.setItem(recordKey(),best)}catch{}
  }
  render.draw(game,time);ui(game,time,best)
 }
@@ -97,7 +99,7 @@ if(demo&&window.MediaRecorder&&hud.captureStream){
 let prev=performance.now(),budget=0,frames=0,fps=0,origin=prev
 
 function playDemo(){
- if(game.paused)return
+ if(game.paused||game.pursuit?.caught)return
  if(!game.keys.has('w'))game.press('w')
  const active=game.z>22&&game.z<85||game.z>189&&game.z<233||game.z>311&&game.z<358||game.z>642&&game.z<789
  if(active&&!game.keys.has('shift'))game.press('shift')
