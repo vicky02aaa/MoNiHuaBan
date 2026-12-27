@@ -41,12 +41,13 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  function gateMesh(parent,mat,x,y,z,w,h,d){
   const mesh=new T.Mesh(gateGeo,mat);mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh
  }
+ const pressureGate=new T.MeshStandardMaterial({color:0x355e79,metalness:.62,roughness:.38}),pressureLamp=new T.MeshStandardMaterial({color:0xfcb969,emissive:0xc64f10,emissiveIntensity:1.2,roughness:.4});
  const gateGlass=new T.MeshStandardMaterial({color:0x33536d,roughness:.19,metalness:.27}),gateTrim=new T.MeshStandardMaterial({color:0xbeced6,metalness:.55,roughness:.34})
  const shellShape=new T.Shape()
  shellShape.moveTo(-.42,-.46);shellShape.lineTo(.42,-.46);shellShape.quadraticCurveTo(.46,-.46,.46,-.42);shellShape.lineTo(.46,.38);shellShape.quadraticCurveTo(.46,.46,.36,.46);shellShape.lineTo(-.36,.46);shellShape.quadraticCurveTo(-.46,.46,-.46,.38);shellShape.lineTo(-.46,-.42);shellShape.quadraticCurveTo(-.46,-.46,-.42,-.46)
  const shellGeo=new T.ExtrudeGeometry(shellShape,{depth:.9,bevelEnabled:true,bevelSize:.035,bevelThickness:.045,bevelSegments:2,curveSegments:5});shellGeo.translate(0,0,-.45)
  const vehicleShell=(parent,mat,x,y,z,w,h,d)=>{const m=new T.Mesh(shellGeo,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=true;parent.add(m);return m}
- function buildGate(o){
+ function buildGate(o,route){
   const root=new T.Group();root.name='Obstacle:'+o.id;challengeRoot.add(root)
   const solid=new T.Group();root.add(solid)
   if(o.variant){
@@ -72,20 +73,39 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     }
    }
    gateMesh(solid,cyanGate,0,h*.97,0,.36,.075,.29)
+  }else if(o.kind==='side'&&o.event){
+   const w=o.w*2,d=o.depth*2,h=o.h
+   // Low autonomous maintenance trolley. Entire silhouette remains inside the swept box.
+   gateMesh(solid,darkGate,0,.23,0,w*.9,.19,d*.9)
+   vehicleShell(solid,o.event==='pressure'?pressureGate:warningMat,0,.53,0,w*.94,.46,d*.88)
+   gateMesh(solid,gateTrim,0,.74,0,w*.88,.06,d*.82)
+   gateMesh(solid,pressureLamp,0,h-.13,0,.31,.19,.28)
+   for(const side of [-1,1]){
+    gateMesh(solid,brightGate,0,.54,side*d*.455,w*.67,.13,.025)
+    for(const x of [-w*.31,w*.31]){
+     const wheel=new T.Mesh(tire,rubber);wheel.scale.setScalar(.50);wheel.rotation.x=Math.PI/2;wheel.position.set(x,.15,side*d*.37);solid.add(wheel)
+     const hub=new T.Mesh(rim,gateTrim);hub.scale.setScalar(.50);hub.rotation.x=Math.PI/2;hub.position.set(x,.15,side*d*.445);solid.add(hub)
+    }
+   }
   }else for(const part of obstacleParts({...o,x:0})){
-   const h=part.h-part.bottom,wide=part.w*2
-   gateMesh(solid,o.kind==='side'?redGate:warningMat,part.x,(part.h+part.bottom)/2,0,wide,h,o.depth*2)
+   const bottom=o.floor&&part.w<.2?Math.min(part.bottom,route.park(o.z,o.x+part.x)-route.park(o.z,o.x)):part.bottom
+   const h=part.h-bottom,wide=part.w*2
+   gateMesh(solid,o.event==='pressure'?pressureGate:o.kind==='side'?redGate:warningMat,part.x,(part.h+bottom)/2,0,wide,h,o.depth*2)
    if(part.w>.2){
     const stripes=Math.max(3,Math.floor(wide/.42))
     for(let i=0;i<stripes;i++){
      const x=part.x-wide/2+(i+.5)*wide/stripes
-     for(const side of [-1,1])gateMesh(solid,i%2?darkGate:brightGate,x,(part.h+part.bottom)/2,side*(o.depth+.009),wide/stripes*.88,h*.60,.015)
+     for(const side of [-1,1])gateMesh(solid,i%2?darkGate:o.event==='pressure'?pressureLamp:brightGate,x,(part.h+part.bottom)/2,side*(o.depth+.009),wide/stripes*.88,h*.60,.015)
     }
    }
   }
-  if(o.kind==='side'&&!o.variant){
-   for(const x of [-.76,.76])for(const z of [-.48,.48])gateMesh(solid,darkGate,x,.09,z,.28,.18,.27)
-   for(const x of [-.73,.73])gateMesh(solid,cyanGate,x,1.04,o.depth+.015,.22,.11,.025)
+  if(o.event&&o.kind!=='side'){
+   for(const x of [-o.w*.8,o.w*.8])gateMesh(solid,pressureLamp,x,o.h-.035,0,.14,.07,.16)
+   if(o.kind==='jump')for(const x of [-o.w*.72,o.w*.72])gateMesh(solid,darkGate,x,.055,0,.32,.11,o.depth*2+.06)
+  }
+  if(o.kind==='side'&&!o.variant&&!o.event){
+   for(const x of [-o.w*.7,o.w*.7])for(const z of [-o.depth*.62,o.depth*.62])gateMesh(solid,darkGate,x,.09,z,.28,.18,.27)
+   for(const x of [-o.w*.7,o.w*.7])gateMesh(solid,cyanGate,x,o.h-.08,o.depth+.015,.22,.11,.025)
   }
   const collapsed=gateMesh(root,darkGate,0,.04,0,o.w*2,.08,o.depth*2)
   collapsed.visible=false
@@ -98,9 +118,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    if(o.z<g.z-13||o.z>g.z+88)continue
    visible.add(o.id)
    let entry=challengeNodes.get(o.id)
-   if(!entry){entry=buildGate(o);challengeNodes.set(o.id,entry)}
+   if(!entry){entry=buildGate(o,g.route);challengeNodes.set(o.id,entry)}
    const {root,solid,collapsed}=entry,pt=g.route.map(o.z,g.route.center(o.z)+(o.coast?g.route.fork(o.z):0)+o.x)
-   root.position.set(pt.x,g.route.height(o.z,!!o.coast),pt.z)
+   root.position.set(pt.x,g.route.height(o.z,!!o.coast)+(o.floor?g.route.park(o.z,o.x):0),pt.z)
    const slope=Math.atan2(g.route.height(o.z-1,!!o.coast)-g.route.height(o.z+1,!!o.coast),2)
    root.rotation.set(-slope,-pt.angle,0,'YXZ')
    solid.visible=!o.hit;collapsed.visible=o.hit

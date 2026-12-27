@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   7.8',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   7.9',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -71,6 +71,7 @@ export function overlay(canvas){
    text(p.caught?'已被抓捕':p.strikes?'危险 · '+Math.ceil(p.warning)+'秒':'追捕中 · 安全',mid,by+16,20,p.strikes?red:mint,'center',true)
    text(p.respite>0?'甩开追兵 · '+Math.ceil(p.respite)+'s':p.caught?'追捕结束':('追兵 '+team+' 名 · '+gap.toFixed(1)+' m'),mid,by+42,15,gap<5?red:mint,'center')
    if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-gap/32,0,1),4,gap<5?red:gold,2)
+   if(g.extreme?.chain>0&&g.extreme.chain<3&&g.coast&&g.z%1280>=984&&g.z%1280<1036)text('检修捷径 '+g.extreme.chain+'/3',mid,by+88,14,gold,'center',true,true)
    if(g.avoided||g.obstacleHits)text('闪避 '+g.avoided+'    碰撞 '+g.obstacleHits,mid,by+70,14,light,'center',false,true)
    if(p.time<1.6&&!p.caught&&g.ttl<=0)text('追捕开始 · W 滑行 / ↑ 跳 / ↓ 蹲',mid,h*.24,20,gold,'center',true,true)
   }
@@ -138,7 +139,7 @@ export function overlay(canvas){
    const hazard=g.nextObstacle?.(36)
    if(hazard){
     const gap=Math.max(0,hazard.z-g.z),kind=hazard.kind,ready=gap<Math.max(7,g.v*.42)
-    const label=kind==='jump'?'↑ / 空格   跃过围挡':kind==='duck'?'↓ / C   下蹲穿越':hazard.variant==='tram'?'A / D   电车穿越':hazard.variant==='van'?'A / D   车辆封路':'A / D   侧向闪避'
+    const label=hazard.event==='pressure'?(kind==='jump'?'↑ / 空格   压力检修跨越':kind==='duck'?'↓ / C   检修低梁':'A / D   避让检修车'):hazard.event==='station'?'A / D   站台检修车':hazard.event==='work'?(kind==='jump'?'↑ / 空格   施工围挡':kind==='duck'?'↓ / C   施工低梁':'A / D   施工避让'):kind==='jump'?'↑ / 空格   跃过围挡':kind==='duck'?'↓ / C   下蹲穿越':hazard.variant==='tram'?'A / D   电车穿越':hazard.variant==='van'?'A / D   车辆封路':'A / D   侧向闪避'
     bar(mid-160,h-112,320,36,'#182038e9',6);text(label,mid,h-94,19,ready?gold:mint,'center',true)
     bar(mid-160,h-73,320*clamp(1-gap/36,0,1),4,ready?gold:mint,3)
     text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)

@@ -998,6 +998,7 @@ export function buildWorld(T,scene){
      path(7.25*Math.sin(a),.3+7.25*Math.cos(a),z,1.45,.45,.8,navy,-a)
      path(7.02*Math.sin(a),.3+7.02*Math.cos(a),z,1.3,.11,.22,0x54d7eb,-a,true)
     }
+    if(u===978)board(-3.55,4.75,2.8,.67,'检修捷径  ↑','#735028')
     if(u===960||u===1108)board(0,5.6,6.4,.76,u===960?'海底连廊  ·  PRESSURE LOCK':'海底出口  ·  ASCENT','#10384d')
    }
    if(u%80===0){
@@ -1022,6 +1023,9 @@ export function buildWorld(T,scene){
    }
    parkSurface=route.park
    for(let j=-12;j<12;j++)shape(bankStrip,(j+.5)*.425,.028,z,.425,1,2,j===-12||j===11?cyan:j===3?gold:j%4===0?0x296384:0x245775,0,0,0,true)
+   // Continuous service-line paint follows the same curved bank surface.
+   if(u>=980&&u<1084){for(const x of [-4.45,-2.65])shape(bankStrip,x,.035,z,.09,1,2.01,0xffb86a,0,0,0,true,true)
+    if(u%8===0)for(const x of [-4.2,-2.9])shape(cube,x,.042,z,.19,.018,.72,0xffb86a,0,x<-3.5?-.62:.62,0,true,true)}
    parkSurface=null
    path(0,-.37,z,10.2,.7,2,navy)
    // Two concentric vaults. The open space between ribs reveals the moving shoals.
