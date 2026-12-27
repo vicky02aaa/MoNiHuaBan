@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   7.1',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   7.2',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -55,7 +55,7 @@ export function overlay(canvas){
   const uSea=g.z%1280
   text(g.loop!=null?'螺旋速降':g.coast&&uSea>=1122&&uSea<1246?'潮汐货港':g.coast&&uSea>=800?(uSea<880?'潮汐商街':uSea<960?'海湾地铁站':uSea<1120?'鲸落隧道':uSea<1190?'海岸铁路':'跨海大桥'):g.coast?(g.route.pavement(g.z).bend?(g.z%1280<480?"内环近道":"观景外环"):g.route.pavement(g.z).shop?"潮见横丁":"湖上支线"):g.route.label(g.z),w-254,110,15,mint)
   text(distance,w-47,110,20,light,'right',true)
-  if(g.pump||g.charge){
+  if((g.pump||g.charge)&&!(g.duck>.1&&g.nextObstacle?.(18)?.kind==='duck')){
    bar(w-208,143,170,29,ink,6)
    text(g.pump?'压坡加速':g.charge>=1?'蓄满   ·   空格起跳':'蓄力  '+Math.round(g.charge*100)+'%',w-123,158,15,g.pump?mint:gold,'center')
    bar(w-208,172,170*g.charge,4,gold,3)
@@ -71,7 +71,8 @@ export function overlay(canvas){
    text('★'.repeat(p.stars)+'☆'.repeat(5-p.stars),mid,by+16,24,p.stars>=4?red:gold,'center',true)
    text(p.respite>0?'甩开追兵 · '+Math.ceil(p.respite)+'s':p.caught?'追捕结束':('追兵  '+p.gap.toFixed(1)+' m'),mid,by+42,15,p.gap<5?red:mint,'center')
    if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-p.gap/32,0,1),4,p.gap<5?red:gold,2)
-   if(p.time<4&&!p.caught)text('追捕开始 · W 滑行 / SHIFT 加速',mid,h*.24,20,gold,'center',true,true)
+   if(g.avoided||g.obstacleHits)text('闪避 '+g.avoided+'    碰撞 '+g.obstacleHits,mid,by+70,14,light,'center',false,true)
+   if(p.time<1.6&&!p.caught&&g.ttl<=0)text('追捕开始 · W 滑行 / ↑ 跳 / ↓ 蹲',mid,h*.24,20,gold,'center',true,true)
   }
   if(p?.caught){
    bar(0,0,w,h,'#10182aab')
@@ -100,8 +101,16 @@ export function overlay(canvas){
    text('特技  '+fmt(g.hit)+'     最长连招  '+fmt(g.bestChain)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
    bar(mid-123,h*.5+78,246,42,red,8);text('Backspace   重新挑战',mid,h*.5+99,18,light,'center')
   }else{
+   const hazard=g.nextObstacle?.(36)
+   if(hazard){
+    const gap=Math.max(0,hazard.z-g.z),kind=hazard.kind,ready=gap<Math.max(7,g.v*.42)
+    const label=kind==='jump'?'↑ / 空格   跃过围挡':kind==='duck'?'↓ / C   下蹲穿越':'A / D   侧向闪避'
+    bar(mid-160,h-112,320,36,'#182038e9',6);text(label,mid,h-94,19,ready?gold:mint,'center',true)
+    bar(mid-160,h-73,320*clamp(1-gap/36,0,1),4,ready?gold:mint,3)
+    text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)
+   }
    const q=g.prompt()
-   if(q){
+   if(q&&!hazard){
     let x=q.type==='wall'?Math.max(110,mid-365):mid+245,y=h*.43,k=q.key.split('').map(a=>a===' '?'空格':a==='j'?'左键':'右键').join(' + ')
     round(x,y,48,'#0d2547ec')
     c.strokeStyle='#ffffffaa';c.lineWidth=2;c.beginPath();c.arc(x,y,48,0,7);c.stroke()
@@ -123,7 +132,7 @@ export function overlay(canvas){
     bar(mid-91,h-102,182,30,ink,6)
     text((g.noseBalance?'前轮':'后轮')+'平衡   '+g.balanceTime.toFixed(1)+' s',mid,h-87,16,mint,'center')
    }
-   if(g.z<45){
+   if(g.z<45&&!hazard){
     bar(mid-198,h-65,396,34,'#242541d9',7)
     text('左键 / E 后前轮平衡   ·   空中 Q / E 转板   ·   空格收板',mid,h-48,16,light,'center')
    }

@@ -33,7 +33,7 @@ resize();addEventListener('resize',resize)
 const arrows={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
 for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
  if(ev==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey))return
- const k=/^Key[WASDCQE]$/.test(e.code)?e.code.slice(3).toLowerCase():arrows[e.key.toLowerCase()]||e.key.toLowerCase()
+ const k=/^Key[WASDCQE]$/.test(e.code)?e.code.slice(3).toLowerCase():(game.mode==='escape'&&e.key.toLowerCase()==='arrowup'?' ':game.mode==='escape'&&e.key.toLowerCase()==='arrowdown'?'c':arrows[e.key.toLowerCase()]||e.key.toLowerCase())
  if(!['q','e','c','shift','w','s','a','d',' ','escape','backspace','m'].includes(k))return
  e.preventDefault()
  if(e.repeat)return
@@ -101,6 +101,19 @@ let prev=performance.now(),budget=0,frames=0,fps=0,origin=prev
 function playDemo(){
  if(game.paused||game.pursuit?.caught)return
  if(!game.keys.has('w'))game.press('w')
+ // In the escape replay, use ordinary controls to negotiate the same warning volumes.
+ const hazard=game.nextObstacle(29)
+ if(game.mode==='escape'&&hazard){
+  const gap=hazard.z-game.z,target=hazard.kind==='side'?-Math.sign(hazard.baseX)*2.65:0
+  const error=target-game.x-game.vx*.13
+  for(const [key,sign] of [['a',-1],['d',1]])if(sign*error>.12)game.press(key);else game.release(key)
+  game.release('shift');game.release('k')
+  if(hazard.kind==='jump'&&gap<game.v*.38+1.2&&gap>0&&!game.air&&!game.grind&&!game.keys.has(' '))game.press(' ')
+  if(hazard.kind!=='jump')game.release(' ')
+  if(hazard.kind==='duck'&&gap<Math.max(9,game.v*.44))game.press('c');else game.release('c')
+  return
+ }
+ if(game.mode==='escape'&&game.z<110){game.release('c');game.release(' ');game.release('a');game.release('d')}
  const active=game.z>22&&game.z<85||game.z>189&&game.z<233||game.z>311&&game.z<358||game.z>642&&game.z<789
  if(active&&!game.keys.has('shift'))game.press('shift')
  if(!active)game.release('shift')

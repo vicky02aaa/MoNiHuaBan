@@ -1,6 +1,6 @@
 import {readActor} from './glb.js'
 import {buildWorld} from './world.js'
-import {clamp,absorb,flipProgress} from './ride.js'
+import {clamp,absorb,flipProgress,obstacleParts} from './ride.js'
 export function view(T,canvas,actorData=globalThis.soraGLB){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
@@ -27,6 +27,50 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  for(const sign of [-1,1]){piece(ball,silver,sign*.16,.42,.50,.06,.065,.45);piece(ball,signal,sign*.22,.76,.91,.075,.055,.065);piece(ball,silver,sign*.27,1.4,.12,.10,.13,.12)}
  piece(ball,silver,0,1.79,-.03,.205,.24,.22);piece(ball,navy,0,1.805,.154,.165,.075,.045);piece(ball,visor,0,1.79,-.17,.185,.125,.10)
  for(const sign of [-1,1]){piece(ball,navy,sign*.26,1.16,-.2,.10,.29,.10).rotation.x=.91;piece(ball,navy,sign*.29,.78,.16,.11,.39,.12).rotation.x=-.55;piece(ball,rubber,sign*.28,.50,.20,.12,.09,.22);piece(patrolBox,signal,sign*.19,.94,-.68,.12,.075,.08)}
+ // Reusable lightweight obstacle objects. Each part matches the simulation box.
+ let challengeRoute;const challengeNodes=new Map(),challengeRoot=new T.Group();scene.add(challengeRoot)
+ const warningMat=new T.MeshStandardMaterial({color:0xeba635,roughness:.51,metalness:.16}),darkGate=new T.MeshStandardMaterial({color:0x263449,roughness:.66}),brightGate=new T.MeshStandardMaterial({color:0xffe8c0,roughness:.67}),cyanGate=new T.MeshStandardMaterial({color:0x32c8cb,emissive:0x12676c,emissiveIntensity:.45}),redGate=new T.MeshStandardMaterial({color:0xef5a3c,roughness:.58}),gateGeo=new T.BoxGeometry(1,1,1)
+ function gateMesh(parent,mat,x,y,z,w,h,d){
+  const mesh=new T.Mesh(gateGeo,mat);mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh
+ }
+ function buildGate(o){
+  const root=new T.Group();root.name='Obstacle:'+o.id;challengeRoot.add(root)
+  const solid=new T.Group();root.add(solid)
+  for(const part of obstacleParts({...o,x:0})){
+   const h=part.h-part.bottom,wide=part.w*2
+   gateMesh(solid,o.kind==='side'?redGate:warningMat,part.x,(part.h+part.bottom)/2,0,wide,h,o.depth*2)
+   if(part.w>.2){
+    const stripes=Math.max(3,Math.floor(wide/.42))
+    for(let i=0;i<stripes;i++){
+     const x=part.x-wide/2+(i+.5)*wide/stripes
+     for(const side of [-1,1])gateMesh(solid,i%2?darkGate:brightGate,x,(part.h+part.bottom)/2,side*(o.depth+.009),wide/stripes*.88,h*.60,.015)
+    }
+   }
+  }
+  if(o.kind==='side'){
+   for(const x of [-.76,.76])for(const z of [-.48,.48])gateMesh(solid,darkGate,x,.09,z,.28,.18,.27)
+   for(const x of [-.73,.73])gateMesh(solid,cyanGate,x,1.04,o.depth+.015,.22,.11,.025)
+  }
+  const collapsed=gateMesh(root,darkGate,0,.04,0,o.w*2,.08,o.depth*2)
+  collapsed.visible=false
+  return {root,solid,collapsed}
+ }
+ function drawGates(g){
+  if(challengeRoute!==g.route){challengeRoot.clear();challengeNodes.clear();challengeRoute=g.route}
+  const visible=new Set()
+  for(const o of g.obstacles||[]){
+   if(o.z<g.z-13||o.z>g.z+88)continue
+   visible.add(o.id)
+   let entry=challengeNodes.get(o.id)
+   if(!entry){entry=buildGate(o);challengeNodes.set(o.id,entry)}
+   const {root,solid,collapsed}=entry,pt=g.route.map(o.z,g.route.center(o.z)+o.x)
+   root.position.set(pt.x,g.route.height(o.z,false),pt.z)
+   const slope=Math.atan2(g.route.height(o.z-1,false)-g.route.height(o.z+1,false),2)
+   root.rotation.set(-slope,-pt.angle,0,'YXZ')
+   solid.visible=!o.hit;collapsed.visible=o.hit
+  }
+  for(const [id,entry] of challengeNodes)if(!visible.has(id)){challengeRoot.remove(entry.root);challengeNodes.delete(id)}
+ }
  // Original joint covers duplicate the shaped skin at the elbows and knees.
  for(const mesh of rider.children)if(mesh.isSkinnedMesh&&mesh.name.endsWith('.Flex'))mesh.visible=false
  if(renderer.shadowMap){
@@ -503,6 +547,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
   lighting(light,g);twilight.value=light.night
+  drawGates(g)
   const hunter=g.pursuit
   patrol.visible=!!hunter&&!hunter.respite&&hunter.gap<55
   if(patrol.visible){
@@ -554,7 +599,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const extend=spring('extension',Math.max(catchBoard,g.air?ease((-g.vy-.9)/3.35):0)*(1-grip),36)
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)*(1-hang)*(1-manual)
   const suspension=spring('absorption',load,34)
-  const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1,0,.73),55)
+  const duck=g.duck||0
+  const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1+.25*duck,0,.73+.035*duck),55)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=spring('wallLean',gr?.type==='wall'?1:0,26)
   const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
@@ -622,6 +668,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   deck.position.y=.106+.067*grip+pivot
   body.position.set(-.035+dir*.172-.114*out+.195*slide*drift,.993-bend*.603-.034*slide-.047*preload+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.165*out-.085*preload+.076*pull*out+.077*tuck-.035*hang+.106*slide+.085*load)
   body.rotation.set(-.102-bend*1.02-.126*tuck-.157*drive-.126*slide,-.77+.37*tuck+.28*out+.32*out*(pull-.5)+(a?.turns===.5?.6*arc:0)-drift*slide*.85-.65*rail+.76*tilt,-.052-dir*.42-drift*slide*.36+balance)
+  body.position.y=Math.max(body.position.y-.035*duck,.53*duck)
   body.position.z+=.144*manual-.17*nose
   body.position.y+=pivot*.54-.072*grip
   body.rotation.x-=.13*pivotArc+.12*Math.abs(wallAir)
@@ -634,7 +681,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   skirt.scale.y=1-bend*.14
   windLocks.forEach((l,i)=>l.rotation.x=-speed*.17+.051*Math.sin(7*t+i)+.12*load)
   head.rotation.y=.76-.24*wallAir-.19*drift*pivotArc-.18*dir+.22*rail+.22*slide*drift
-  head.rotation.x=.12+.59*bend+.15*tuck
+  head.rotation.x=.12+.59*bend+.15*tuck-.24*duck
   head.rotation.z=.125*dir+.115*slide*drift
   for(const wheel of wheels)wheel.rotation.y=g.z/.052
   bob.rotation.set(-.085*speed+.028*Math.sin(t*9),dir*.09,.036*Math.sin(t*6)-dir*.082)
@@ -680,6 +727,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    // Open the leading arm to arrest rotation, then draw both arms back.
    const catchWeight=(g.air?Math.max(flight,extend)*ease(-g.vy/3.5):load*2.6)*(1-grip)*(1-rail)
    hand.lerp(shoulder.clone().add(Vec(.51*r,back?.315:-.065,.29*r)),clamp(catchWeight,0,1))
+   hand.lerp(shoulder.clone().add(Vec(.15*r,-.16,.23)),duck*.93)
    const reachArm=hand.clone().sub(shoulder).clampLength(.19,.667)
    hand.copy(shoulder).add(reachArm)
    const axisArm=hand.clone().sub(shoulder).normalize()
@@ -734,7 +782,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
   const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-776)/14))*ease((g.y-1.65)/2)*(.67+.29*dropLook):0
   const shock=-spring('impact',load,21)*(high?.24:.56)-preload*.105
-  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1+1.32*rooftop-speed*.46-.42*flight+.115*extend+(-slope+rampPitch*.48-.115)*back+shock-.26*slide-.12*pivotArc-.09*rail-.12*manual-.16*nose,-g.z+Math.cos(yawCam)*back)
+  camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1-.16*duck+1.32*rooftop-speed*.46-.42*flight+.115*extend+(-slope+rampPitch*.48-.115)*back+shock-.26*slide-.12*pivotArc-.09*rail-.12*manual-.16*nose,-g.z+Math.cos(yawCam)*back)
   if(safe){
    const follow=center(g.z-back)+g.x+1.38
    camera.position.x+=(follow-camera.position.x)*safe
@@ -768,7 +816,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
   // Prevent a close patrol from clipping through the chase camera.
   if(patrol.visible&&Math.hypot(patrol.position.x-camera.position.x,patrol.position.z-camera.position.z)<2.9)patrol.visible=false
-  camera.lookAt(aim.x,base+1.29-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide-.085*hang,aim.z)
+  camera.lookAt(aim.x,base+1.29-.16*duck-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide-.085*hang,aim.z)
   if(loop){
    const p=g.route.map(loop.s,loop.x),blend=ease(Math.min(g.loop,1-g.loop)/.054)
    const cam=g.route.spiral(g.z,g.loop-.065,g.x-4),eye=g.route.map(cam.s,cam.x)
@@ -790,6 +838,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   sunlight.intensity=(2.14-.25*light.dusk-1.17*light.night)*damp('sun',shadeFactor,7)
   sunlight.target.position.set(aim.x,ground,aim.z)
   sunlight.position.set(aim.x+13,ground+22,aim.z+4)
+  // A trailing camera may pass through a gate after a clean duck. Hide only the
+  // near-camera solid for that frame; restore it on the next draw, never the collider.
+  for(const entry of challengeNodes.values())if(entry.solid.visible&&camera.position.distanceTo(entry.root.position)<3.15&&entry.root.position.y+1.8>camera.position.y)entry.solid.visible=false
   renderer.render(scene,camera)
  }
  return {draw,resize(w,h){renderer.setSize(w,h,false)}}

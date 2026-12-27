@@ -242,6 +242,31 @@ function ramp(z,x,nearby){
 }
 const railNames={board:'横板滑杆',fifty:'双桥滑杆',nose:'前桥滑杆'}
 const free={shove:'水平转板',varial:'转板翻',double:'双重翻板',tre:'360 翻板',flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转体 180°',slide:'横滑',jump:'豚跳'}
+// Breakaway road-work obstacles: the same volumes drive the mesh, player and traffic tests.
+export function obstacleParts(o){
+ const x=o.x,w=o.w
+ if(o.kind==='duck')return [{x,w,h:o.h,bottom:o.bottom},{x:x-w,w:.085,h:o.h,bottom:0},{x:x+w,w:.085,h:o.h,bottom:0}]
+ return [{x,w,h:o.h,bottom:0}]
+}
+export function obstacleOverlap(o,x,y,height,r=.32){
+ return obstacleParts(o).some(b=>Math.abs(x-b.x)<b.w+r&&y<b.h+.025&&y+height>b.bottom-.025)
+}
+export function obstacleHeight(duck){return 1.78-.79*clamp(duck,0,1)}
+export function makeObstacles(route,block){
+ const base=block*160,seed=mixSeed(route.seed,block+318)
+ const shape=(kind,z,i,sign)=>({id:block*4+i,kind,z,baseX:kind==='side'?sign*1.65:0,x:kind==='side'?sign*1.65:0,w:kind==='side'?1.08:kind==='duck'?2.44:2.16,h:kind==='side'?1.12:kind==='duck'?1.42:.45,bottom:kind==='duck'?1.12:0,depth:kind==='side'?.65:.18,phase:(seed%31)*.21,hit:false,resolved:false,near:false})
+ if(block===0)return [shape('jump',33,0,1),shape('duck',54,1,1),shape('side',75,2,1)]
+ const kinds=['jump','duck','side'],out=[]
+ const features=[...route.section(block*2).spots,...route.section(block*2+1).spots]
+ const parked=[...route.section(block*2).cars,...route.section(block*2+1).cars]
+ for(let z=base+24+seed%8;z<base+144&&out.length<3;z+=5){
+  if(out.length&&z-out.at(-1).z<21||features.some(s=>z>s.z-8&&z<s.z+(s.len||0)+9)||parked.some(c=>Math.abs(c.z-z)<8))continue
+  if(Math.abs(route.curvature(z))>.045||route.pavement(z).joined)continue
+  const i=out.length,kind=kinds[(i+((seed>>>8)%3))%3]
+  out.push(shape(kind,z,i,((seed>>>i)&1)?1:-1))
+ }
+ return out
+}
 export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0,mode='free'){
   this.route=makeRoute(seed)
@@ -258,15 +283,65 @@ export class Ride{
    bank:0,combo:0,count:0,hit:0,falls:0,idx:0,lift:0,protected:0,msg:'',ttl:0,flash:0,
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
   this.mode=mode
+  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0
+  if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,stars:1,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=13.5}
+ }
+ obstacleStream(){
+  if(!this.pursuit&&this.mode!=='escape')return
+  while(this.obstacleBlock*160<=this.z+195){
+   this.obstacles.push(...makeObstacles(this.route,this.obstacleBlock++))
+  }
+  this.obstacles=this.obstacles.filter(o=>o.z>=this.z-35)
+ }
+ nextObstacle(range=41){
+  return this.mode==='escape'&&!this.coast?this.obstacles.find(o=>!o.hit&&!o.resolved&&o.z+o.depth+.38>=this.z&&o.z-this.z<range):null
+ }
+ obstacleStep(dt,before){
+  if(this.mode!=='escape')return
+  this.obstacleStream()
+  for(const o of this.obstacles){
+   const oldX=o.x
+   if(o.kind==='side')o.x=o.baseX+.65*Math.sin(this.time*1.75+o.phase)
+   if(o.hit||o.resolved)continue
+   if(this.loop!=null){if(this.z>o.z+o.depth+.38)o.resolved=true;continue}
+   const oldSide=before.x+(before.coast?this.route.fork(before.z):0),side=this.x+(this.coast?this.route.fork(this.z):0)
+   const oldY=before.y+this.route.height(before.z,before.coast)-this.route.height(before.z,false),newY=this.y+this.route.height(this.z,this.coast)-this.route.height(this.z,false)
+   const near=o.z-o.depth-.39,far=o.z+o.depth+.39
+   if(this.z>=near&&before.z<=far){
+    const span=this.z-before.z
+    const begin=span>1e-8?clamp((near-before.z)/span,0,1):0
+    const end=span>1e-8?clamp((far-before.z)/span,0,1):1
+    for(let i=0;i<=4;i++){
+     const t=begin+(end-begin)*i/4,x=oldSide+(side-oldSide)*t,y=oldY+(newY-oldY)*t
+     const duck=before.duck+(this.duck-before.duck)*t
+     const probe={...o,x:oldX+(o.x-oldX)*t}
+     if(Math.abs(x-probe.x)<o.w+.5)o.near=true
+     if(obstacleOverlap(probe,x,y,obstacleHeight(duck))){
+      o.hit=o.resolved=true;this.obstacleHits++
+      this.v*=.62;this.scrape=.46;this.protected=Math.max(this.protected,.45)
+      if(this.pursuit)this.pursuit.pending=1.25
+      this.say('碰到软质路障 · 速度下降','BRAKE',.85)
+      break
+     }
+    }
+   }
+   if(!o.resolved&&this.z>far){
+    o.resolved=true
+    if(before.coast&&this.coast&&!o.near)continue
+    this.avoided++
+    this.award(o.kind==='jump'&&o.near?'跃过围挡':o.kind==='duck'&&o.near?'低姿穿越':'侧向闪避',220,'Clean',false)
+    if(this.pursuit)this.pursuit.evade=Math.max(this.pursuit.evade,.32)
+   }
+  }
  }
  trafficStep(dt){
   while(this.spawnAt<this.z+175){
    const id=this.nextVehicle++,dir=id%2?-1:1
    const kind=['taxi','sedan','van','bus','bike','sedan'][id%6]
    const speed=kind==='bike'?5:kind==='bus'?9:dir===1?10:12
-   if(this.spawnAt>this.z+8&&!this.cars.some(c=>c.x*dir>0&&Math.abs(c.z-this.spawnAt)<9))this.traffic.push({id,dir,kind,z:this.spawnAt,x:dir*2.27,speed,v:speed,len:kind==='bus'?3.25:kind==='bike'?.88:1.91,width:kind==='bike'?.34:.88})
+   if(this.spawnAt>this.z+8&&!this.obstacles.some(o=>Math.abs(o.z-this.spawnAt)<8)&&!this.cars.some(c=>c.x*dir>0&&Math.abs(c.z-this.spawnAt)<9))this.traffic.push({id,dir,kind,z:this.spawnAt,x:dir*2.27,speed,v:speed,len:kind==='bus'?3.25:kind==='bike'?.88:1.91,width:kind==='bike'?.34:.88})
    this.spawnAt+=43+mixSeed(this.route.seed,id)%31
   }
   for(let i=this.traffic.length-1;i>=0;i--){
@@ -298,8 +373,20 @@ export class Ride{
    c.x+=(lane*c.dir-c.x)*(1-Math.exp(-4*dt))
    // Steering lag must not carry the mirrors through a rail or parked car.
    if(room>0&&c.x*c.dir>room)c.x=room*c.dir
+   for(const o of this.obstacles){
+    if(o.hit)continue
+    const gap=(o.z-c.z)*c.dir-c.len-o.depth
+    if(gap> -1&&gap<23&&obstacleOverlap(o,c.x,0,3,c.width+.12))limit=Math.min(limit,Math.max(0,(gap-1.1)*.65))
+   }
    c.v+=clamp(limit-c.v,-10*dt,3*dt)
+   const previousCarZ=c.z
    c.z+=c.dir*c.v*dt
+   // Prevent a moving construction cart from crossing the vehicle volume.
+   for(const o of this.obstacles){
+    if(o.hit||!obstacleOverlap(o,c.x,0,3,c.width+.12))continue
+    const stop=o.z-c.dir*(c.len+o.depth+.22)
+    if((stop-previousCarZ)*c.dir>=0&&(c.z-stop)*c.dir>0){c.z=stop;c.v=0}
+   }
    const dx=Math.abs(c.x-this.x)
    const height=({bus:2.89,van:2.18,bike:1.94})[c.kind]||1.61
    if(this.coast||this.grind||this.y>=height)continue
@@ -538,8 +625,9 @@ export class Ride{
  }
  step(dt){
   if(this.paused||!this.started||this.pursuit?.caught)return
-  const scrape=this.scrape
+  const scrape=this.scrape,before={z:this.z,x:this.x,y:this.y,coast:this.coast,duck:this.duck}
   this.advance(dt)
+  this.obstacleStep(dt,before)
   if(this.pursuit)this.chase(dt,scrape)
  }
  chase(dt,oldScrape){
@@ -548,7 +636,11 @@ export class Ride{
   p.grace=Math.max(0,p.grace-dt);p.evade=Math.max(0,p.evade-dt)
   if(p.respite>0){
    p.respite=Math.max(0,p.respite-dt)
-   if(p.respite===0){p.z=this.z-18;p.x=-2;p.coast=this.coast;p.v=Math.max(12,this.v-1);p.gap=18;p.grace=2}
+   if(p.respite===0){
+    p.z=this.z-18;p.x=-2;p.coast=this.coast;p.v=Math.max(12,this.v-1);p.gap=18;p.grace=2
+    const gate=!p.coast&&this.obstacles.find(o=>!o.hit&&Math.abs(p.z-o.z)<o.depth+.94&&obstacleOverlap(o,p.x,0,1.9,.48))
+    if(gate)p.x=gate.kind==='side'?-Math.sign(gate.baseX)*3.45:-3.45
+   }
    return
   }
   if(this.scrape>.25&&oldScrape<=.25)p.pending=.85
@@ -558,11 +650,17 @@ export class Ride{
   p.v+=(target-p.v)*(1-Math.exp(-2.2*dt))
   if(p.grace>0)p.v=Math.min(p.v,Math.max(0,this.v-.15))
   if(this.loop!=null)p.v=Math.min(p.v,this.v*.8)
-  p.z=Math.min(this.z-1.15,p.z+Math.max(0,p.v)*dt)
+  const nextZ=Math.min(this.z-1.15,p.z+Math.max(0,p.v)*dt)
   if(p.z>=0&&this.route.fork(p.z)<.45)p.coast=this.coast
   const width=p.coast?Math.max(1.3,this.route.pavement(Math.max(0,p.z)).branch-.65):3.5
-  const targetX=clamp(this.x-1.35,-width,width)
-  p.x+=(targetX-p.x)*(1-Math.exp(-2.5*dt))
+  let targetX=clamp(this.x-1.35,-width,width)
+  const obstacle=!p.coast&&this.obstacles.find(o=>!o.hit&&o.z>p.z-.9&&o.z-p.z<17)
+  if(obstacle)targetX=obstacle.kind==='side'?-Math.sign(obstacle.baseX)*3.25:(p.x>0?3.45:-3.45)
+  p.x+=(targetX-p.x)*(1-Math.exp(-(obstacle?5:2.5)*dt))
+  p.z=nextZ
+  if(obstacle&&p.z>obstacle.z-obstacle.depth-.93&&p.z<obstacle.z+obstacle.depth+.93&&obstacleOverlap(obstacle,p.x,0,1.9,.48)){
+   p.z=obstacle.z-obstacle.depth-.94;p.v=Math.min(p.v,3)
+  }
   p.gap=this.z-p.z
   p.lead=p.gap>32?p.lead+dt:0
   if(p.lead>=2){p.respite=5;p.lead=0;p.escapes++;this.say('成功拉开追兵','ESCAPED',1.8);return}
@@ -592,6 +690,7 @@ export class Ride{
   // C compresses the legs. A downward transition can do work only during compression.
   const freeRoll=!this.air&&!this.grind&&!input('s')&&!this.slide
   const pressing=freeRoll&&input('c')
+  this.duck=smooth(this.duck,this.mode==='escape'&&pressing?1:0,pressing?17:20)
   this.charge=pressing?Math.min(1,this.charge+dt/.46):0
   const previousLoad=this.compression
   this.compression=smooth(previousLoad,pressing?1:0,pressing?8:12)
@@ -603,7 +702,7 @@ export class Ride{
   if(!input('j')||!input('e'))this.noseBalance=input('e')
   const balancing=(input('j')||input('e'))&&!input('k')&&!input('s')&&!this.air&&!this.grind&&!this.slide&&this.v>3
   this.balanceTime=balancing?this.balanceTime+dt:0
-  if(!this.canStroke())this.stroke=0
+  if(!this.canStroke()||this.duck>.1)this.stroke=0
   else if(input('shift'))this.beginStroke()
   if(this.stroke){
    this.stroke+=dt*(1.52+this.v*.012)
