@@ -1,4 +1,4 @@
-import {clamp} from './ride.js'
+import {clamp,pickupSpecs} from './ride.js'
 export function overlay(canvas){
  const c=canvas.getContext('2d'),ink='#242541',light='#fffdf5',gold='#ffdd8e',mint='#a5f6e4',red='#f06c87'
  function text(str,x,y,s,col=light,align='left',italic=false,shadow=false){
@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   7.3',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   7.4',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -85,6 +85,16 @@ export function overlay(canvas){
    text('F  冲刺',bx+12,by+45,14,active('dash',50));text(state('dash',50),bx+109,by+45,13,active('dash',50),'right')
    text('R  护盾',bx+12,by+64,14,active('shield',40));text(state('shield',40),bx+109,by+64,13,active('shield',40),'right')
    if(s.dodgeChain>1)text('闪避 ×'+s.dodgeChain,bx+220,by+57,13,gold,'right',true)
+   const it=g.items,activeItems=Object.entries(it.buff).filter(([k,v])=>v>0)
+   if(g.mode==='escape'){
+    let y=by-28
+    if(it.count)text('道具  '+it.count+(it.riskChain===2?'  ·  琉璃双连':''),bx+8,y+12,14,mint)
+    for(const [key,left] of activeItems){
+     y-=27;const spec=pickupSpecs[key],col='#'+spec.color.toString(16).padStart(6,'0')
+     bar(bx,y,233,23,'#142039d1',5);text(spec.name,bx+10,y+12,13,col);text(left.toFixed(1)+'s',bx+222,y+12,13,light,'right',true);bar(bx,y+21,233*left/spec.duration,2,col)
+    }
+    if(it.fx>0&&it.last){const spec=pickupSpecs[it.last];text(spec.desc,bx+230,by-16,13,gold,'right',false,true)}
+   }
   }
   if(p?.caught){
    bar(0,0,w,h,'#10182aab')

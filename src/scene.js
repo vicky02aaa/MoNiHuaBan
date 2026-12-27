@@ -1,10 +1,10 @@
 import {readActor} from './glb.js'
 import {buildWorld} from './world.js'
-import {clamp,absorb,flipProgress,obstacleParts} from './ride.js'
+import {clamp,absorb,flipProgress,obstacleParts,pickupSpecs} from './ride.js'
 export function view(T,canvas,actorData=globalThis.soraGLB){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
- const {sightline,lighting,skyMap,update,animateCity}=buildWorld(T,scene)
+ const {sightline,lighting,skyMap,update,animateCity,cameraSigns}=buildWorld(T,scene)
  const ambient=new T.HemisphereLight(0xfffaf1,0x98afff,1.84);scene.add(ambient)
  const sunlight=new T.DirectionalLight(0xffdfbb,2.14);sunlight.position.set(5,7,3);scene.add(sunlight)
  const group=parent=>{const g=new T.Group();parent.add(g);return g}
@@ -71,6 +71,66 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   for(const [id,entry] of challengeNodes)if(!visible.has(id)){challengeRoot.remove(entry.root);challengeNodes.delete(id)}
  }
+ // Shared meshes for readable, colour-and-silhouette-coded collectibles.
+ const itemRoot=new T.Group();itemRoot.name='随机道具';scene.add(itemRoot)
+ const itemNodes=new Map(),itemGeo={diamond:new T.OctahedronGeometry(.34,0),ring:new T.TorusGeometry(.43,.027,8,32),core:new T.IcosahedronGeometry(.28,1),bar:new T.BoxGeometry(.32,.075,.08),hour:new T.ConeGeometry(.21,.34,16),magnet:new T.TorusGeometry(.25,.085,12,24,Math.PI*1.4),arrow:new T.ConeGeometry(.19,.38,3),shard:new T.OctahedronGeometry(.07),floor:new T.TorusGeometry(.49,.026,8,32)}
+ const itemMats=Object.fromEntries(Object.entries(pickupSpecs).map(([k,v])=>[k,new T.MeshStandardMaterial({color:v.color,emissive:v.color,emissiveIntensity:.7,roughness:.24,metalness:.28})]))
+ const itemGlow=Object.fromEntries(Object.entries(pickupSpecs).map(([k,v])=>[k,new T.MeshBasicMaterial({color:v.color,transparent:true,opacity:.78,depthWrite:false,blending:T.AdditiveBlending})]))
+ const paleItem=new T.MeshBasicMaterial({color:0xfff7e8})
+ function itemMesh(parent,geo,mat,x=0,y=0,z=0){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m}
+ let pickupRoute
+ function createItem(p){
+  const root=new T.Group();root.name='Pickup:'+p.kind+':'+p.id;itemRoot.add(root)
+  const shape=new T.Group();root.add(shape);const jewel=new T.Group();shape.add(jewel)
+  const mat=itemMats[p.kind],glow=itemGlow[p.kind]
+  if(p.kind==='energy'){
+   itemMesh(jewel,itemGeo.diamond,mat).scale.set(.7,1.32,.7)
+   itemMesh(jewel,itemGeo.diamond,paleItem,0,.05,.025).scale.set(.24,.56,.24)
+  }else if(p.kind==='cooldown'){
+   itemMesh(jewel,itemGeo.hour,mat,0,.17).rotation.z=Math.PI
+   itemMesh(jewel,itemGeo.hour,mat,0,-.17)
+   for(const y of [-.36,.36])itemMesh(jewel,itemGeo.bar,paleItem,0,y).scale.set(1.4,1,2)
+  }else if(p.kind==='magnet'){
+   itemMesh(jewel,itemGeo.magnet,mat).rotation.z=-Math.PI*.2
+   for(const x of [-.24,.24])itemMesh(jewel,itemGeo.bar,paleItem,x,.15).scale.set(.45,1.6,1.8)
+  }else if(p.kind==='wind'){
+   for(const x of [-.15,.15])itemMesh(jewel,itemGeo.arrow,mat,x,0).rotation.z=-Math.PI/2
+  }else if(p.kind==='score'){
+   for(let i=0;i<5;i++){const a=i*Math.PI*2/5;itemMesh(jewel,itemGeo.shard,mat,.22*Math.sin(a),.22*Math.cos(a)).rotation.z=-a}
+   itemMesh(jewel,itemGeo.core,mat).scale.setScalar(.78)
+  }else{
+   itemMesh(jewel,itemGeo.diamond,mat).scale.set(1.25,1.35,1.25)
+   const inner=itemMesh(jewel,itemGeo.core,paleItem);inner.scale.setScalar(.65)
+   const outer=itemMesh(shape,itemGeo.ring,glow);outer.rotation.set(.6,0,Math.PI/2)
+  }
+  const orbit=itemMesh(shape,itemGeo.ring,glow);orbit.rotation.x=Math.PI*.42
+  const ground=itemMesh(root,itemGeo.floor,glow);ground.rotation.x=-Math.PI/2
+  const sparks=Array.from({length:4},(_,i)=>itemMesh(shape,itemGeo.shard,glow))
+  return {root,shape,jewel,orbit,ground,sparks}
+ }
+ function drawItems(g){
+  if(pickupRoute!==g.route){itemRoot.clear();itemNodes.clear();pickupRoute=g.route}
+  const visible=new Set()
+  for(const p of g.pickups){
+   if(p.collected||p.z<g.z-8||p.z>g.z+95||g.pickupOccluded(p))continue
+   visible.add(p.id)
+   let e=itemNodes.get(p.id);if(!e){e=createItem(p);itemNodes.set(p.id,e)}
+   const pt=g.route.map(p.z,g.route.center(p.z)+(p.coast?g.route.fork(p.z):0)+p.x),floor=g.route.height(p.z,p.coast)
+   e.root.visible=true;e.root.position.set(pt.x,floor,pt.z)
+   e.root.rotation.y=-pt.angle
+   const t=g.time*2.35+p.id*.43
+   e.shape.position.y=p.y+.07*Math.sin(t)
+   e.jewel.rotation.y=t*.75;e.orbit.rotation.y=t*.64
+   const slope=Math.atan2(g.route.height(p.z-1,p.coast)-g.route.height(p.z+1,p.coast),2)
+   e.ground.position.y=.075;e.ground.rotation.set(-Math.PI/2-slope,0,0);e.ground.scale.setScalar(p.risk?1.25:.86)
+   e.sparks.forEach((m,i)=>{const a=t+i*Math.PI/2;m.position.set(.46*Math.cos(a),.08*Math.sin(a*2),.46*Math.sin(a));m.rotation.set(a,t,0)})
+  }
+  for(const [id,e] of itemNodes)if(!visible.has(id)){itemRoot.remove(e.root);itemNodes.delete(id)}
+ }
+ const lootFX=new T.Group();lootFX.name='拾取光粒';scene.add(lootFX);lootFX.visible=false
+ const lootMat=new T.MeshBasicMaterial({color:0x51f5d6,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending})
+ const lootRing=itemMesh(lootFX,itemGeo.ring,lootMat);lootRing.rotation.x=Math.PI/2
+ const lootShards=Array.from({length:12},()=>itemMesh(lootFX,itemGeo.shard,lootMat))
  // Original joint covers duplicate the shaped skin at the elbows and knees.
  for(const mesh of rider.children)if(mesh.isSkinnedMesh&&mesh.name.endsWith('.Flex'))mesh.visible=false
  if(renderer.shadowMap){
@@ -512,7 +572,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  })
  const hue=new T.Color(),axis=new T.Vector3(),sample=new T.Vector3(),tangent=new T.Vector3()
  function wheelLight(g,dt,level){
-  const rushing=g.skill.active==='dash'
+  const rushing=g.skill.active==='dash'||g.items.buff.wind>0
   const intensity=Math.max(level,rushing?.96:0)*clamp(g.v/10,0,1)
   const life=.174+.067*g.skid+.033*g.impulse+(rushing?.26:0)
   rider.updateMatrixWorld(true)
@@ -573,7 +633,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
   lighting(light,g);twilight.value=light.night
-  drawGates(g)
+  drawGates(g);drawItems(g)
   const hunter=g.pursuit
   patrol.visible=!!hunter&&!hunter.respite&&hunter.gap<55
   if(patrol.visible){
@@ -626,7 +686,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)*(1-hang)*(1-manual)
   const suspension=spring('absorption',load,34)
   const duck=g.duck||0
-  const rush=spring('rush',g.skill.active==='dash'?1:0,14)
+  const rush=spring('rush',g.skill.active==='dash'?1:g.items.buff.wind>0?.44:0,14)
   const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1+.25*duck+.055*rush,0,.73+.035*duck),55)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=spring('wallLean',gr?.type==='wall'?1:0,26)
@@ -840,8 +900,15 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   sightline(g,x,camera.position.x,Math.max(.1,g.z+camera.position.z))
   const aim=g.route.map(g.z,center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe+preview*.85+.18*railLook)
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
-  boom.x=world.x+dx*Math.cos(world.angle)-dz*Math.sin(world.angle)
-  boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
+  if(g.coast&&g.route.pavement(g.z).bend){
+   // On tight separated bends project the rear station itself, instead of extending
+   // the current tangent through the inside guardrail.
+   const rearFrame=g.route.map(-boom.z,boom.x)
+   boom.x=rearFrame.x;boom.z=rearFrame.z
+  }else{
+   boom.x=world.x+dx*Math.cos(world.angle)-dz*Math.sin(world.angle)
+   boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
+  }
   // Prevent a close patrol from clipping through the chase camera.
   if(patrol.visible&&Math.hypot(patrol.position.x-camera.position.x,patrol.position.z-camera.position.z)<2.9)patrol.visible=false
   camera.lookAt(aim.x,base+1.29-.16*duck-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide-.085*hang,aim.z)
@@ -873,6 +940,16 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    burstRing.material.color.set(skill.fxType==='dash'?0x6be8ff:0x8dffe7)
    burstPoints.forEach((p,i)=>{const a=i*2.399;p.position.set(Math.cos(a)*(1+.32*u),.16+Math.sin(i*4.13)*.42+u*.75,Math.sin(a)*(1+.32*u));p.rotation.set(a,g.time*3+i,u);p.material.opacity=.9*(1-u)})
   }
+  const loot=g.items
+  lootFX.visible=loot.fx>0&&!!loot.last
+  if(lootFX.visible){
+   const u=1-loot.fx/.8
+   lootFX.position.copy(rider.position);lootFX.position.y+=.5
+   lootMat.color.set(pickupSpecs[loot.last].color);lootMat.opacity=(1-u)*.82
+   lootRing.scale.setScalar(.75+2*u);lootRing.position.y=.17*u
+   lootShards.forEach((m,i)=>{const a=i*2.399+u*1.6,r=.45+u*(.65+i%3*.12);m.position.set(Math.sin(a)*r,.18+u*.55+Math.sin(i)*.2,Math.cos(a)*r);m.rotation.set(a,u*5,i);m.scale.setScalar(1-u*.7)})
+  }
+  for(const e of itemNodes.values())if(e.root.position.distanceTo(camera.position)<1.6)e.root.visible=false
   rig.time=g.time;rig.z=g.z;rig.route=g.route
   skyMap.repeat.set(.84,.59);skyMap.offset.set(.08-.04*Math.cos(world.angle)+turn*.051+.012*Math.sin(t*.023),.016)
   const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
@@ -885,6 +962,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   // A trailing camera may pass through a gate after a clean duck. Hide only the
   // near-camera solid for that frame; restore it on the next draw, never the collider.
   for(const entry of challengeNodes.values())if(entry.solid.visible&&camera.position.distanceTo(entry.root.position)<3.15&&entry.root.position.y+1.8>camera.position.y)entry.solid.visible=false
+  cameraSigns(g,camera,rider)
   renderer.render(scene,camera)
  }
  return {draw,resize(w,h){renderer.setSize(w,h,false)}}

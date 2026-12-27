@@ -267,6 +267,75 @@ export function makeObstacles(route,block){
  }
  return out
 }
+// Pickup stations are generated independently of frame rate. Visuals and the swept
+// collection test use this same route-local centre, height and radius.
+export const pickupSpecs=Object.freeze({
+ energy:{name:'海晶能量',color:0x51f5d6,duration:0,desc:'+24 能量'},
+ cooldown:{name:'时砂',color:0xffbc65,duration:0,desc:'冷却 -4 秒'},
+ magnet:{name:'潮汐磁力',color:0xe39aff,duration:7,desc:'扩大普通拾取范围'},
+ wind:{name:'风驰',color:0x7ec9ff,duration:5,desc:'渐进加速'},
+ score:{name:'金色节拍',color:0xffe078,duration:8,desc:'成功特技分 ×2'},
+ prism:{name:'高空琉璃',color:0xff83ae,duration:0,desc:'+40 能量 / +700 分'}
+})
+const pickupKinds=['energy','cooldown','magnet','wind','score']
+export function makePickups(route,block){
+ const base=160*block,seed=mixSeed(route.seed,block+817),out=[]
+ const make=(kind,z,x,y=.92,coast=false,risk=false)=>({id:block*12+out.length,kind,z,x,y,coast,risk,collected:false})
+ const clear=(z,x,coast=false)=>{
+  const s=route.pavement(z),u=z%period
+  if(coast){
+   if(s.gap<10||s.joined||u>=517&&u<630||u>=665&&u<800||u>=840&&u<1280)return false
+   if(Math.abs(x)>s.branch-.8||route.roof(z,x)>.03||route.park(z,x)>.12||route.port(z,x))return false
+   if(route.street(z).some(r=>z>=r.z-4&&z<=r.z+r.len+4&&Math.abs(route.railX(r,z)-x)<1.35))return false
+  }else{
+   if(Math.abs(x)>3.25||s.joined&&x>1.4)return false
+   const n=Math.floor(z/blockSize)
+   if([n-1,n,n+1].flatMap(k=>route.section(Math.max(0,k)).cars).some(c=>Math.abs(c.z-z)<6&&Math.abs(c.x-x)<1.65))return false
+   if([n-1,n,n+1].flatMap(k=>route.section(Math.max(0,k)).spots).some(r=>r.len&&z>r.z-5&&z<r.z+r.len+5&&Math.abs(r.x-x)<1.3))return false
+   if(makeObstacles(route,block).some(o=>Math.abs(o.z-z)<4.5))return false
+  }
+  return true
+ }
+ if(block===0){
+  out.push(make('energy',17,0))
+  out.push(make('prism',39,0,2.22,false,true))
+  out.push(make('magnet',65,-2.65))
+  out.push(make('cooldown',109,-1.15))
+  out.push(make('wind',127,.45))
+  out.push(make('score',147,2.35))
+  return out
+ }
+ // Ordinary items alternate between road lines; the optional high route is
+ // on the outside of a bend or a separated, unobstructed side street.
+ for(let i=0;i<4;i++){
+  const h=mixSeed(seed,i+37),kind=pickupKinds[(block+i+(h%3))%pickupKinds.length]
+  const start=base+14+i*32+(h>>>12)%7
+  for(let dz=0;dz<=12;dz+=3){
+   const z=start+dz
+   if(z>=base+150||out.some(p=>Math.abs(p.z-z)<10))continue
+   const x=[0,-1.15,1.15,-2.45,2.45][h%5]
+   if(clear(z,x)){out.push(make(kind,z,x));break}
+   if(clear(z,0)){out.push(make(kind,z,0));break}
+  }
+ }
+ const sign=seed&16?-1:1
+ for(let dz=0;dz<90;dz+=4){
+  const z=base+30+dz
+  if(out.some(p=>Math.abs(p.z-z)<9))continue
+  const branch=clear(z,-2.2,true)
+  const x=branch?-2.2:sign*2.8
+  if(clear(z,x,branch)){
+   out.push(make('prism',z,x,2.25,branch,true))
+   for(let gap=22;gap<=30;gap+=4){
+    const next=z+gap
+    if(next>=base+150||!clear(next,x,branch)||out.some(p=>Math.abs(p.z-next)<9))continue
+    out.push(make('prism',next,x,2.25,branch,true));break
+   }
+   break
+  }
+ }
+ return out.sort((a,b)=>a.z-b.z)
+}
 export const skillSpecs=Object.freeze({dash:Object.freeze({cost:50,duration:4,cooldown:12}),shield:Object.freeze({cost:40,duration:5,cooldown:10})})
 export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0,mode='free'){
@@ -285,10 +354,11 @@ export class Ride{
    action:null,air:false,grind:null,slide:0,land:0,bestChain:0})
   this.mode=mode
   this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
+  this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
   this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,stars:1,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
-  if(this.pursuit){this.started=true;this.v=13.5}
+  if(this.pursuit){this.started=true;this.v=13.5;this.pickupStream()}
  }
  gainSkill(name,n,grade,big=false,source='trick'){
   const s=this.skill
@@ -334,7 +404,59 @@ export class Ride{
   if(this.pursuit){this.pursuit.pending=0;this.pursuit.evade=Math.max(this.pursuit.evade,.45)}
   return true
  }
- speedCeiling(){return this.skill.active==='dash'?32:Math.max(24,this.v)}
+ pickupStream(){
+  if(this.mode!=='escape')return
+  this.pickupBlock=Math.max(this.pickupBlock,Math.max(0,Math.floor((this.z-35)/160)))
+  while(this.pickupBlock*160<=this.z+165)this.pickups.push(...makePickups(this.route,this.pickupBlock++))
+  this.pickups=this.pickups.filter(p=>p.z>=this.z-35)
+ }
+ pickupOccluded(p){
+  if(p.coast)return false
+  return this.traffic.some(c=>Math.abs(p.z-c.z)<c.len+.42&&Math.abs(p.x-c.x)<c.width+.42&&p.y-.34<(({bus:2.89,van:2.18,bike:1.94})[c.kind]||1.61))
+ }
+ itemStep(dt,before){
+  const items=this.items
+  for(const k of Object.keys(items.buff))items.buff[k]=Math.max(0,items.buff[k]-dt)
+  items.fx=Math.max(0,items.fx-dt);items.riskTime=Math.max(0,items.riskTime-dt);if(!items.riskTime)items.riskChain=0
+  if(this.mode!=='escape')return
+  this.pickupStream()
+  if(this.loop!=null||before.loop!=null||this.coast!==before.coast)return
+  for(const p of this.pickups){
+   if(p.collected||p.coast!==this.coast||this.pickupOccluded(p))continue
+   const magnet=items.buff.magnet>0&&!p.risk,half=magnet?1.1:.72,radius=magnet?1.65:.7
+   if(this.z<p.z-half||before.z>p.z+half)continue
+   const span=this.z-before.z
+   const a=span>1e-8?clamp((p.z-half-before.z)/span,0,1):0,b=span>1e-8?clamp((p.z+half-before.z)/span,0,1):1
+   for(let i=0;i<=4;i++){
+    const t=a+(b-a)*i/4,x=before.x+(this.x-before.x)*t,y=before.y+(this.y-before.y)*t,duck=before.duck+(this.duck-before.duck)*t
+    if(Math.abs(p.x-x)>radius||p.y-.32>y+obstacleHeight(duck)||p.y+.32<y||(p.risk&&y<.65))continue
+    this.collectPickup(p);break
+   }
+  }
+ }
+ collectPickup(p){
+  if(p.collected||!pickupSpecs[p.kind])return false
+  p.collected=true
+  const s=this.skill,it=this.items,k=p.kind,spec=pickupSpecs[k]
+  it.count++;it.byKind[k]=(it.byKind[k]||0)+1;it.last=k;it.fx=.8
+  const energy=n=>{s.earned+=n;s.energy=Math.min(100,s.energy+n)}
+  if(k==='energy')energy(24)
+  if(k==='prism'){
+   energy(40);this.bank+=700
+   const block=Math.floor(p.z/160)
+   if(it.riskTime>0&&it.riskBlock===block&&it.riskChain===1){it.riskChain=2;this.bank+=350;it.riskBonus++}
+   else it.riskChain=1
+   it.riskBlock=block;it.riskTime=4
+  }
+  if(k==='cooldown'){
+   let changed=false
+   for(const key of Object.keys(s.cooldown))if(s.active!==key&&s.cooldown[key]>0){s.cooldown[key]=Math.max(0,s.cooldown[key]-4);changed=true}
+   if(!changed)energy(12)
+  }
+  if(spec.duration)it.buff[k]=Math.max(it.buff[k],spec.duration)
+  this.say(k==='prism'&&it.riskChain===2?'琉璃双连 · +350':spec.name,'PICKUP',.8);return true
+ }
+ speedCeiling(){return this.skill.active==='dash'?32:Math.max(this.items.buff.wind>0?27:24,this.v)}
  obstacleStream(){
   if(!this.pursuit&&this.mode!=='escape')return
   while(this.obstacleBlock*160<=this.z+195){
@@ -482,7 +604,7 @@ export class Ride{
   this.gainSkill(name,n,grade,big,source)
   this.mult=this.count&&name!==this.lastMove?Math.min(2.2,this.mult+.2):1
   this.lastMove=name
-  this.combo+=Math.round(n*this.mult*(grade==='Perfect'?1.25:grade==='Sketchy'?.6:1))
+  this.combo+=Math.round(n*this.mult*(grade==='Perfect'?1.25:grade==='Sketchy'?.6:1)*(this.items.buff.score>0&&source==='trick'&&grade!=='Sketchy'?2:1))
   this.count++;this.chain++
   if(big)this.hit++
   if(this.pursuit&&grade!=='Sketchy'&&!this.pursuit.caught&&big){this.pursuit.evade=Math.max(this.pursuit.evade,1.25)}
@@ -680,9 +802,10 @@ export class Ride{
  step(dt){
   if(this.paused||!this.started||this.pursuit?.caught)return
   this.skillStep(dt)
-  const scrape=this.scrape,before={z:this.z,x:this.x,y:this.y,coast:this.coast,duck:this.duck}
+  const scrape=this.scrape,before={z:this.z,x:this.x,y:this.y,coast:this.coast,duck:this.duck,loop:this.loop}
   this.advance(dt)
   this.obstacleStep(dt,before)
+  this.itemStep(dt,before)
   if(this.pursuit)this.chase(dt,scrape)
  }
  chase(dt,oldScrape){
@@ -778,7 +901,8 @@ export class Ride{
   const sideways=Math.abs(Math.sin(this.turn))
   const scrub=this.slide?(carving?.78:2.9)+sideways*this.v*.34:0
   const surge=this.skill.active==='dash'&&!input('s')&&!this.grind&&this.loop==null?30*clamp((33-this.v)/8,0,1):0
-  const force=surge+9.81*grade/Math.hypot(1,grade)+thrust+boost-drag-this.brake*14-scrub
+  const wind=this.items.buff.wind>0&&this.skill.active!=='dash'&&!input('s')&&!this.grind&&this.loop==null?6*clamp((28-this.v)/6,0,1):0
+  const force=surge+wind+9.81*grade/Math.hypot(1,grade)+thrust+boost-drag-this.brake*14-scrub
    +(carving&&input('w')?clamp((24-this.v)*.84,1.8,5.5):0)
   this.v=clamp(this.v+(this.air?0:force)*dt,0,this.speedCeiling())
   if(input("s")&&!this.air&&this.v<.04)this.v=0

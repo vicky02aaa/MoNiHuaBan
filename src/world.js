@@ -1082,6 +1082,25 @@ export function buildWorld(T,scene){
   }
   center=baseX;road=baseY
  }
+ // A curve sign is a small independent baked object, not part of the road batch.
+ // This lets the chase boom avoid occluding the rider without hiding solid terrain.
+ function turnSign(z,x,bank,branch){
+  const root=new T.Group();root.name='弯道指示牌'
+  root.position.set(center(z)+x,road(z)-target.position.y,-z-target.position.z)
+  root.userData.turnSign={z,branch}
+  const coords=[],rgb=[]
+  const part=(px,py,pz,w,h,d,c,turn=0)=>{
+   m.compose(t.set(px,py,pz),q.setFromEuler(eu.set(0,0,turn)),scale.set(w,h,d))
+   const col=C(c),a=cube.attributes.position,idx=cube.index
+   for(let i=0;i<idx.count;i++){v.fromBufferAttribute(a,idx.getX(i)).applyMatrix4(m);coords.push(v.x,v.y,v.z);rgb.push(col.r,col.g,col.b)}
+  }
+  const h=branch?1.42:1.31
+  part(0,h,0,branch?.93:.99,branch?.95:1.02,.09,branch?0x17364b:0x151f35)
+  for(const r of [-1,1])part(0,h+.15*r,.071,.59,.165,.046,branch?0xfff2c9:0xffcb43,r*bank*.62)
+  part(0,branch?.87:.53,0,.073,branch?.87:.97,.073,branch?0x126579:0xfff2c9)
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(coords,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  root.add(new T.Mesh(geo,plain));target.add(root)
+ }
  function passRoad(z,p,route){
   const u=z%1280,d=z%160,inner=u<480,seaBlue=0x126579,ivory=0xfff2c9,orange=0xff6937
   const bank=inner?-1:1
@@ -1158,9 +1177,7 @@ export function buildWorld(T,scene){
     path(-w+.16,.025,z,.15,.021,2.015,inner?0xffb432:0x45e6de)
     if(!court&&d%6===0){
      const side=bank*(w-.06)
-     path(side,1.42,z,.93,.95,.09,0x17364b)
-     for(const r of [-1,1])path(side,1.42+.15*r,z-.071,.59,.165,.05,ivory,r*bank*.62)
-     path(side,.87,z,.073,.87,.073,seaBlue)
+     turnSign(z,side,bank,true)
     }
     if(!court&&d%8===0)for(const r of [-1,1])shape(cube,r*.27,.029,z,.11,.018,.87,0xffedb2,0,r*.69,0,true)
    }
@@ -1170,9 +1187,7 @@ export function buildWorld(T,scene){
   if(d%6===0&&d>=16&&d<=132){
    const side=p.joined?-1:bank
    const x=side*4.52
-   path(x,1.31,z,.99,1.02,.13,0x151f35)
-   for(const r of [-1,1])path(x,1.31+r*.16,z-.08,.63,.17,.046,0xffcb43,r*bank*.64)
-   path(x,.53,z,.08,.97,.09,ivory)
+   turnSign(z,x,bank,false)
   }
   if(d%4===0){
    path(-4.92,.72,z,.11,1.45,.11,seaBlue)
@@ -1683,5 +1698,20 @@ export function buildWorld(T,scene){
   for(const c of game.traffic)if(agents.has(c.id))check(agents.get(c.id),c)
   for(const block of blocks.values())for(const o of block.children)if(o.userData.obstacle)check(o,o.userData.obstacle)
  }
- return {sightline,lighting,skyMap,update,animateCity,collar}
+ const signPosition=new T.Vector3(),boomEnd=new T.Vector3(),boomRay=new T.Vector3(),signOffset=new T.Vector3()
+ function cameraSigns(game,camera,rider){
+  boomEnd.copy(rider.position);boomEnd.y+=1
+  boomRay.subVectors(boomEnd,camera.position);const len=boomRay.lengthSq()
+  for(const block of blocks.values())for(const o of block.children){
+   const s=o.userData.turnSign;if(!s)continue
+   o.visible=true
+   if(s.z>game.z+.6||s.z<game.z-15)continue
+   o.getWorldPosition(signPosition);signPosition.y+=1.1
+   signOffset.subVectors(signPosition,camera.position)
+   const f=clamp(signOffset.dot(boomRay)/Math.max(.001,len),0,1)
+   const distance=signOffset.addScaledVector(boomRay,-f).length()
+   if(distance<1.35||signPosition.distanceTo(camera.position)<2.4)o.visible=false
+  }
+ }
+ return {sightline,lighting,skyMap,update,animateCity,collar,cameraSigns}
 }
