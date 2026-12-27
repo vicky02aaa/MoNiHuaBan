@@ -959,8 +959,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const preview=clamp((g.route.map(g.z+7+g.v*.31).angle-world.angle)*.42,-.19,.19)*(1-safe)
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
-  const back=.55*rush+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-(g.pursuit.nearest??g.pursuit.gap))/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
-  const trainTail=g.coast?g.train():null,trainNear=trainTail!=null&&g.z>=trainTail-12&&g.z<trainTail+metro.length+12
+  const back=(g.coast&&g.z%1280>=860&&g.z%1280<958?2.1:0)+.55*rush+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-(g.pursuit.nearest??g.pursuit.gap))/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const nearby=g.coast?g.trainConsists().filter(c=>g.z>=c.tail-16&&g.z<c.tail+c.length+16):[],trainNear=nearby.length>0
   const high=port||trainNear&&g.y>1.6||g.coast&&g.z%1280>=675&&g.z%1280<794
   const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
   const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
@@ -996,17 +996,20 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   // Keep the whole camera boom, not just the eye, outside the moving train.
   // On the platform move the eye to the open left lane; on the roof lift the boom.
   if(trainNear){
+   // Give the rider and train a wider, elevated composition; never look through a car.
+   camera.position.y=Math.max(camera.position.y,road(g.z)+3.1+g.y*.74)
+   const rearZ=-camera.position.z,room=g.route.pavement(rearZ).branch-.5
+   camera.position.x=clamp(camera.position.x,center(rearZ)-room,center(rearZ)+room)
    const reach=Math.max(.1,g.z+camera.position.z)
-   for(let i=1;i<=20;i++){
+   for(let pass=0;pass<2;pass++)for(const c of nearby)for(let i=1;i<=20;i++){
     const f=i/20,z=g.z-reach*f
-    if(z<trainTail-.6||z>trainTail+metro.length+.6)continue
-    const edge=center(z)+metro.x-metro.half-.48
-    const roof=road(z)+metroRoof+.48
+    if(z<c.tail-.6||z>c.tail+c.length+.6)continue
+    const left=center(z)+c.x-c.half-.48,right=center(z)+c.x+c.half+.48,roof=road(z)+metroRoof+.48
     const pointX=x+(camera.position.x-x)*f,pointY=y+1.02+(camera.position.y-y-1.02)*f
-    if(pointX>edge&&pointX<center(z)+metro.x+metro.half+.48&&pointY<roof){
-     if(g.x<metro.x-metro.half-.38||g.y<metroRoof-.12)
-      camera.position.x=Math.min(camera.position.x,x+(edge-x)/f)
-     else camera.position.y=Math.max(camera.position.y,y+1.02+(roof-y-1.02)/f)
+    if(pointX>left&&pointX<right&&pointY<roof){
+     if(g.y>=metroRoof-.12)camera.position.y=Math.max(camera.position.y,y+1.02+(roof-y-1.02)/f)
+     else if(g.x<c.x)camera.position.x=Math.min(camera.position.x,x+(left-x)/f)
+     else camera.position.x=Math.max(camera.position.x,x+(right-x)/f)
     }
    }
   }
@@ -1040,7 +1043,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const bank=damp('bank',dir,13)
   camera.rotateZ(spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
-  camera.aspect=aspect;camera.fov=spring('zoom',49+speed*14.3+3.1*rush+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
+  camera.aspect=aspect;camera.fov=spring('zoom',49+(trainNear?7:0)+speed*14.3+3.1*rush+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
   wheelLight(g,dt,light.dusk)
   const skill=g.skill,aura=skill.active==='shield'
   skillHalo.visible=aura

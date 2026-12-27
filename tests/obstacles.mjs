@@ -43,11 +43,11 @@ test('seeded obstacle stream stays bounded, clear of fixtures, and continuous',(
   assert(g.obstacles.every(o=>o.z>=g.z-35))
  }
 })
-test('escape replay uses all three actions and survives two-star escalation',()=>{
+test('escape replay uses all three actions and survives two-mistake pursuit',()=>{
  const g=new Ride(3101,'escape'),s=fs.readFileSync('src/main.js','utf8')
  const drive=new Function('game',s.slice(s.indexOf('function playDemo()'),s.indexOf('function loop(now)'))+';return playDemo')(g)
  for(let i=0;i<7200;i++){drive();g.step(1/120)}
- assert(g.avoided>=8&&g.pursuit.stars>=2&&!g.pursuit.caught)
+ assert(g.avoided>=8&&g.pursuit.time>=45&&!g.pursuit.caught)
  assert(g.obstacleHits<2&&g.z>900)
 })
 test('crouch pose keeps head lower and both feet attached to deck',()=>{

@@ -20,7 +20,8 @@ test('marine sequence collects four single-use assists, clears four gates and ac
  }
 })
 test('branch pickups and boosts never activate across the main route; branch gate IDs do not collide',()=>{
- const g=setup(960,0,false);run(g,1112)
+ const g=setup(960,0,false);for(let i=0;i<2400&&g.z<1112&&!g.pursuit.caught;i++)g.step(1/120)
+ assert(g.z>980)
  assert(!g.pickups.filter(p=>p.coast).some(p=>p.collected))
  assert(!g.boostPads.filter(p=>p.coast).some(p=>p.used))
  const all=Array.from({length:32},(_,i)=>marineCourse(i)).flatMap(v=>v.gates)
@@ -52,7 +53,7 @@ test('full metro geometry stays above rail level, all three cars visible until s
  }finally{globalThis.document=previous}
 })
 test('dedicated ocean escape practice resets to the actual station',()=>{
- const html=readFileSync('dist/疾速滑行-v7.7.1-海底逃亡练习.html','utf8')
+ const html=readFileSync('dist/疾速滑行-v7.8-海底逃亡练习.html','utf8')
  assert(html.includes('new Ride(3101,\'escape\')')&&html.includes('z:880,distance:880'))
 })
 test('banked boost plate follows the nonlinear road and cannot mask the deck',async()=>{

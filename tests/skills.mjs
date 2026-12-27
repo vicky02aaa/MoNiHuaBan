@@ -39,10 +39,11 @@ test('shield expires unconsumed and begins its cooldown; no unlimited protection
  assert(!g.absorbShield('test'));assert(!g.useSkill('shield'))
  g.skillStep(10);assert(g.useSkill('shield'));assert(g.absorbShield('test'));assert(!g.absorbShield('test'))
 })
-test('shield intercepts capture once and grants a short non-teleport grace',()=>{
+test('shield intercepts one mistake without counting a strike',()=>{
  const g=at(20);g.skill.energy=40;g.useSkill('shield')
- Object.assign(g.pursuit,{z:g.z-1,x:g.x,v:g.v,grace:0});g.chase(1/120,0)
- assert(!g.pursuit.caught&&g.skill.blocks===1&&g.pursuit.grace===2.5&&g.skill.active===null)
- Object.assign(g.pursuit,{z:g.z-1,x:g.x,v:g.v,grace:0});g.chase(1/120,0)
- assert(g.pursuit.caught)
+ g.mistake('collision');assert(!g.pursuit.caught&&g.skill.blocks===1&&g.pursuit.strikes===0)
+ for(let i=0;i<120;i++)g.chase(1/120,0)
+ g.mistake('collision');assert(g.pursuit.strikes===1&&!g.pursuit.caught)
+ for(let i=0;i<120;i++)g.chase(1/120,0)
+ g.mistake('collision');assert(g.pursuit.caught)
 })

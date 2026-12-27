@@ -49,7 +49,7 @@ test('random challenges use available real route opportunities; expired challeng
    if(g.challenge){kinds.add(g.challenge.kind);const c=g.challenge;const bank=g.bank;c.left=.001;g.challengeStep(.01);assert.equal(g.challenge,null);assert.equal(g.bank,bank);assert.equal(g.challengeResult.won,false)}
   }
  }
- assert.deepEqual([...kinds].sort(),['boost','chase','dodge'])
+ assert.deepEqual([...kinds].sort(),['boost','chase','dodge','stunt'])
  const g=new Ride(3101,'free');g.press('w');step(g,20);assert(!g.boostPads.length&&!g.challenge)
 })
 test('62-second actual demo visits boost lanes and rewards while surviving pursuit',async()=>{
@@ -57,6 +57,6 @@ test('62-second actual demo visits boost lanes and rewards while surviving pursu
  const drive=new Function('game',s.slice(s.indexOf('function playDemo()'),s.indexOf('function loop(now)'))+';return playDemo')(g)
  let peak=0
  for(let i=0;i<7440;i++){drive();g.step(1/120);peak=Math.max(g.v,peak)}
- console.log({distance:g.z,boosts:g.roadBoost.hits,challenges:g.challengeWins,peak:peak*3.6,avoided:g.avoided,hits:g.obstacleHits,stars:g.pursuit.stars})
+ console.log({distance:g.z,boosts:g.roadBoost.hits,challenges:g.challengeWins,peak:peak*3.6,avoided:g.avoided,hits:g.obstacleHits,strikes:g.pursuit.strikes})
  assert(g.roadBoost.hits>=6&&g.challengeWins>=2&&g.avoided>=8&&!g.pursuit.caught&&g.obstacleHits<2&&peak>28)
 })

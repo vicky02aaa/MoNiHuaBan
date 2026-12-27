@@ -2,18 +2,22 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Ride} from '../src/ride.js'
 const run=(g,n)=>{for(let i=0;i<n*120;i++)g.step(1/120)}
-test('instant pursuit, controls and monotonic progression',()=>{
- const g=new Ride(3101,'escape');assert(g.started&&g.pursuit.stars===1&&g.v>0)
+test('instant pursuit without stars, safe time and pause never cause capture',()=>{
+ const g=new Ride(3101,'escape');assert(g.started&&g.pursuit.strikes===0&&g.v>0)
  g.press('w');run(g,2);assert(g.z>10&&!g.pursuit.caught)
  const time=g.pursuit.time;g.pause();run(g,2);assert.equal(g.pursuit.time,time)
- for(const [seconds,stars] of [[45,2],[90,3],[150,4],[240,5]]){
-  g.pursuit.time=seconds;g.chase(1/120,0);assert.equal(g.pursuit.stars,stars)
- }
+ g.paused=false;g.pursuit.time=300;g.chase(1/120,0);assert.equal(g.pursuit.wings.length,0)
+ assert(!('stars' in g.pursuit))
 })
-test('slowing down loses the lead, capture freezes until reset',()=>{
- const g=new Ride(7,'escape');g.press('s');run(g,16)
- assert(g.pursuit.caught);let z=g.z;run(g,3);assert.equal(g.z,z)
- g.press('backspace');assert(g.started&&!g.pursuit.caught&&g.pursuit.stars===1)
+test('two distinct mistakes capture, a clean recovery clears warning; braking is safe',()=>{
+ const g=new Ride(7,'escape');g.press('s');run(g,16);assert(!g.pursuit.caught)
+ g.mistake('barrier');assert.equal(g.pursuit.strikes,1)
+ assert(!g.mistake('same impact'));assert(!g.pursuit.caught)
+ for(let i=0;i<120;i++)g.chase(1/120,0)
+ g.mistake('train');assert(g.pursuit.caught);let z=g.z;run(g,3);assert.equal(g.z,z)
+ g.press('backspace');assert(g.started&&!g.pursuit.caught&&g.pursuit.strikes===0)
+ g.mistake('barrier');for(let i=0;i<1000;i++)g.chase(1/120,0)
+ assert.equal(g.pursuit.strikes,0);g.mistake('new barrier');assert(!g.pursuit.caught)
  g.press('m');assert.equal(g.mode,'free');assert(!g.started&&!g.pursuit)
  g.press('m');assert.equal(g.mode,'escape');assert(g.started)
 })

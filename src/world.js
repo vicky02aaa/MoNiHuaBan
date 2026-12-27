@@ -1,4 +1,4 @@
-import {clamp,blockSize,mixSeed,metroRoof,metro,metroLaunchZones} from './ride.js'
+import {clamp,blockSize,mixSeed,metroRoof,metro,metroLaunchZones,localTrain} from './ride.js'
 // World coordinates use negative Z for downhill travel. Static geometry is baked into street blocks.
 export function buildWorld(T,scene){
  let seed=137
@@ -335,9 +335,10 @@ export function buildWorld(T,scene){
   const model=target;target=saved
   return model
  }
- const trains=[0xff6435,0x28d9dc].flatMap((stripe,line)=>{
+ const trains=[0xff6435,0x28d9dc,0x60b785].flatMap((stripe,line)=>{
   const car=prefab(()=>{
-   box(0,-.51,0,3.22,2.96,11.23,0xdce9ee)
+   box(0,-.23,0,3.22,2.4,11.23,0xdce9ee)
+   box(0,-1.5,0,2.74,.22,10.9,0x43576b)
    for(const side of [-1,1])box(side*1.48,1.031,0,.105,.013,11.23,stripe)
    box(0,1,0,3.09,.04,11.26,0xabc6d6)
    box(0,.08,0,3.24,.12,11.29,stripe)
@@ -346,7 +347,7 @@ export function buildWorld(T,scene){
    for(const side of [-1,1]){
     for(let j=-4;j<=4;j++){
      box(1.63*side,.48,j*1.19,.026,.59,.97,j%3?0xffecb6:0x7cdeee)
-     if(j%3===0)box(1.65*side,-1,j*1.19,.03,1.95,.056,0x43536a)
+     if(j%3===0)box(1.65*side,-.47,j*1.19,.03,1.88,.056,0x43536a)
     }
     for(const end of [-1,1]){
      box(side*1.18,.44,end*5.64,.51,.12,.07,0xfffddb)
@@ -362,16 +363,17 @@ export function buildWorld(T,scene){
     for(const side of [-1,1])box(side*1.22,.06,end*5.69,.28,.17,.065,0xfff6cc,0,true)
    }
    for(const side of [-1,1])for(const z of [-4.1,-2.9,2.9,4.1]){
-    oval(side*1.28,-1.89,z,.35,.41,.43,0x1d2f41)
+    oval(side*1.44,-1.69,z,.36,.58,.58,0x1d2f41)
+    oval(side*1.6,-1.69,z,.052,.28,.28,0x99b1c0)
    }
    for(let k=-4;k<=4;k++)box(0,1.025,k*1.16,2.98,.012,.052,0x708da4)
   })
-  const pad=line?null:prefab(()=>{
+  const pad=line===1?null:prefab(()=>{
    box(0,1.05,0,1.62,.018,3.4,0x173e5a)
    for(const side of [-1,1])box(side*.77,1.064,0,.075,.014,3.4,0x58fcfa,0,0,0,false,true)
    for(const z of [-1.1,0,1.1])for(const side of [-1,1])box(side*.29,1.064,z,.12,.015,.8,0xffefbb,0,side*.67,0,false,true)
   })
-  return Array.from({length:line?5:3},()=>{const o=car.clone();o.name=(line?'Express':'Metro')+' carriage';if(pad){const q=pad.clone();q.name='moving roof boost';o.add(q)}scene.add(o);return o})
+  return Array.from({length:line===1?5:line===2?2:3},()=>{const o=car.clone();o.name=(line===1?'Express':line===2?'Local':'Metro')+' carriage';if(pad){const q=pad.clone();q.name='moving roof boost';o.add(q)}scene.add(o);return o})
  })
  const shark=prefab(()=>{
   oval(0,0,0,7.8,1.64,2.24,0x215780)
@@ -404,13 +406,13 @@ export function buildWorld(T,scene){
    o.position.set(f.x,y(s)+dy,f.z)
    o.rotation.set(Math.atan((y(s+4)-y(s-4))/8),-f.angle-Math.atan((x(s+4)-x(s-4))/8),0,'YXZ')
   }
-  const tail=game.train()
+  const consists=game.trainConsists()
   trains.forEach((o,i)=>{
-   const express=i>=3
-   const s=express?b+1070+(((time-(game.expressAt??time))*23)%200)+(i-3)*11.35:(tail??0)+metro.first+i*metro.spacing
-   o.visible=express?u>970&&s>b+1123&&s<b+1236:tail!==null
-   if(o.visible)locate(o,s,express?9:metro.x,express?3.78:metroRoof-1.02)
-   if(!express){const pad=o.getObjectByName('moving roof boost');if(pad)pad.visible=game.mode==='escape'&&!((game.metroBoostLap===Math.floor(z/1280))&&game.metroBoostUsed.has(i))}
+   const express=i>=3&&i<8,local=i>=8,c=consists[local?1:0],j=local?i-8:i
+   const s=express?b+1070+(((time-(game.expressAt??time))*23)%200)+(i-3)*11.35:(c?.tail??0)+metro.first+j*metro.spacing
+   o.visible=express?u>970&&s>b+1123&&s<b+1236:!!c
+   if(o.visible)locate(o,s,express?9:c.x,express?3.78:metroRoof-1.02)
+   if(!express){const pad=o.getObjectByName('moving roof boost');if(pad)pad.visible=game.mode==='escape'&&!((game.metroBoostLap===Math.floor(z/1280))&&game.metroBoostUsed.has(local?j+3:j))}
   })
   shoals.forEach((o,i)=>{
    o.visible=u>=830&&u<1130
@@ -447,7 +449,7 @@ export function buildWorld(T,scene){
    root.visible=true
    const swing=Math.sin(time*stride*4.7+i)*(i%4===0?0:.48)
    root.position.set(route.center(s)+side*(side>0?5.14:5.08-.29*Math.exp(-Math.pow((s-20*Math.round(s/20))/.97,2))),route.road(s)+.16+.04*Math.abs(swing),-s)
-   if(metro)root.position.set(route.center(s)+route.fork(s)-(s%1280>=856&&s%1280<880?5.18:5.34),route.height(s,true)+.03,-s)
+   if(metro)root.position.set(route.center(s)+route.fork(s)-(s%1280>=856&&s%1280<880?5.18:5.34)-(route.pavement(s).branch-5.1),route.height(s,true)+.03,-s)
     root.position.y+=.033*Math.abs(swing)*2
    const frame=route.map(s,root.position.x)
    root.position.x=frame.x;root.position.z=frame.z
@@ -1062,43 +1064,48 @@ export function buildWorld(T,scene){
     path(side*3.5,6.63,z,.085,.055,2.04,ivory)
    }
   }else{
-   path(0,-.45,z,10.2,.89,2.01,inside?0x536886:0x455b71)
+   const extra=inside?route.pavement(z).branch-5.1:0
+   path(0,-.45,z,10.2+extra*2,.89,2.04,inside?0x536886:0x455b71)
    if(inside){
     const shop=u<880
-    path(0,7.36,z,16,.46,2.04,navy)
-    if(u%10===0)path(0,6.97,z,15,.39,.52,0x586886)
+    path(0,7.36,z,16+extra*2,.46,2.04,navy)
+    if(u%10===0)path(0,6.97,z,15+extra*2,.39,.52,0x586886)
     for(const r of [-1,1]){
-     path(r*6.15,-.23,z,2.2,.48,2.02,0x8e9aab)
-     path(r*7.25,3.5,z,.21,7.4,2.03,0x28425a)
+     path(r*(6.15+extra),-.23,z,2.2,.48,2.02,0x8e9aab)
+     path(r*(7.25+extra),3.5,z,.21,7.4,2.03,0x28425a)
      path(r*3.4,6.69,z,.33,.095,1.94,ivory,0,true)
-     path(r*4.87,.018,z,.13,.028,2,gold)
+     path(r*(4.87+extra),.018,z,.13,.028,2,gold)
      if(u%8===0){
-      path(r*6.94,3.42,z,.43,6.9,.49,0xe6ceaa)
+      path(r*(6.94+extra),3.42,z,.43,6.9,.49,0xe6ceaa)
       const id=(u/8+(r+1))%4
-      board(r*6.79,4.17,6.4,1.22,shop?['潮風マート','ラムネ','珈琲店','鮨 みなと'][id]:'潮見   M 07',shop?['#03906e','#c84268','#b35833','#4649ae'][id]:'#007689',-r*1.57)
+      board(r*(6.79+extra),4.17,6.4,1.22,shop?['潮風マート','ラムネ','珈琲店','鮨 みなと'][id]:'潮見   M 07',shop?['#03906e','#c84268','#b35833','#4649ae'][id]:'#007689',-r*1.57)
       for(let j=-2;j<=2;j++){
-       path(r*7.04,1.82,z+j*1.32,.18,2.94,1.25,shop?0xffce8a:0x497290)
-       path(r*6.89,1.37,z+j*1.32,.19,.17,1.32,navy)
+       path(r*(7.04+extra),1.82,z+j*1.32,.18,2.94,1.25,shop?0xffce8a:0x497290)
+       path(r*(6.89+extra),1.37,z+j*1.32,.19,.17,1.32,navy)
       }
       if((r===-1||shop)&&!(r===-1&&u>=856&&u<880)){
-       path(r*6.27,1.18,z,1,2.35,1.28,shop?0xf25344:0x30afbf)
-       for(let j=-2;j<=2;j++)path(r*5.75,1.65+j*.22,z,.056,.154,1.07,j===-2?navy:ivory)
+       path(r*(6.27+extra),1.18,z,1,2.35,1.28,shop?0xf25344:0x30afbf)
+       for(let j=-2;j<=2;j++)path(r*(5.75+extra),1.65+j*.22,z,.056,.154,1.07,j===-2?navy:ivory)
       }
      }
     }
     if(u===848||u===880||u===936)board(0,5.89,6.1,1.02,u===848?'↓  地下鉄   M07':u===880?'2   湾岸線  →':'↑  海底回廊','#13345a')
     if(u>=856&&u<880){
      // Recessed escalator beside the stairs.
-     for(let j=0;j<5;j++)path(-6.22,.06+(880-u-j*.4)*.131,z-.8+j*.4,1.52,.22,.4,0xa5b6c1)
-     for(const x of [-7,-5.46])path(x,1+(880-u)*.131,z,.087,.12,2.04,navy,.0)
+     for(let j=0;j<5;j++)path(-6.22-extra,.06+(880-u-j*.4)*.131,z-.8+j*.4,1.52,.22,.4,0xa5b6c1)
+     for(const x of [-7,-5.46])path(x-extra,1+(880-u)*.131,z,.087,.12,2.04,navy,.0)
     }
-    if(u>=866&&u<886){
-     for(let k=0;k<5;k++){
-      const s=z+k*.4-.8
-      box(center(s)-2.65,road(s)-.065,s,1.98,.21,.4,0x8d9faa)
-     }
-     path(-3.77,.035,z,.1,.075,2,0x336677)
-     path(-3.77,.085,z,.12,.04,2,cyan)
+    if(u>=854&&u<956){
+     // Both tracks are a contrasting, continuous bed with visible sleepers and rails.
+     path(-4.6,.009,z,3.64,.018,2.04,0x29394d)
+     for(const x of [-5.6,-3.6])path(x,.046,z,.09,.07,2.04,0x99a9b8)
+     if(u%4===0)path(-4.6,.026,z,2.4,.045,.22,0x435267)
+    }
+    if(u>=880&&u<946){
+     parkSurface=route.park
+     for(let i=0;i<9;i++)shape(bankStrip,-8.85+(i+.5)*.2,.023,z,.201,1,2.04,i===0||i===8?gold:0x627a78,0,0,0,true)
+     parkSurface=null
+     if(u===882||u===906)board(-7.75,4.75,2.5,.6,'↑  登车坡道','#356e60')
     }
     if(!shop){
      path(1.14,.014,z,.16,.024,2,gold)
