@@ -1,4 +1,5 @@
 export const blockSize=80
+export const metroRoof=3.05
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 // Separate board rotation from the legs' full jump envelope.
 export function flipProgress(t){
@@ -282,9 +283,12 @@ export const pickupSpecs=Object.freeze({
  magnet:{name:'潮汐磁力',color:0xe39aff,duration:7,desc:'扩大普通拾取范围'},
  wind:{name:'风驰',color:0x7ec9ff,duration:5,desc:'渐进加速'},
  score:{name:'金色节拍',color:0xffe078,duration:8,desc:'成功特技分 ×2'},
- prism:{name:'高空琉璃',color:0xff83ae,duration:0,desc:'+40 能量 / +700 分'}
+ prism:{name:'高空琉璃',color:0xff83ae,duration:0,desc:'+40 能量 / +700 分'},
+ spring:{name:'跃障辅助',color:0x8df6a4,duration:14,desc:'自动上跳一次'},
+ duck:{name:'低姿辅助',color:0xffbb73,duration:14,desc:'自动下蹲一次'},
+ guard:{name:'缓冲芯片',color:0x93baff,duration:14,desc:'抵消一次路障擦碰'}
 })
-const pickupKinds=['energy','cooldown','magnet','wind','score']
+const pickupKinds=['energy','cooldown','magnet','wind','score','spring','duck','guard']
 export function makePickups(route,block){
  const base=160*block,seed=mixSeed(route.seed,block+817),out=[]
  const make=(kind,z,x,y=.92,coast=false,risk=false)=>({id:block*12+out.length,kind,z,x,y,coast,risk,collected:false})
@@ -369,6 +373,18 @@ export function makeBoostPads(route,block){
  }
  return out.sort((a,b)=>a.z-b.z)
 }
+// Fixed marine action sequences repeat with the route, independently of the main road.
+export function marineCourse(block){
+ const base=block*160,lap=Math.floor(base/1280)*1280,u=base%1280
+ const o=(kind,z,i)=>({id:1000000000+block*8+i,kind,z:lap+z,coast:true,x:0,baseX:0,w:1.15,h:kind==='duck'?1.42:.45,bottom:kind==='duck'?1.12:0,depth:.18,phase:0,hit:false,resolved:false,near:false})
+ const p=(kind,z,i,x=0)=>({id:1000000000+block*8+i,kind,z:lap+z,x,y:.92,coast:true,risk:false,collected:false})
+ const b=(z,i,x=0)=>({id:1000000000+block*8+i,z:lap+z,x,len:5.6,w:1.07,coast:true,used:false})
+ return u===800?{gates:[],items:[p('guard',942,0,-.5)],pads:[b(892,0,-.85),b(945,1,-.85)]}:u===960?{
+ gates:[o('jump',974,0),o('duck',1004,1),o('jump',1046,2),o('duck',1106,3)],
+ items:[p('spring',964,0),p('duck',989,1),p('energy',1028,2),p('spring',1037,3),p('duck',1094,4)],
+ pads:[b(981,0,0),b(1014,1,0),b(1060,2,0),b(1080,3,0)]
+ }:{gates:[],items:[],pads:[]}
+}
 export const challengeSpecs=Object.freeze({
  boost:{name:'疾驰接力',goal:2,duration:10,reward:450},
  dodge:{name:'极限闪避',goal:2,duration:12,reward:500},
@@ -447,7 +463,7 @@ export class Ride{
  pickupStream(){
   if(this.mode!=='escape')return
   this.pickupBlock=Math.max(this.pickupBlock,Math.max(0,Math.floor((this.z-35)/160)))
-  while(this.pickupBlock*160<=this.z+165)this.pickups.push(...makePickups(this.route,this.pickupBlock++))
+  while(this.pickupBlock*160<=this.z+165){const block=this.pickupBlock++;this.pickups.push(...makePickups(this.route,block),...marineCourse(block).items)}
   this.pickups=this.pickups.filter(p=>p.z>=this.z-35)
  }
  pickupOccluded(p){
@@ -493,13 +509,13 @@ export class Ride{
    for(const key of Object.keys(s.cooldown))if(s.active!==key&&s.cooldown[key]>0){s.cooldown[key]=Math.max(0,s.cooldown[key]-4);changed=true}
    if(!changed)energy(12)
   }
-  if(spec.duration)it.buff[k]=Math.max(it.buff[k],spec.duration)
+  if(spec.duration)it.buff[k]=Math.max(it.buff[k]||0,spec.duration)
   this.say(k==='prism'&&it.riskChain===2?'琉璃双连 · +350':spec.name,'PICKUP',.8);return true
  }
  boostStream(){
   if(this.mode!=='escape')return
   this.boostBlock=Math.max(this.boostBlock,Math.max(0,Math.floor((this.z-35)/160)))
-  while(this.boostBlock*160<=this.z+165)this.boostPads.push(...makeBoostPads(this.route,this.boostBlock++))
+  while(this.boostBlock*160<=this.z+165){const block=this.boostBlock++;this.boostPads.push(...makeBoostPads(this.route,block),...marineCourse(block).pads)}
   this.boostPads=this.boostPads.filter(p=>p.z+p.len>=this.z-35)
  }
  activateBoost(p){
@@ -515,9 +531,9 @@ export class Ride{
   b.left=Math.max(0,b.left-dt);b.fx=Math.max(0,b.fx-dt);b.chainTime=Math.max(0,b.chainTime-dt);if(!b.chainTime)b.chain=0
   if(this.mode!=='escape')return
   this.boostStream()
-  if(this.keys.has('s')||this.coast||before.coast||this.air||before.air||this.grind||before.grind||this.loop!=null||before.loop!=null||this.y>.22||before.y>.22)return
+  if(this.keys.has('s')||this.coast!==before.coast||this.air||before.air||this.grind||before.grind||this.loop!=null||before.loop!=null||this.y>.22||before.y>.22)return
   for(const p of this.boostPads){
-   if(p.used||this.z<p.z||before.z>p.z+p.len)continue
+   if(p.used||!!p.coast!==this.coast||this.z<p.z||before.z>p.z+p.len)continue
    const span=this.z-before.z,a=span>1e-8?clamp((p.z-before.z)/span,0,1):0,c=span>1e-8?clamp((p.z+p.len-before.z)/span,0,1):1
    const from=before.x+(this.x-before.x)*a,to=before.x+(this.x-before.x)*c
    if(Math.min(from,to)<=p.x+p.w&&Math.max(from,to)>=p.x-p.w)this.activateBoost(p)
@@ -548,12 +564,12 @@ export class Ride{
  obstacleStream(){
   if(!this.pursuit&&this.mode!=='escape')return
   while(this.obstacleBlock*160<=this.z+195){
-   this.obstacles.push(...makeObstacles(this.route,this.obstacleBlock++))
+   const block=this.obstacleBlock++;this.obstacles.push(...makeObstacles(this.route,block),...marineCourse(block).gates);this.obstacles.sort((a,b)=>a.z-b.z)
   }
   this.obstacles=this.obstacles.filter(o=>o.z>=this.z-35)
  }
  nextObstacle(range=41){
-  return this.mode==='escape'&&!this.coast?this.obstacles.find(o=>!o.hit&&!o.resolved&&o.z+o.depth+.38>=this.z&&o.z-this.z<range):null
+  return this.mode==='escape'?this.obstacles.find(o=>!!o.coast===this.coast&&!o.hit&&!o.resolved&&o.z+o.depth+.38>=this.z&&o.z-this.z<range):null
  }
  obstacleStep(dt,before){
   if(this.mode!=='escape')return
@@ -563,8 +579,9 @@ export class Ride{
    if(o.kind==='side')o.x=o.baseX+(o.motion??.65)*Math.sin(this.time*(o.variant==='tram'?1.05:1.75)+o.phase)
    if(o.hit||o.resolved)continue
    if(this.loop!=null){if(this.z>o.z+o.depth+.38)o.resolved=true;continue}
-   const oldSide=before.x+(before.coast?this.route.fork(before.z):0),side=this.x+(this.coast?this.route.fork(this.z):0)
-   const oldY=before.y+this.route.height(before.z,before.coast)-this.route.height(before.z,false),newY=this.y+this.route.height(this.z,this.coast)-this.route.height(this.z,false)
+   if(o.coast&&(!before.coast||!this.coast)){if(this.z>o.z+o.depth+.39)o.resolved=true;continue}
+   const oldSide=before.x+(!o.coast&&before.coast?this.route.fork(before.z):0),side=this.x+(!o.coast&&this.coast?this.route.fork(this.z):0)
+   const oldY=before.y+this.route.height(before.z,before.coast)-this.route.height(before.z,!!o.coast),newY=this.y+this.route.height(this.z,this.coast)-this.route.height(this.z,!!o.coast)
    const near=o.z-o.depth-.39,far=o.z+o.depth+.39
    if(this.z>=near&&before.z<=far){
     const span=this.z-before.z
@@ -577,7 +594,8 @@ export class Ride{
      if(Math.abs(x-probe.x)<o.w+.5)o.near=true
      if(obstacleOverlap(probe,x,y,obstacleHeight(duck))){
       o.hit=o.resolved=true
-      if(this.absorbShield('路障')){this.scrape=.12;this.protected=Math.max(this.protected,.45)}
+      if(this.items.buff.guard>0){this.items.buff.guard=0;this.say('缓冲芯片 · 抵消碰撞','PICKUP',.8);this.protected=Math.max(this.protected,.45)}
+      else if(this.absorbShield('路障')){this.scrape=.12;this.protected=Math.max(this.protected,.45)}
       else{
        this.obstacleHits++;this.v*=.62;this.scrape=.46;this.protected=Math.max(this.protected,.45)
        if(this.pursuit)this.pursuit.pending=1.25
@@ -589,7 +607,7 @@ export class Ride{
    }
    if(!o.resolved&&this.z>far){
     o.resolved=true
-    if(before.coast&&this.coast&&!o.near)continue
+    if(!o.coast&&before.coast&&this.coast&&!o.near)continue
     this.avoided++
     this.award(o.kind==='jump'&&o.near?'跃过围挡':o.kind==='duck'&&o.near?'低姿穿越':o.variant==='tram'?'电车穿越':o.variant==='van'?'封路突破':'侧向闪避',o.variant?320:220,'Clean',false,'dodge')
     if(this.pursuit)this.pursuit.evade=Math.max(this.pursuit.evade,.32)
@@ -601,7 +619,7 @@ export class Ride{
    const id=this.nextVehicle++,dir=id%2?-1:1
    const kind=['taxi','sedan','van','bus','bike','sedan'][id%6]
    const speed=kind==='bike'?5:kind==='bus'?9:dir===1?10:12
-   if(this.spawnAt>this.z+8&&!this.obstacles.some(o=>Math.abs(o.z-this.spawnAt)<8)&&!this.cars.some(c=>c.x*dir>0&&Math.abs(c.z-this.spawnAt)<9))this.traffic.push({id,dir,kind,z:this.spawnAt,x:dir*2.27,speed,v:speed,len:kind==='bus'?3.25:kind==='bike'?.88:1.91,width:kind==='bike'?.34:.88})
+   if(this.spawnAt>this.z+8&&!this.obstacles.some(o=>!o.coast&&Math.abs(o.z-this.spawnAt)<8)&&!this.cars.some(c=>c.x*dir>0&&Math.abs(c.z-this.spawnAt)<9))this.traffic.push({id,dir,kind,z:this.spawnAt,x:dir*2.27,speed,v:speed,len:kind==='bus'?3.25:kind==='bike'?.88:1.91,width:kind==='bike'?.34:.88})
    this.spawnAt+=43+mixSeed(this.route.seed,id)%31
   }
   for(let i=this.traffic.length-1;i>=0;i--){
@@ -727,7 +745,7 @@ export class Ride{
  train(){
   const u=this.z%period
   if(u<800||u>=1000)return null
-  return this.z-u+881+((this.time-(this.arrival??this.time))*6.2)%80
+  return this.z-u+881+Math.min(45,Math.max(0,this.time-(this.arrival??this.time))*6.2)
  }
  canStroke(){return !this.keys.has("c")&&this.balanceTime<.15&&!this.air&&!this.grind&&!this.slide&&!this.lift&&!this.keys.has('s')}
  beginStroke(){
@@ -841,6 +859,12 @@ export class Ride{
    const car=this.cars.find(c=>c.z-this.z>=Math.max(5,2.1+this.v*.23)&&c.z-this.z<10&&Math.abs(c.x-this.x)<1)
    if(car){
     this.carJump=car;this.launch('jump',Math.max(7.3,1.68*this.v/(car.z-this.z-2.1)+7*(car.z-this.z-2.1)/this.v));this.say('车尾借力','POP',.46);return
+   }
+  }
+  if(k===' '&&!this.air&&this.coast&&this.onCarriage==null&&this.x>.35&&this.x<1.5){
+   const tail=this.train()
+   if(tail!=null&&this.z>=tail-12&&this.z<tail+30&&u<950){
+    this.launch('jump',10.15);this.say('登列车 · 腾跃','POP',.6);return
    }
   }
   if(k===' '&&!this.air){const load=this.charge;this.launch('jump',4.65+2.83*load);this.lift=.175*(1-.6*load)}
@@ -958,7 +982,7 @@ export class Ride{
  }
  patrolClear(u,z,x){
   if(u.coast)return true
-  if(this.obstacles.some(o=>!o.hit&&Math.abs(o.z-z)<o.depth+.94&&obstacleOverlap(o,x,0,1.9,.48)))return false
+  if(this.obstacles.some(o=>!o.coast&&!o.hit&&Math.abs(o.z-z)<o.depth+.94&&obstacleOverlap(o,x,0,1.9,.48)))return false
   if(this.cars.some(c=>Math.abs(c.z-z)<2.86&&Math.abs(c.x-x)<1.45))return false
   return !this.traffic.some(c=>Math.abs(c.z-z)<c.len+.94&&Math.abs(c.x-x)<c.width+.49)
  }
@@ -1025,7 +1049,16 @@ export class Ride{
   const grade=(this.route.height(old-1,this.coast)-this.route.height(old+1,this.coast))*.5
   // C compresses the legs. A downward transition can do work only during compression.
   const freeRoll=!this.air&&!this.grind&&!input('s')&&!this.slide
-  const pressing=freeRoll&&input('c')
+  const actionGate=this.nextObstacle(Math.max(10,this.v*.48+1.4)),buff=this.items.buff
+  if(this.autoDuckId!=null&&(!actionGate||actionGate.id!==this.autoDuckId||!freeRoll))this.autoDuckId=null
+  if(freeRoll&&actionGate&&Math.abs(this.x-actionGate.x)<actionGate.w+.15&&actionGate.z>this.z){
+   if(actionGate.kind==='jump'&&buff.spring>0&&!input('c')&&actionGate.z-this.z<this.v*.38+1.2){
+    buff.spring=0;this.launch('jump',5.8);this.say('跃障辅助 · 已用','PICKUP',.55)
+   }else if(actionGate.kind==='duck'&&buff.duck>0&&!input('c')&&actionGate.z-this.z<Math.max(8,this.v*.44)){
+    buff.duck=0;this.autoDuckId=actionGate.id;this.say('低姿辅助 · 已用','PICKUP',.55)
+   }
+  }
+  const pressing=freeRoll&&(input('c')||this.autoDuckId!=null)
   this.duck=smooth(this.duck,this.mode==='escape'&&pressing?1:0,pressing?17:20)
   this.charge=pressing?Math.min(1,this.charge+dt/.46):0
   const previousLoad=this.compression
@@ -1185,12 +1218,12 @@ export class Ride{
   if(stationZ<860||stationZ>=980)this.arrival=null
   else this.arrival??=this.time
   const tail=this.train()
-  const alongside=this.coast&&tail!=null&&this.z>=tail-.4&&this.z<=tail+34.4&&stationZ<950
-  // A recessed track keeps the carriage roof within reach of a held ollie.
-  if(alongside&&this.y<.99&&this.x>1.13){
+  const alongside=this.coast&&tail!=null&&this.z>=tail-.4&&this.z<=tail+34.4&&stationZ<961
+  // Full-height carriage and roof share the same contact envelope.
+  if(alongside&&this.y<metroRoof-.035&&this.x>1.13){
    this.x=1.13;this.vx=Math.min(0,this.vx)
   }
-  const riding=alongside&&this.x>=1.34&&this.x<=4.7&&this.y>=.99
+  const riding=alongside&&this.x>=1.34&&this.x<=4.7&&this.y>=metroRoof-.035
   const carriage=riding?Math.min(2,Math.floor(Math.max(0,this.z-tail)/11.35)):null
   this.onCarriage=carriage
   if(this.coast&&stationZ>1194&&stationZ<1234){
@@ -1206,7 +1239,7 @@ export class Ride{
   if(fixture&&!supported&&!this.grind&&this.x>1.18&&this.x<3.92){
    this.x=this.x<2.55||stationZ>=1198?1.16:3.94;this.turn=this.vx=0
   }
-  const surfaceY=supported?fixture.h:riding?1.02:bank||(deck<=this.y+(!this.air?.12:.001)?deck:0)
+  const surfaceY=supported?fixture.h:riding?metroRoof:bank||(deck<=this.y+(!this.air?.12:.001)?deck:0)
   if(!this.air&&!this.grind&&supported&&this.portName!==fixture.name){
    if((fixture.name==='巴士车顶'||fixture.name==='货车车厢')&&this.z-this.lastPortAward>2){
     this.lastPortAward=this.z;this.award(fixture.name,340,'Clean')

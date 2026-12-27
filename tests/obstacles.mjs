@@ -37,7 +37,7 @@ test('seeded obstacle stream stays bounded, clear of fixtures, and continuous',(
  const g=new Ride(3101,'escape')
  for(let i=0;i<200;i++){
   g.z=i*160;g.obstacleStream()
-  assert(g.obstacles.length<10)
+  assert(g.obstacles.filter(o=>!o.coast).length<10);assert(g.obstacles.length<14)
   const all=makeObstacles(g.route,i)
   for(let j=1;j<all.length;j++)assert(all[j].z-all[j-1].z>=21)
   assert(g.obstacles.every(o=>o.z>=g.z-35))

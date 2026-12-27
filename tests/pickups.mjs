@@ -22,7 +22,7 @@ test('seeded pickups generate a bounded varied stream, separated from stationary
    }
    g.z=b*160;g.pickupStream();assert(g.pickups.length<=20&&g.pickups.every(p=>p.z>=g.z-35))
   }
-  assert(seen.size===6&&risk>150&&branch>0,{seed,risk,branch})
+  assert(seen.size===9&&risk>150&&branch>0,{seed,risk,branch})
  }
 })
 test('opening energy pickup by rolling past with keyboard; no repeated collection',()=>{

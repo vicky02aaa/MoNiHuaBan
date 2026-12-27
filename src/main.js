@@ -107,7 +107,7 @@ function playDemo(){
  if(game.mode==='escape'&&!game.skill.active){
   const s=game.skill,near=hazard&&hazard.z-game.z<22
   if(s.uses.dash===0&&s.energy>=50&&!near){game.press('f');game.release('f')}
-  else if(s.uses.dash>0&&s.energy>=40&&s.cooldown.shield<=0&&hazard&&hazard.kind==='duck'&&hazard.z-game.z<17){game.press('r');game.release('r')}
+  else if(s.uses.dash>0&&s.energy>=40&&s.cooldown.shield<=0&&hazard&&(hazard.kind==='duck'&&hazard.z-game.z<17||hazard.kind==='side'&&hazard.z-game.z<10&&Math.abs(game.x-hazard.x)<hazard.w+.6)){game.press('r');game.release('r')}
   else if(s.energy>=70&&s.cooldown.dash<=0&&!near){game.press('f');game.release('f')}
  }
 
@@ -116,13 +116,13 @@ function playDemo(){
   const error=target-game.x-game.vx*.13
   for(const [key,sign] of [['a',-1],['d',1]])if(sign*error>.12)game.press(key);else game.release(key)
   game.release('shift');game.release('k')
-  if(hazard.kind==='jump'&&gap<game.v*.38+1.2&&gap>0&&!game.air&&!game.grind&&!game.keys.has(' '))game.press(' ')
+  if(hazard.kind==='jump'&&gap<game.v*.38+1.2&&gap>0&&!game.air&&!game.grind){game.release(' ');game.press(' ')}
   if(hazard.kind!=='jump')game.release(' ')
   if(hazard.kind==='duck'&&gap<Math.max(9,game.v*.44))game.press('c');else game.release('c')
   return
  }
- if(game.mode==='escape'&&!game.coast&&!game.air&&!game.grind){
-  const pad=game.boostPads.find(p=>!p.used&&p.z-game.z<22&&p.z+p.len>game.z)
+ if(game.mode==='escape'&&!game.air&&!game.grind){
+  const pad=game.boostPads.find(p=>!p.used&&!!p.coast===game.coast&&p.z-game.z<22&&p.z+p.len>game.z)
   if(pad){
    game.release('c');game.release(' ');game.release('k');game.release('shift')
    const error=pad.x-game.x-game.vx*.13
@@ -183,11 +183,11 @@ function playDemo(){
   if(air&&action.type==='heel'&&action.t>.42){game.press('k');game.release('k')}
  }else if(game.z>=794&&game.z%1280>=794){
   const u=game.z%1280
-  if(u>915&&u<917&&game.onCarriage!=null&&!game.air){game.press(' ');game.release(' ');game.press('q');game.release('q')}
-  const goal=!game.coast&&u<830?3.6:u<884?-1.55:u<905?1.06:u<933?3.1:u<1043?-1.55:u<1110?2.8:u<1246?2.55:0
+  if(u>921&&u<923&&game.onCarriage!=null&&!game.air){game.press(' ');game.release(' ');game.press('q');game.release('q')}
+  const goal=!game.coast&&u<830?3.6:u<884?-1.55:u<905?1.06:u<940?3.1:u<1043?-1.55:u<1110?2.8:u<1246?2.55:0
   const delta=goal-game.x-game.vx*.11
   for(const [k,s] of [['a',-1],['d',1]])if(!game.grind&&s*delta>.11)game.press(k);else game.release(k)
-  for(const start of [858,880,899,932,977,1006,1039,1056,1090]){
+  for(const start of [858,880,899,977,1006,1039,1056,1090]){
    if(u>=start&&u<start+.6&&!game.air&&!game.keys.has(' '))game.press(' ')
    if(u>start+5&&u<start+6)game.release(' ')
   }

@@ -10,11 +10,11 @@ const T=await import(mod);URL.revokeObjectURL(mod);URL.revokeObjectURL(ref);`
 const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").textContent="无法启动，请使用支持 WebGL 2 的桌面浏览器并启用硬件加速。\\n"+e.message;console.error(e);window.captureError?.(String(e.stack))}').replaceAll('</script','<\\/script')
 const escapeHtml=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾速滑行.html',escapeHtml)
-write('dist/疾速滑行-v7.6-逃亡演示.html',escapeHtml.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v7.7-逃亡演示.html',escapeHtml.replace('<title>','<title>实时演示 · '))
 const html=escapeHtml.replace('无限逃亡','自由滑行')
-write('dist/疾速滑行-v7.6-自由滑行.html',html)
+write('dist/疾速滑行-v7.7-自由滑行.html',html)
 
-write('dist/疾速滑行-v7.6-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v7.7-实时演示.html',html.replace('<title>','<title>实时演示 · '))
 
 // Focused wall replay, driven by the regular 120 Hz game loop.
 const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
@@ -30,7 +30,7 @@ const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
   if(cue&&cue.delta<.04)for(const key of cue.key){game.press(key);game.release(key)}
  }
  function loop(now){`)
-write('dist/疾速滑行-v7.6-贴墙复测.html',wall)
+write('dist/疾速滑行-v7.7-贴墙复测.html',wall)
 
 // Deterministic late turn just beyond the lake turnoff, with normal controls.
 const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
@@ -51,7 +51,7 @@ const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
   }
  }
  function loop(now){`)
-write('dist/疾速滑行-v7.6-岔路复测.html',forkRun)
+write('dist/疾速滑行-v7.7-岔路复测.html',forkRun)
 
 // Reproducible rail session. Keep the release game and its records separate.
 const practice=html.replace('<title>','<title>动作练习 · ')
@@ -63,31 +63,35 @@ const practice=html.replace('<title>','<title>动作练习 · ')
  let best=0`)
  .replace("if(demo&&k==='backspace')","if(k==='backspace'){startPark();return}if(demo&&k==='backspace')")
  .replace('if(!window.renderTest&&!demo)try{localStorage.setItem(recordKey(),best)}catch{}','')
-write('dist/疾速滑行-v7.6-动作练习.html',practice)
+write('dist/疾速滑行-v7.7-动作练习.html',practice)
 
 // Station shown in the reported screenshot, with the normal game controls.
 const basin=practice.replace('动作练习 · ','540 米复测 · ')
  .replace('z:517,distance:517,v:19,x:1.45','z:540,distance:540,v:26/3.6,x:-.85,lean:-.25,turn:-.11')
  .replace('\n }\n startPark()', '\n  game.y=game.roof=game.route.park(game.z,game.x)\n }\n startPark()')
  .replace('侧壁右键回切   /   空格跨壁   /   空中左翻右抓   /   右线弧台接杆','W 出发   /   A D 变线   /   Backspace 回到 540 米')
-write('dist/疾速滑行-v7.6-540米复测.html',basin)
+write('dist/疾速滑行-v7.7-540米复测.html',basin)
 
 const ocean=practice.replace('动作练习 · ','海底都市 · ')
  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:798,distance:798,v:19,x:3,manualLine:true});game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)')
  .replace('侧壁右键回切   /   空格跨壁   /   空中左翻右抓   /   右线弧台接杆','W 出发   /   长按空格跃上右侧列车   /   下降时右键接杆')
-write('dist/疾速滑行-v7.6-海底直达.html',ocean)
+write('dist/疾速滑行-v7.7-海底直达.html',ocean)
+const marineEscape=ocean.replace('海底都市 · ','海底逃亡练习 · ').replace('自由滑行','无限逃亡')
+ .replace('new Ride(3101),{z:798,distance:798,v:19,x:3,manualLine:true}',"new Ride(3101,'escape'),{z:880,distance:880,v:18,x:-.85,coast:true,manualLine:true}")
+ .replace('game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)','game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z);game.pursuit.z=game.z-28;game.pursuit.grace=5;game.obstacleStream();game.pickupStream();game.boostStream()')
+write('dist/疾速滑行-v7.7-海底逃亡练习.html',marineEscape)
 
 const flow=practice.replace('动作练习 · ','动量练习 · ')
  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:550,distance:550,v:16,x:3,coast:true,idx:9,manualLine:true});game.y=game.roof=game.route.park(game.z,game.x)')
  .replace('侧壁右键回切   /   空格跨壁   /   空中左翻右抓   /   右线弧台接杆','W 出发   /   沿弧壁向下时按 C 压坡   /   按住 C 再按空格起跳')
-write('dist/疾速滑行-v7.6-动量练习.html',flow)
+write('dist/疾速滑行-v7.7-动量练习.html',flow)
 
 const street=practice.replace('动作练习 · ','街头练习 · ')
  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9','z:253,distance:253,v:15,x:-3.65,coast:false,idx:5')
  .replace('侧壁右键回切   /   空格跨壁   /   空中左翻右抓   /   右线弧台接杆','W 出发   /   右键上墙   /   空格蹬墙   /   Q 转板接 E 转板翻   /   空格收板')
-write('dist/疾速滑行-v7.6-街头练习.html',street)
+write('dist/疾速滑行-v7.7-街头练习.html',street)
 
 const port=practice.replace('动作练习 · ','海港练习 · ')
  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:1120,distance:1120,v:16,x:2.55,coast:true,idx:9,manualLine:true});game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)')
  .replace('侧壁右键回切   /   空格跨壁   /   空中左翻右抓   /   右线弧台接杆','W 出发   /   扶梯右键接滑线   /   线尾落上外机   /   左线水泥管')
-write('dist/疾速滑行-v7.6-海港练习.html',port)
+write('dist/疾速滑行-v7.7-海港练习.html',port)

@@ -1,4 +1,4 @@
-import {clamp,blockSize,mixSeed} from './ride.js'
+import {clamp,blockSize,mixSeed,metroRoof} from './ride.js'
 // World coordinates use negative Z for downhill travel. Static geometry is baked into street blocks.
 export function buildWorld(T,scene){
  let seed=137
@@ -353,9 +353,20 @@ export function buildWorld(T,scene){
      box(side*1.14,-1.56,end*5.64,.29,.16,.07,0xff4644)
     }
    }
+   // Full cab faces, running gear and coupling bellows are visible above the track.
+   for(const end of [-1,1]){
+    box(0,.48,end*5.635,2.56,.61,.075,0x18374b)
+    box(0,.53,end*5.68,1.92,.49,.028,0x8cbacb)
+    box(0,-.51,end*5.66,.86,1.35,.058,0x344e60)
+    box(0,-1.62,end*5.71,1.06,.2,.18,0x273544)
+    for(const side of [-1,1])box(side*1.22,.06,end*5.69,.28,.17,.065,0xfff6cc,0,true)
+   }
+   for(const side of [-1,1])for(const z of [-4.1,-2.9,2.9,4.1]){
+    oval(side*1.28,-1.89,z,.35,.41,.43,0x1d2f41)
+   }
    for(let k=-4;k<=4;k++)box(0,1.025,k*1.16,2.98,.012,.052,0x708da4)
   })
-  return Array.from({length:line?5:3},()=>{const o=car.clone();scene.add(o);return o})
+  return Array.from({length:line?5:3},()=>{const o=car.clone();o.name=(line?'Express':'Metro')+' carriage';scene.add(o);return o})
  })
  const shark=prefab(()=>{
   oval(0,0,0,7.8,1.64,2.24,0x215780)
@@ -392,16 +403,16 @@ export function buildWorld(T,scene){
   trains.forEach((o,i)=>{
    const express=i>=3
    const s=express?b+1070+(((time-(game.expressAt??time))*23)%200)+(i-3)*11.35:(tail??0)+5.67+i*11.35
-   o.visible=express?u>970&&s>b+1123&&s<b+1236:tail!==null&&s<b+956
-   if(o.visible)locate(o,s,express?9:3,express?3.78:0)
+   o.visible=express?u>970&&s>b+1123&&s<b+1236:tail!==null
+   if(o.visible)locate(o,s,express?9:3,express?3.78:metroRoof-1.02)
   })
   shoals.forEach((o,i)=>{
    o.visible=u>=830&&u<1130
    if(!o.visible)return
    const whale=i%5===0,phase=time*.46+i*2.3
    const s=b+976+i*13+(whale?22:0)+3*Math.cos(phase)
-   locate(o,s,Math.sin(phase)*(whale?4.7:6),whale?10.3+.42*Math.sin(phase*2):9.18+Math.cos(phase))
-   o.rotation.y+=Math.sin(phase)*1.48;o.rotation.z=.13*Math.sin(phase*3)
+   locate(o,s,whale?2.1*Math.sin(phase):(i%2?1:-1)*(10.2+1.0*Math.sin(phase)),whale?9.7+.55*Math.sin(phase*2):4.1+1.35*Math.cos(phase))
+   o.rotation.y+=(i%2?1:-1)*.72+Math.sin(phase)*.46;o.rotation.z=.13*Math.sin(phase*3)
   })
  }
  function animateCity(game){
@@ -846,8 +857,21 @@ export function buildWorld(T,scene){
  }
  const bankStrip=new T.PlaneGeometry(1,1,1,4).rotateX(-Math.PI/2)
  const bankCuts=[0,.2,.4,.6,.8,1,1.2,1.4,1.6,1.8,2,2.2,2.35,2.43,2.6,2.8,3,3.18,3.4,3.6]
- const domeGlass=new T.MeshBasicMaterial({color:0x4cefff,transparent:true,opacity:.09,depthWrite:false,side:T.DoubleSide})
+ const domeGlass=new T.MeshBasicMaterial({color:0x4cefff,transparent:true,opacity:.13,depthWrite:false,side:T.DoubleSide})
  const tide={value:0}
+ // Continuous water volume backdrop, independent of the solid glass ribs.
+ const oceanShell=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+ oceanShell.onBeforeCompile=shader=>{
+  shader.uniforms.tide=tide
+  shader.vertexShader='varying vec3 waterPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n waterPos=position;')
+  shader.fragmentShader='uniform float tide; varying vec3 waterPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec2 k=waterPos.xz*.28+vec2(waterPos.y*.19,0.);
+   float waves=sin(k.x*2.7+sin(k.y*2.2+tide*.35))+cos(k.y*3.3+sin(k.x*1.7-tide*.27));
+   float glint=pow(max(0.,1.-abs(waves)),6.);
+   diffuseColor.rgb*=.92+.22*glint;
+  `)
+ }
  domeGlass.onBeforeCompile=shader=>{
   shader.uniforms.tide=tide
   shader.vertexShader='varying vec3 shell;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n shell=position;')
@@ -855,7 +879,7 @@ export function buildWorld(T,scene){
    #include <color_fragment>
    vec2 uv=shell.xz+shell.y*0.7;
    float ripple=sin(uv.x*1.8+sin(uv.y*.7+tide))+cos(uv.y*1.4+sin(uv.x+tide*.56));
-   diffuseColor.a+=.16*pow(max(0.,1.-abs(ripple)),7.);
+   diffuseColor.a+=.11*pow(max(0.,1.-abs(ripple)),7.);
   `)
  }
  function harbor(z,route){
@@ -958,6 +982,16 @@ export function buildWorld(T,scene){
   if(u>=1122&&u<1246)harbor(z,route)
   if(u===804)board(5,6,7,1.24,'海底都市  ↗','#007575')
   if(tube){
+   // The pressure corridor gradually opens from the enclosed metro into a glass ocean vault.
+   const reveal=clamp((u-960)/18,0,1)*clamp((1120-u)/12,0,1)
+   if(u===960||u===978||u===1108||u===1118){
+    for(let j=-9;j<=9;j++){
+     const a=j*Math.PI/18
+     path(7.25*Math.sin(a),.3+7.25*Math.cos(a),z,1.45,.45,.8,navy,-a)
+     path(7.02*Math.sin(a),.3+7.02*Math.cos(a),z,1.3,.11,.22,0x54d7eb,-a,true)
+    }
+    if(u===960||u===1108)board(0,5.6,6.4,.76,u===960?'海底连廊  ·  PRESSURE LOCK':'海底出口  ·  ASCENT','#10384d')
+   }
    if(u%80===0){
     const panel=new T.PlaneGeometry(1,1,24,40),p=panel.attributes.position
     for(let i=0;i<p.count;i++){
@@ -965,6 +999,18 @@ export function buildWorld(T,scene){
      p.setXYZ(i,center(s)+7.24*Math.sin(a),road(s)+.3+7.24*Math.cos(a)-target.position.y,-s-target.position.z)
     }
     target.add(new T.Mesh(panel,domeGlass))
+    const water=new T.PlaneGeometry(1,1,56,80),q=water.attributes.position,colors=[]
+    for(let i=0;i<q.count;i++){
+     const a=q.getX(i)*Math.PI,s=z+39+80*q.getY(i),depth=Math.pow(Math.max(0,Math.cos(a)),.74)
+     q.setXYZ(i,center(s)+14*Math.sin(a),road(s)+.3+14*Math.cos(a)-target.position.y,-s-target.position.z)
+     const c=C(0x082c4c).lerp(C(0x4aaec3),depth)
+     const mottled=.82+.10*Math.sin(a*8+s*.19)+.065*Math.sin(s*.43+a*15)+.04*Math.sin(s*.93-a*26)
+     c.multiplyScalar(mottled)
+     c.lerp(C(0x82d9dc),Math.pow(Math.max(0,Math.sin(a*12+s*.13)),13)*depth*.18)
+     colors.push(c.r,c.g,c.b)
+    }
+    water.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    const sea=new T.Mesh(water,oceanShell);sea.name='Ocean water volume';target.add(sea)
    }
    parkSurface=route.park
    for(let j=-12;j<12;j++)shape(bankStrip,(j+.5)*.425,.028,z,.425,1,2,j===-12||j===11?cyan:j===3?gold:j%4===0?0x296384:0x245775,0,0,0,true)
@@ -973,7 +1019,12 @@ export function buildWorld(T,scene){
    // Two concentric vaults. The open space between ribs reveals the moving shoals.
    for(let j=-9;j<=9;j++){
     const a=j*Math.PI/18,s=Math.sin(a),c=Math.cos(a)
-    path(14*s,.3+14*c,z,2.55,.22,2.02,[0x043052,0x02416c,0x025383,0x076696,0x007eab,0x088fb3,0x0da8c3,0x15bfd4,0x40d3dc,0x73f9ee][9-Math.abs(j)],-a,true)
+    if(reveal<1)path(7.42*s,.3+7.42*c,z,1.4,.32,2.02,0x16394f,-a)
+    if(reveal===1&&u%8===0&&j%3===0){
+     const h=7+2*Math.cos(j*.31)
+     path(11.4*s,h,z,.15,2.7,1.35,0x4399ad,-a,true)
+     for(let k=0;k<3;k++)path(13.75*s,.3+13.75*c,z+.32*k,.08,.045,1.35,0x73c6ce,-a+.17*Math.sin(u*.21+k),true)
+    }
     if(u%12===0||u===960){
      path(7.3*s,.3+7.3*c,z,1.33,.31,.36,navy,-a)
      path(7.12*s,.3+7.12*c,z,1.3,.055,.085,cyan,-a,true)
@@ -988,9 +1039,20 @@ export function buildWorld(T,scene){
     }
    }
    for(const side of [-1,1]){
-    path(side*9,-.53,z,8,.66,2.02,0x076091)
-    path(side*7.23,1,z,.14,2.4,2.04,navy)
-    path(side*7.18,2.22,z,.16,.08,2.02,cyan)
+    path(side*9,-.53,z,8,.66,2.02,0x17475c)
+    path(side*13.2,5.2,z,.26,10.5,2.04,0x0a3855)
+    path(side*7.23,.42,z,.14,1.24,2.04,navy)
+    path(side*7.18,1.07,z,.16,.07,2.02,cyan)
+    if(u%8===0){
+     for(let i=0;i<3;i++){
+      shape(ball,side*(9.2+i*.95),-.17,z+i*.53,1.9,1.1+i*.34,2.05,0x25516a,0,.34*i,0)
+     }
+     for(let i=0;i<6;i++){
+      const y=.45+i*.64,x=side*(9.6+.25*Math.sin(i*.6))
+      path(x,y,z+.16*i,.11,.74,.16,0x2b807d,side*.12)
+      shape(ball,x+side*.38*Math.sin(i*2.1),y+.12,z+.16*i,.19,.97,.42,i%2?0x287f79:0x47a895,0,0,-side*.52*Math.cos(i))
+     }
+    }
     path(side*3.5,6.63,z,.085,.055,2.04,ivory)
    }
   }else{
@@ -1034,7 +1096,8 @@ export function buildWorld(T,scene){
     }
     if(!shop){
      path(1.14,.014,z,.16,.024,2,gold)
-     for(const x of [2,4])path(x,.015,z,.071,.035,2,0xabc3d1)
+     for(const x of [2,4])path(x,.037,z,.09,.07,2,0x7b93a8)
+     if(u%4===0)path(3,.026,z,2.4,.046,.22,0x243c54)
     }
    }else if(u>=1120&&u<1240){
     path(9,.46,z,4.4,.83,2.02,0x425678)
@@ -1666,8 +1729,8 @@ export function buildWorld(T,scene){
   scene.fog.color.set(0xf6dace).lerp(C(0xff916a),phase.dusk).lerp(C(0x283773),phase.night)
   scene.fog.density=.0062+.002*phase.night
   const u=g?.z%1280,depth=g?.coast?clamp(Math.min(u-946,1125-u)/18,0,1):0
-  scene.fog.color.lerp(C(0x148da5),depth)
-  scene.fog.density+=depth*.015
+  scene.fog.color.lerp(C(0x0c5571),depth)
+  scene.fog.density+=depth*.011
   night.value*=1-.63*depth;dusk.value*=1-depth
  }
  // Fade only the car intersecting the chase boom, never a whole fleet material.

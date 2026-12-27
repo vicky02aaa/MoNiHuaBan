@@ -99,9 +99,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    visible.add(o.id)
    let entry=challengeNodes.get(o.id)
    if(!entry){entry=buildGate(o);challengeNodes.set(o.id,entry)}
-   const {root,solid,collapsed}=entry,pt=g.route.map(o.z,g.route.center(o.z)+o.x)
-   root.position.set(pt.x,g.route.height(o.z,false),pt.z)
-   const slope=Math.atan2(g.route.height(o.z-1,false)-g.route.height(o.z+1,false),2)
+   const {root,solid,collapsed}=entry,pt=g.route.map(o.z,g.route.center(o.z)+(o.coast?g.route.fork(o.z):0)+o.x)
+   root.position.set(pt.x,g.route.height(o.z,!!o.coast),pt.z)
+   const slope=Math.atan2(g.route.height(o.z-1,!!o.coast)-g.route.height(o.z+1,!!o.coast),2)
    root.rotation.set(-slope,-pt.angle,0,'YXZ')
    solid.visible=!o.hit;collapsed.visible=o.hit
   }
@@ -131,6 +131,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    for(const x of [-.24,.24])itemMesh(jewel,itemGeo.bar,paleItem,x,.15).scale.set(.45,1.6,1.8)
   }else if(p.kind==='wind'){
    for(const x of [-.15,.15])itemMesh(jewel,itemGeo.arrow,mat,x,0).rotation.z=-Math.PI/2
+  }else if(p.kind==='spring'||p.kind==='duck'){
+   for(const x of [-.14,.14])itemMesh(jewel,itemGeo.arrow,mat,x,0).rotation.z=p.kind==='duck'?Math.PI:0
+   itemMesh(jewel,itemGeo.bar,paleItem,0,p.kind==='duck'?.25:-.25).scale.set(1.6,1,1)
+  }else if(p.kind==='guard'){
+   itemMesh(jewel,itemGeo.core,mat).scale.set(.95,1.25,.62)
+   itemMesh(jewel,itemGeo.bar,paleItem,0,0,.2);itemMesh(jewel,itemGeo.bar,paleItem,0,0,.205).rotation.z=Math.PI/2
   }else if(p.kind==='score'){
    for(let i=0;i<5;i++){const a=i*Math.PI*2/5;itemMesh(jewel,itemGeo.shard,mat,.22*Math.sin(a),.22*Math.cos(a)).rotation.z=-a}
    itemMesh(jewel,itemGeo.core,mat).scale.setScalar(.78)
@@ -172,10 +178,20 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  const padUsed=new T.MeshBasicMaterial({color:0x466978,side:T.DoubleSide}),padHit=new T.MeshBasicMaterial({color:0xffe2a2,side:T.DoubleSide})
  function boostMesh(p,route){
   const root=new T.Group();root.name='BoostPad:'+p.id;boostRoot.add(root)
-  const floor=(s,x,h)=>{const a=route.map(s,route.center(s)+p.x+x);return [a.x,route.height(s,false)+h,a.z]}
+  const floor=(s,x,h)=>{const a=route.map(s,route.center(s)+(p.coast?route.fork(s):0)+p.x+x);return [a.x,route.height(s,!!p.coast)+(p.coast?route.park(s,p.x+x):0)+h,a.z]}
   const create=(polygons,mat,h)=>{
    const pos=[]
-   for(const poly of polygons)for(let i=1;i<poly.length-1;i++)for(const v of [poly[0],poly[i],poly[i+1]])pos.push(...floor(p.z+v[0],v[1],h))
+   for(const poly of polygons)for(let i=1;i<poly.length-1;i++){
+    const a=poly[0],b=poly[i],c=poly[i+1]
+    // The marine banking profile is nonlinear across the lane. A single
+    // full-width triangle creates a floating chord and masks the skateboard.
+    const n=p.coast?Math.max(1,Math.ceil(Math.max(Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(b[0]-c[0],b[1]-c[1]),Math.hypot(c[0]-a[0],c[1]-a[1]))/.14)):1
+    const v=(u,w)=>{const s=a[0]+(b[0]-a[0])*u/n+(c[0]-a[0])*w/n,x=a[1]+(b[1]-a[1])*u/n+(c[1]-a[1])*w/n;return floor(p.z+s,x,h)}
+    for(let u=0;u<n;u++)for(let w=0;w<n-u;w++){
+     pos.push(...v(u,w),...v(u+1,w),...v(u,w+1))
+     if(u+w<n-1)pos.push(...v(u+1,w),...v(u+1,w+1),...v(u,w+1))
+    }
+   }
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.computeVertexNormals()
    const m=new T.Mesh(geo,mat);root.add(m);return m
   }
