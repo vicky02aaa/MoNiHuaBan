@@ -13,11 +13,12 @@ await page.addInitScript(()=>{
  const raf=window.requestAnimationFrame.bind(window)
  window.requestAnimationFrame=callback=>raf(function frame(t){if(window.qaFrozen)raf(frame);else callback(t)})
  const clear=CanvasRenderingContext2D.prototype.clearRect,fill=CanvasRenderingContext2D.prototype.fillText
- CanvasRenderingContext2D.prototype.clearRect=function(...args){if(this.canvas.id==='hud')window.menuTestText=[];return clear.apply(this,args)}
+ CanvasRenderingContext2D.prototype.clearRect=function(...args){if(this.canvas.id==='hud'){window.menuTestText=[];window.qaSeenDistance=false}return clear.apply(this,args)}
  CanvasRenderingContext2D.prototype.fillText=function(value,...args){
   if(this.canvas.id==='hud'){const t=String(value);window.menuTestText.push(t)
-   const target=window.qaTarget,meters=/^([0-9]+) m$/.exec(t)
-   if(target!==null&&(typeof target==='number'?meters&&Number(meters[1])>=target:new RegExp(target).test(t))){window.qaFrozen=true;window.qaTarget=null}
+   const target=window.qaTarget,meters=/^([0-9]+) m$/.exec(t),isProgress=meters&&!window.qaSeenDistance
+   if(meters)window.qaSeenDistance=true
+   if(target!==null&&(typeof target==='number'?isProgress&&Number(meters[1])>=target:new RegExp(target).test(t))){window.qaFrozen=true;window.qaTarget=null}
   }
   return fill.call(this,value,...args)
  }
