@@ -2,7 +2,7 @@
 
 # 疾速滑行 · 樱海来风
 
-**v8.3 · 障碍矩阵**
+**v8.4 · 难度进阶**
 
 从樱花坡顶一路疾驰，在都市、列车、海底隧道和海港间自由选路。
 无限下坡 × 极限逃亡 × 街头特技 · 原创日漫风格 3D 滑板游戏
@@ -11,7 +11,7 @@
 [![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?style=for-the-badge&color=DD7059)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
 [![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
 
-[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.3) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.4) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
 
 ![v8.2 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/menu.png)
 
@@ -64,7 +64,7 @@
 
 ## 下载与开发
 
-从 [v8.3 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.3) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
+从 [v8.4 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.4) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
 
 使用 Node.js 22：
 
@@ -75,6 +75,20 @@ node --experimental-test-isolation=none --test tests/*.mjs
 
 构建结果位于 `dist/疾速滑行.html`。项目内置 Three.js 及模型、材质；[MIT 许可证](https://github.com/vicky02aaa/MoNiHuaBan/blob/main/LICENSE) · [Three.js 许可](Resources/LICENSE) · [反馈问题](https://github.com/vicky02aaa/MoNiHuaBan/issues)。
 
+## v8.4 难度进阶
+
+进入极限逃亡后可自行选择三档难度，标准档继承 v8.3 的规则。
+
+| 难度 | 常规障碍上限 | 普通巡航上限 | 连续失误窗口 |
+| --- | --- | --- | --- |
+| 休闲 | 2，至少 46 m 间距 | 76 km/h | 5 秒 |
+| 进阶（原版） | 3，至少 30 m 间距 | 86 km/h | 8 秒 |
+| 极限 | 4，至少 30 m 间距 | 97 km/h | 12 秒 |
+
+速度按 m/s 设置，表格为四舍五入后的近似普通巡航上限，冲刺道具仍可达到更高速度。三档纪录独立保存，旧纪录保留在进阶档。固定开场教程、海底捷径及专项练习保留原版布局；地图无限延长，路线自由选择。两次连续失误才被捕，单纯距离接近不会结束游戏。
+
+![难度选择](media/v8.4/difficulty.png)
+
 ## v8.3 障碍矩阵
 
 - 12 种障碍造型、六种随机动作顺序；跳跃、下蹲和动态侧闪之间限制最小间距，保留外侧通路。
@@ -82,7 +96,7 @@ node --experimental-test-isolation=none --test tests/*.mjs
 - 新增双段墙面接续、按住接滑并转向完成空中换墙，离墙镜头平滑过渡。
 - 两个新专项练习支持自由重试，不会因失误被抓。
 
-[障碍矩阵练习](https://vicky02aaa.github.io/MoNiHuaBan/matrix.html) · [升降梁练习](https://vicky02aaa.github.io/MoNiHuaBan/lift.html) · [新版演示视频](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.3)
+[障碍矩阵练习](https://vicky02aaa.github.io/MoNiHuaBan/matrix.html) · [升降梁练习](https://vicky02aaa.github.io/MoNiHuaBan/lift.html) · [新版演示视频](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.4)
 
 ![障碍矩阵](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.3/matrix.png)
 
