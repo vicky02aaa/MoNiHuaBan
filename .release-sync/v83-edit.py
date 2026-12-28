@@ -205,3 +205,19 @@ s=s.replace('## v8.2 流畅接滑',"""## v8.3 障碍矩阵
 write('README.md',s)
 for n,entry in {'MEMORY.md':'v8.3 障碍矩阵：十二种设施、双墙接驳、两处专项练习，待远端验证。','决策点.md':'用户确认 v8.3–v9.0 分阶段开发；本阶段新增障碍矩阵、动态设施、转向接墙、保留无限地图与双键位。','事实.md':'v8.3 在 v8.2 基线重建；本地设备连接中断前 12 项新增专项通过，远端继续验收。','待办.md':'v8.3：完整回归、真实 Chromium、README、Pages、Release。'}.items():
  with (Path('MEMORY')/n).open('a',encoding='utf8') as f:f.write('\n2026-12-28 '+entry+'\n')
+
+patch('src/ride.js',[
+("""    const gate=!p.coast&&this.obstacles.find(o=>!o.hit&&Math.abs(p.z-o.z)<o.depth+.94&&obstacleOverlap(o,p.x,0,1.9,.48))
+    if(gate)p.x=gate.kind==='side'?-Math.sign(gate.baseX)*3.45:-3.45""","""    // Return on a collision-free road position, including moving vehicles and trains.
+    const width=p.coast?Math.max(1.3,this.route.pavement(Math.max(0,p.z)).branch-.65):3.5
+    const lanes=[clamp(-2,-width,width),clamp(2,-width,width),-width,width,0]
+    let found=false
+    for(let back=0;back<=36&&!found;back+=.5){
+     const z=this.z-18-back
+     for(const x of lanes)if(this.patrolClear(p,z,x)){p.z=z;p.x=x;found=true;break}
+    }
+    // If no location is clear yet, stay out of view until the next retry.
+    if(!found){p.respite=.5;return}
+    p.gap=p.nearest=this.z-p.z""")
+])
+write('README.md',read('README.md').replace('[v8.1 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.3)','[v8.3 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.3)'))
