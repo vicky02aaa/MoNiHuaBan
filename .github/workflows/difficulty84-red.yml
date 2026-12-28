@@ -1,0 +1,18 @@
+name: v8.4 difficulty red baseline
+on:
+  push:
+    branches: [release-sync-v84]
+    paths: ['.github/workflows/difficulty84-red.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          cp .release-sync/difficulty84.mjs tests/
+          node --test tests/difficulty84.mjs
