@@ -59,7 +59,9 @@ test('riding into either stair rail clears its post without auto grinding',()=>{
 test('rail layout repeats only on market branches',()=>{
  const {route}=alley()
  assert.equal(route.stairs(720).length,0)
- for(const z of [1920,4480,102400+1920]){
+ assert.equal(route.stairs(2000).length,0)
+ assert.equal(route.stairs(4560).length,0)
+ for(const z of [0,2560,102400]){
   assert.deepEqual(route.stairs(z+80).map(r=>r.z-z),[79,97])
  }
 })

@@ -1,6 +1,6 @@
 import {readActor} from './glb.js'
 import {buildWorld} from './world.js'
-import {clamp,absorb,flipProgress,obstacleParts,pickupSpecs,metro,metroRoof,expansionSpecs} from './ride.js'
+import {clamp,absorb,flipProgress,obstacleParts,pickupSpecs,metro,metroRoof,expansionSpecs,visualWeather,cameraCorridor} from './ride.js'
 export function view(T,canvas,actorData=globalThis.soraGLB){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
@@ -625,7 +625,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  const spray=new T.MeshBasicMaterial({color:0xc6f1ff,transparent:true,opacity:.74})
  const regionSparks=Object.fromEntries(Object.values(expansionSpecs).map(s=>[s.id,new T.MeshBasicMaterial({color:s.color,transparent:true,opacity:.87})]))
  const sparks=[]
- for(let i=0;i<22;i++)sparks.push(box(scene,i%2?0xffb426:0xffeda1,0,0,0,.029,.032,.19))
+ for(let i=0;i<28;i++)sparks.push(box(scene,i%2?0xffb426:0xffeda1,0,0,0,.029,.032,.19))
  const marks=[]
  for(let i=0;i<32;i++){
   const mark=box(scene,0x27334c,0,0,0,.046,.009,.46)
@@ -684,7 +684,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
      float core=exp(-w*w*108.);
      float rim=exp(-pow(abs(w-.49-.12*sin(13.*u))*16.,2.));
      float veil=(1.-smoothstep(.04,1.,w));
-     gl_FragColor=vec4(hue*(.92*core+.32*rim+.36*veil)+vec3(.28*core*length(hue)),1.);
+     gl_FragColor=vec4(hue*(.73*core+.42*rim+.25*veil)+vec3(.24*core*length(hue)),1.);
     }`})
   glass.forceSinglePass=true
   const band=new T.Mesh(geo,glass);band.name='Prism wake'
@@ -696,10 +696,64 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   return {wheel,glow,band,dust,history,fins,count:0}
  })
  const hue=new T.Color(),axis=new T.Vector3(),sample=new T.Vector3(),tangent=new T.Vector3()
+ // Two fixed-size GPU buffers, one draw call each, independent of distance travelled.
+ function linePool(n,color,opacity){
+  const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(n*6),3)
+  pos.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',pos)
+  const lines=new T.LineSegments(geo,new T.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending}))
+  lines.frustumCulled=false;scene.add(lines);return {lines,pos,n}
+ }
+ const rainFX=linePool(144,0xc0dfff,.28),rushFX=linePool(46,0x94e9ff,.2)
+ const pulse=new T.Mesh(new T.RingGeometry(.82,1,56),new T.MeshBasicMaterial({color:0x9cf9ff,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}))
+ pulse.rotation.x=-Math.PI/2;scene.add(pulse);pulse.visible=false
+ const comboPulse=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffdd8e,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}))
+ comboPulse.rotation.x=-Math.PI/2;scene.add(comboPulse);comboPulse.visible=false
+ let pulseAt=-100,priorLand=0,pulseRoute=null,pulseTime=0
+ const localA=new T.Vector3(),localB=new T.Vector3()
+ function cinematicFX(g,t,weather,road,center,dt){
+  if(pulseRoute!==g.route||g.time<pulseTime){pulseAt=-100;priorLand=0;pulseRoute=g.route}
+  pulseTime=g.time
+  if(g.land>priorLand+.035&&g.land>.12&&!g.air){
+   pulseAt=g.time;pulse.position.copy(rider.position);pulse.position.y=road(g.z)+Math.max(g.roof,g.grind?.h??0)+.055
+  }
+  priorLand=g.land
+  const age=g.time-pulseAt
+  pulse.visible=age>=0&&age<.46
+  if(pulse.visible){const u=age/.46;pulse.scale.setScalar(.37+u*1.85);pulse.material.opacity=.57*(1-u)**2}
+  comboPulse.visible=g.comboFX>0&&g.comboTier>1
+  if(comboPulse.visible){
+   const u=1-g.comboFX/.55;comboPulse.position.copy(rider.position);comboPulse.position.y+=.06
+   comboPulse.scale.setScalar(.67+u*(g.comboTier===3?2.2:1.45));comboPulse.material.opacity=.45*(1-u)
+   comboPulse.material.color.set(g.comboTier===3?0xffb3ed:0xffdf91)
+  }
+  const rain=weather.rain,boost=g.skill.active==='dash'||g.roadBoost.left>0||g.items.buff.wind>0
+  const haste=clamp((g.v-19)/12,0,1)*(boost?1:.5)
+  rainFX.lines.visible=rain>.025;rainFX.lines.material.opacity=.25*rain
+  if(rainFX.lines.visible){
+   for(let i=0;i<rainFX.n;i++){
+    const z=g.z+(i*7.439+g.time*3)%27-5,x=center(z)+Math.sin(i*17.21)*7.8
+    const h=(i*2.31-g.time*11+1e7)%7+road(z)
+    const p=g.route.map(z,x),q=g.route.map(z+.24,x+.11)
+    rainFX.pos.setXYZ(i*2,p.x,h,p.z);rainFX.pos.setXYZ(i*2+1,q.x,h-.62-rain*.31,q.z)
+   }
+   rainFX.pos.needsUpdate=true
+  }
+  rushFX.lines.visible=haste>.045;rushFX.lines.material.opacity=.22*haste
+  if(rushFX.lines.visible){
+   for(let i=0;i<rushFX.n;i++){
+    const a=i*2.399,phase=(i*.137+g.time*(1.7+haste))%1,radius=.7+phase*.75
+    const d=3.7+(1-phase)*10,dx=Math.cos(a)*radius*d*.55,dy=Math.sin(a)*radius*d*.32
+    localA.set(dx,dy,-d).applyQuaternion(camera.quaternion).add(camera.position)
+    localB.set(dx*1.12,dy*1.12,-d+.5+haste*.95).applyQuaternion(camera.quaternion).add(camera.position)
+    rushFX.pos.setXYZ(i*2,localA.x,localA.y,localA.z);rushFX.pos.setXYZ(i*2+1,localB.x,localB.y,localB.z)
+   }
+   rushFX.pos.needsUpdate=true
+  }
+ }
  function wheelLight(g,dt,level){
   const rushing=g.skill.active==='dash'||g.items.buff.wind>0||g.roadBoost.left>0
   const intensity=Math.max(level,rushing?.96:0)*clamp(g.v/10,0,1)
-  const life=.174+.067*g.skid+.033*g.impulse+(rushing?.26:0)
+  const life=.24+.095*g.skid+.045*g.impulse+(rushing?.31:0)
   rider.updateMatrixWorld(true)
   trails.forEach((trail,i)=>{
    const {wheel,glow,band,dust,history,fins}=trail
@@ -727,11 +781,11 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     axis.set(tangent.z,0,-tangent.x)
     if(axis.lengthSq()<1e-7)axis.set(1,0,0)
     axis.normalize()
-    const flared=(.105+.044*g.skid+.024*g.impulse+(rushing?.065:0))*(1-u*u*.83)
+    const flared=(.118+.044*g.skid+.024*g.impulse+(rushing?.08:0))*(1-u*u*.83)
     sample.addScaledVector(axis,sign*u*(.15+.27*g.skid))
     sample.y+=.026+.028*u*Math.sin(11*u+i)
     const fade=intensity*(1-u)**1.36*(g.air?.57:1)*(i<2?.41:.91)
-    hue.setHSL((rushing?.47:.516)+.258*u+sign*.049+.032*Math.sin(g.time*3+u*8),.96,.61).multiplyScalar(fade)
+    hue.setHSL((rushing?.42:.49)+.73*u+sign*.075+.04*Math.sin(g.time*2+u*8),.94,.61).multiplyScalar(fade)
     const {x,y,z}=sample
     for(const r of [-1,1]){
      const v=j*2+(r+1)/2
@@ -756,8 +810,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    p.x=f.x;p.z=f.z
    o.rotateOnWorldAxis(up,-f.angle)
   }
-  const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
-  lighting(light,g);twilight.value=light.night
+  const light=g.route.light(g.z),weather=visualWeather(g.route,g.z,g.coast),lift=Math.max(0,g.y-g.roof)
+  lighting({...light,rain:weather.rain},g);twilight.value=light.night
   drawGates(g);drawItems(g);drawBoostPads(g)
   const pursuit=g.pursuit,units=pursuit?[pursuit,...pursuit.wings]:[]
   patrols.forEach((model,i)=>{
@@ -826,8 +880,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const x=center(g.z)+g.x,ground=road(g.z),y=ground+g.y
   const blossom=!(g.coast&&g.z%1280>=836&&g.z%1280<1120)&&!['tunnel','bridge'].includes(g.route.landmark(g.z))
   fallingPetals.forEach((leaf,i)=>{
-   leaf.visible=blossom
-   if(!blossom)return
+   leaf.visible=blossom&&weather.rain<.4
+   if(!leaf.visible)return
    const z=g.z+((i*9.973-g.z*.89+1e7)%31)-1.5
    const y=(i*3.71-t*(.45+i%5*.09)+1e6)%6
    leaf.position.set(center(z)+5.7*Math.sin(i*12.45+t*.24)+Math.sin(t+i),road(z)+.05+y,-z)
@@ -965,7 +1019,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    s.material=g.regionFx>0&&regionSparks[g.regionId]?regionSparks[g.regionId]:gr||g.scrape?s.userData.hot:spray
    let u=(i*.37+t*(g.regionFx>0?1.8:2.5))%1
    s.position.set(x+Math.sin(i*3.78)*u*(slide+.55),y+.13+u*(1-u)*((i%4)*(g.regionFx>0?.85:.44)),-g.z+.16+u*1.96)
-   s.rotation.set(0,Math.cos(i)*.45,0);place(s)
+   s.rotation.set(-.35-i%3*.23,Math.cos(i)*.45,0);{const k=gr?1.15+.5*(1-u):1;s.scale.set(.029*k,.032*k,.19*k)};place(s)
   })
   if(g.brake>.36||slide>.09||g.scrape){
    if(!g.air&&!gr&&g.v>1&&Math.abs(markAt-g.z)>.19){
@@ -1017,6 +1071,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    if(ceiling>2.4)camera.position.y=Math.min(camera.position.y,road(z)+ceiling-.51)
    if(z%1280>=677&&z%1280<701&&g.x< -1.84)camera.position.x=Math.min(camera.position.x,center(z)-2.11)
   }
+  const outerTrack=(!g.coast&&(g.x<-2.1||g.grind?.type==='wall'))||g.coast&&g.route.expansion(g.z,true)?.id==='roof'&&g.y>1.4
+  if(outerTrack){
+   const rearDistance=Math.max(1.5,g.z+camera.position.z),line=cameraCorridor(g.route,g.z,g.x,g.coast,!!gr,rearDistance,camera.position.x)
+   camera.position.x=line.x
+   if(g.coast&&g.y>1.4)camera.position.y=Math.max(camera.position.y,y+2.2)
+  }
   const rear=center(-camera.position.z)
   const room=g.coast?Math.min(g.route.pavement(g.z).branch,g.route.pavement(-camera.position.z).branch)-.48:4.24
   camera.position.x=clamp(camera.position.x,rear-(wall?3.18:room),rear+room)
@@ -1053,7 +1113,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   sightline(g,x,camera.position.x,Math.max(.1,g.z+camera.position.z))
   const aim=g.route.map(g.z,center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe+preview*.85+.18*railLook)
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
-  if(g.coast&&g.route.pavement(g.z).bend){
+  if(outerTrack||g.coast&&g.route.pavement(g.z).bend){
    // On tight separated bends project the rear station itself, instead of extending
    // the current tangent through the inside guardrail.
    const rearFrame=g.route.map(-boom.z,boom.x)
@@ -1081,7 +1141,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const bank=damp('bank',dir,13)
   camera.rotateZ(spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
   camera.aspect=aspect;camera.fov=spring('zoom',49+(trainNear?7:0)+speed*14.3+3.1*rush+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
-  wheelLight(g,dt,light.dusk)
+  wheelLight(g,dt,Math.max(light.dusk,weather.tunnel?.85:0,weather.rain*.72))
+  cinematicFX(g,t,weather,road,center,dt)
   const skill=g.skill,aura=skill.active==='shield'
   skillHalo.visible=aura
   if(aura){
@@ -1110,8 +1171,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   for(const e of itemNodes.values())if(e.root.position.distanceTo(camera.position)<1.6)e.root.visible=false
   rig.time=g.time;rig.z=g.z;rig.route=g.route
   skyMap.repeat.set(.84,.59);skyMap.offset.set(.08-.04*Math.cos(world.angle)+turn*.051+.012*Math.sin(t*.023),.016)
-  const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
-  ambient.intensity=1.84-.48*light.dusk-.57*light.night
+  const shadeFactor=weather.tunnel?.42:1-weather.rain*.37
+  ambient.intensity=1.84-.48*light.dusk-.57*light.night-.14*weather.rain
   ambient.color.set(0xfffaf1).lerp(new T.Color(0x94acff),light.night)
   sunlight.color.set(0xffdfbb).lerp(new T.Color(0xff9d69),light.dusk).lerp(new T.Color(0x90bfff),light.night)
   sunlight.intensity=(2.14-.25*light.dusk-1.17*light.night)*damp('sun',shadeFactor,7)
