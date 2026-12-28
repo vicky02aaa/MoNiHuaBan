@@ -1,0 +1,144 @@
+name: Import and publish skate v7.1–v8.0
+on:
+  push:
+    branches: [release-sync-v80]
+    paths: ['.github/workflows/release-sync-v80.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: skate-v80-release-sync
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'vicky02aaa/MoNiHuaBan' && github.ref == 'refs/heads/release-sync-v80'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and import original Git objects
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d .release-sync/v80.bundle.b64 > "$RUNNER_TEMP/v80.bundle"
+          echo "52000f625de229c5c98643806a1c4ce3ca38574cfa43d7bb78fe09e46535330c  $RUNNER_TEMP/v80.bundle" | sha256sum -c -
+          git bundle verify "$RUNNER_TEMP/v80.bundle"
+          git fetch origin --tags
+          git merge-base --is-ancestor eee4450a784bd8815c293c9a4bf776963fb7d758 origin/main
+          git fetch "$RUNNER_TEMP/v80.bundle" 'refs/heads/*:refs/heads/*'
+          test "$(git rev-list --count v70..v80 2>/dev/null || git rev-list --count origin/v70..v80)" = 13
+          test "$(git rev-parse v80)" = b5ae608e0bbe2aee49fb34b31a45b3122c4d6476
+          branches=(v71 v72 v73 v74 v75 v76 v77 v771 v78 v79 v80)
+          refs=()
+          for b in "${branches[@]}"; do refs+=("refs/heads/$b:refs/heads/$b"); done
+          git push --atomic origin "${refs[@]}"
+          for b in "${branches[@]}"; do
+            test "$(git ls-remote origin refs/heads/$b | cut -f1)" = "$(git rev-parse $b)"
+          done
+          git log --oneline origin/v70..v80
+      - name: Merge latest source without rewriting main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c sync-main origin/main
+          if git merge-base --is-ancestor v80 HEAD; then
+            echo 'v8.0 already merged'
+          else
+            test "$(git rev-parse HEAD)" = 5f55179f73120d51900829f498af7d12beedcb03
+            if ! git merge --no-ff --no-commit v80; then
+              conflicts="$(git diff --name-only --diff-filter=U)"
+              test "$conflicts" = README.md
+            fi
+            git restore --source=origin/main --staged --worktree README.md
+            node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          let s=fs.readFileSync('README.md','utf8');
+          s=s.replace('下载_v7.0','下载_v8.0').replace(/\/releases\/tag\/v7\.0(?=\))/g,'/releases/tag/v8.0');
+          s=s.replace('实机视频_·_71_秒','历史演示_v7.0');
+          s=s.replace('## 第一趟怎么滑', '## v8.0 · 无限逃亡\n\n开局直接追捕，拥有跳跃、下蹲、横向闪避、随机道具、主动冲刺和护盾。轻擦路肩不计失误；明显碰撞进入 8 秒警告，期间第二次有效失误结束本局。保留无限地图、多路线、双线列车、滑杆、海底检修捷径与自由模式。\n\n**[双线列车练习](https://vicky02aaa.github.io/MoNiHuaBan/train.html) · [极限捷径练习](https://vicky02aaa.github.io/MoNiHuaBan/extreme.html)**\n\n| 新增控制 | 功能 |\n|---|---|\n| C / ↓ | 下蹲避障、压坡 |\n| 空格 / ↑ | 跳跃避障 |\n| F | 琉光冲刺（50 能量） |\n| R | 潮晶护盾（40 能量） |\n| M | 切换逃亡与自由滑行 |\n\n## 版本记录\n\n'+['v7.1','v7.2','v7.3','v7.4','v7.5','v7.6','v7.7','v7.7.1','v7.8','v7.9','v8.0'].map(v=>'['+v+'](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/'+v+')').join(' · ')+'\n\nv8.0 已通过 196 项长程回归及独立地铁地面支撑测试；桌面硬件帧率与主观手感仍待实测。\n\n## 第一趟怎么滑');
+          s=s.replace('## 实机演示','## 历史演示（v7.0）').replace('从 [v7.0 Release]','从 [v8.0 Release]').replace('skate-v7.0.html','skate-v8.0.html');
+          fs.writeFileSync('README.md',s);
+          JS
+            git add README.md
+            test -z "$(git diff --name-only --diff-filter=U)"
+            git commit -m 'Merge all original v7.1–v8.0 commits and update release index'
+            git push origin HEAD:refs/heads/main
+          fi
+          git merge-base --is-ancestor v80 HEAD
+          test -f LICENSE
+          node build.mjs
+          node --experimental-test-isolation=none --test tests/*.mjs
+      - name: Publish every immutable version with offline HTML and source
+        shell: bash
+        run: |
+          set -euo pipefail
+          versions=(7.1 7.2 7.3 7.4 7.5 7.6 7.7 7.7.1 7.8 7.9 8.0)
+          branches=(v71 v72 v73 v74 v75 v76 v77 v771 v78 v79 v80)
+          previous=origin/v70
+          for i in "${!versions[@]}"; do
+            version=${versions[$i]}
+            branch=${branches[$i]}
+            sha=$(git rev-parse "$branch")
+            tag="v$version"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              actual=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+              test "$actual" = "$sha"
+              previous="$branch"
+              continue
+            fi
+            tree="$RUNNER_TEMP/tree-$version"
+            out="$RUNNER_TEMP/download-$version"
+            git worktree add --detach "$tree" "$sha"
+            mkdir "$out"
+            (cd "$tree" && node build.mjs)
+            cp "$tree/dist/疾速滑行.html" "$out/skate-v$version.html"
+            git archive --format=zip --prefix="MoNiHuaBan-$version/" -o "$out/source-v$version.zip" "$sha"
+            if [ "$version" = 8.0 ]; then
+              cp "$tree/dist/疾速滑行-v8.0-双线列车练习.html" "$out/train-v8.0.html"
+              cp "$tree/dist/疾速滑行-v8.0-极限捷径练习.html" "$out/extreme-v8.0.html"
+            fi
+            (cd "$out" && sha256sum *.html *.zip > SHA256SUMS.txt)
+            notes="$RUNNER_TEMP/notes-$version.md"
+            {
+              printf '## 疾速滑行 %s\n\n原始版本提交：%s\n\n### 开发记录\n\n' "$tag" "$sha"
+              git log --reverse --format='- %s' "$previous..$branch"
+              printf '\n### 使用方法\n\n下载 skate-v%s.html，使用支持 WebGL 2 的桌面浏览器打开。源码压缩包保存该版本原始 Git 树。后续版本以最新 Release 为准。\n' "$version"
+              if [ "$version" = 8.0 ]; then
+                printf '\n### 验收\n\n196 项长程回归通过，额外 464 点地铁站台支撑检测通过。62.4 秒演示为游戏逻辑软件渲染；硬件帧率与主观手感仍待实测。\n'
+              fi
+            } > "$notes"
+            latest=false
+            if [ "$version" = 8.0 ]; then latest=true; fi
+            gh release create "$tag" --target "$sha" --title "疾速滑行 $tag" --notes-file "$notes" --latest="$latest" "$out"/*
+            test "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" = "$sha"
+            gh release view "$tag" --json url,tagName,assets,isDraft
+            previous="$branch"
+          done
+      - name: Update Pages while preserving existing media and history
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin gh-pages
+          mkdir -p "$RUNNER_TEMP/site"
+          git archive origin/gh-pages | tar -x -C "$RUNNER_TEMP/site"
+          cp dist/疾速滑行.html "$RUNNER_TEMP/site/index.html"
+          cp dist/疾速滑行-v8.0-海港练习.html "$RUNNER_TEMP/site/harbor.html"
+          cp dist/疾速滑行-v8.0-实时演示.html "$RUNNER_TEMP/site/demo.html"
+          cp dist/疾速滑行-v8.0-双线列车练习.html "$RUNNER_TEMP/site/train.html"
+          cp dist/疾速滑行-v8.0-极限捷径练习.html "$RUNNER_TEMP/site/extreme.html"
+          tree=$(cd "$RUNNER_TEMP/site" && export GIT_INDEX_FILE="$RUNNER_TEMP/pages-index" GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD" && git add -f -A . && git write-tree)
+          site=$(git commit-tree "$tree" -p origin/gh-pages -m 'Publish v8.0 and new practice routes')
+          git push origin "$site:refs/heads/gh-pages"
+          git fetch origin gh-pages
+          test "$(git rev-parse origin/gh-pages)" = "$site"
+          printf '\nMain: %s\nPages: %s\n' "$(git rev-parse HEAD)" "$site"
+          gh release list --limit 20
