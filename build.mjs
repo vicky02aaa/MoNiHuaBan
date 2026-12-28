@@ -10,11 +10,11 @@ const T=await import(mod);URL.revokeObjectURL(mod);URL.revokeObjectURL(ref);`
 const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").textContent="无法启动，请使用支持 WebGL 2 的桌面浏览器并启用硬件加速。\\n"+e.message;console.error(e);window.captureError?.(String(e.stack))}').replaceAll('</script','<\\/script')
 const escapeHtml=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾速滑行.html',escapeHtml)
-write('dist/疾速滑行-v8.4-逃亡演示.html',escapeHtml.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v8.5-逃亡演示.html',escapeHtml.replace('<title>','<title>实时演示 · '))
 const html=escapeHtml.replace('无限逃亡','自由滑行')
-write('dist/疾速滑行-v8.4-自由滑行.html',html)
+write('dist/疾速滑行-v8.5-自由滑行.html',html)
 
-write('dist/疾速滑行-v8.4-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+write('dist/疾速滑行-v8.5-实时演示.html',html.replace('<title>','<title>实时演示 · '))
 
 // Focused wall replay, driven by the regular 120 Hz game loop.
 const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
@@ -30,7 +30,7 @@ const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
   if(cue&&cue.delta<.04)for(const key of cue.key){game.press(key);game.release(key)}
  }
  function loop(now){`)
-write('dist/疾速滑行-v8.4-贴墙复测.html',wall)
+write('dist/疾速滑行-v8.5-贴墙复测.html',wall)
 
 // Deterministic late turn just beyond the lake turnoff, with normal controls.
 const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
@@ -51,7 +51,7 @@ const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
   }
  }
  function loop(now){`)
-write('dist/疾速滑行-v8.4-岔路复测.html',forkRun)
+write('dist/疾速滑行-v8.5-岔路复测.html',forkRun)
 
 // Reproducible rail session. Keep the release game and its records separate.
 const practice=html.replace('<title>','<title>动作练习 · ')
@@ -62,50 +62,50 @@ const practice=html.replace('<title>','<title>动作练习 · ')
  let best=0`)
  .replace("if(demo&&k==='backspace')","if(k==='backspace'&&!sessionChanged){startPark();game.menuOpen=false;return}if(demo&&k==='backspace')")
  .replace('if(!window.renderTest&&!demo&&!practiceMode)try{localStorage.setItem(recordKey(),best)}catch{}','')
-write('dist/疾速滑行-v8.4-动作练习.html',practice)
+write('dist/疾速滑行-v8.5-动作练习.html',practice)
 
 // Station shown in the reported screenshot, with the normal game controls.
 const basin=practice.replace('动作练习 · ','540 米复测 · ')
  .replace('z:517,distance:517,v:19,x:1.45','z:540,distance:540,v:26/3.6,x:-.85,lean:-.25,turn:-.11')
  .replace('\n }\n startPark()', '\n  game.y=game.roof=game.route.park(game.z,game.x)\n }\n startPark()')
-write('dist/疾速滑行-v8.4-540米复测.html',basin)
+write('dist/疾速滑行-v8.5-540米复测.html',basin)
 
 const ocean=practice.replace('动作练习 · ','海底都市 · ')
  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:798,distance:798,v:19,x:3,manualLine:true});game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)')
-write('dist/疾速滑行-v8.4-海底直达.html',ocean)
+write('dist/疾速滑行-v8.5-海底直达.html',ocean)
 const marineEscape=ocean.replace('海底都市 · ','海底逃亡练习 · ').replace('自由滑行','无限逃亡')
  .replace('new Ride(3101),{z:798,distance:798,v:19,x:3,manualLine:true}',"new Ride(3101,'escape'),{z:880,distance:880,v:18,x:-.85,coast:true,manualLine:true}")
  .replace('game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)','game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z);game.pursuit.z=game.z-28;game.pursuit.grace=5;game.obstacleStream();game.pickupStream();game.boostStream()')
-write('dist/疾速滑行-v8.4-海底逃亡练习.html',marineEscape)
+write('dist/疾速滑行-v8.5-海底逃亡练习.html',marineEscape)
 const railYard=marineEscape.replace('海底逃亡练习 · ','双线列车练习 · ')
  .replace('z:880,distance:880,v:18,x:-.85,coast:true,manualLine:true}', 'z:920,distance:920,v:13,x:-7.8,coast:true,manualLine:true,time:4,arrival:0}')
  .replace('game.stream();game.idx=', 'game.y=game.roof=game.route.park(game.z,game.x);game.stream();game.idx=')
-write('dist/疾速滑行-v8.4-双线列车练习.html',railYard)
+write('dist/疾速滑行-v8.5-双线列车练习.html',railYard)
 const extremePractice=railYard.replace('双线列车练习 · ','极限捷径练习 · ')
  .replace('z:920,distance:920,v:13,x:-7.8,coast:true,manualLine:true,time:4,arrival:0','z:978,distance:978,v:18,x:-3.55,coast:true,manualLine:true')
-write('dist/疾速滑行-v8.4-极限捷径练习.html',extremePractice)
+write('dist/疾速滑行-v8.5-极限捷径练习.html',extremePractice)
 
 
 
 const flow=practice.replace('动作练习 · ','动量练习 · ')
  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:550,distance:550,v:16,x:3,coast:true,idx:9,manualLine:true});game.y=game.roof=game.route.park(game.z,game.x)')
-write('dist/疾速滑行-v8.4-动量练习.html',flow)
+write('dist/疾速滑行-v8.5-动量练习.html',flow)
 
 const street=practice.replace('动作练习 · ','街头练习 · ')
  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9','z:253,distance:253,v:15,x:-3.65,coast:false,idx:5')
-write('dist/疾速滑行-v8.4-街头练习.html',street)
+write('dist/疾速滑行-v8.5-街头练习.html',street)
 
 const port=practice.replace('动作练习 · ','海港练习 · ')
  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:1120,distance:1120,v:16,x:2.55,coast:true,idx:9,manualLine:true});game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)')
-write('dist/疾速滑行-v8.4-海港练习.html',port)
+write('dist/疾速滑行-v8.5-海港练习.html',port)
 
 // Focused continuous connection practice on the existing street fixtures.
 const transfer=practice.replace('动作练习 · ','接滑练习 · ')
  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:51,distance:51,v:16,x:1.92,coast:true,idx:1,manualLine:true});game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)')
-write('dist/疾速滑行-v8.4-接滑练习.html',transfer)
+write('dist/疾速滑行-v8.5-接滑练习.html',transfer)
 
 // Direct practice routes share the normal game and existing world.
-for(const [id,title] of [['matrix','障碍矩阵练习'],['lift','动态升降梁练习']]){
+for(const [id,title] of [['matrix','障碍矩阵练习'],['lift','动态升降梁练习'],['mountain','云岭练习'],['construction','施工练习'],['maintenance','检修练习'],['roof','天台练习']]){
  const focused=practice.replace('动作练习 · ',title+' · ').replace(/Object.assign\(game,new Ride\(3101\),\{z:517[^\n]+/, 'Object.assign(game,newPractice('+JSON.stringify(id)+'))')
- write('dist/疾速滑行-v8.4-'+title+'.html',focused)
+ write('dist/疾速滑行-v8.5-'+title+'.html',focused)
 }

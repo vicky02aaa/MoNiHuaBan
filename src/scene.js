@@ -1,6 +1,6 @@
 import {readActor} from './glb.js'
 import {buildWorld} from './world.js'
-import {clamp,absorb,flipProgress,obstacleParts,pickupSpecs,metro,metroRoof} from './ride.js'
+import {clamp,absorb,flipProgress,obstacleParts,pickupSpecs,metro,metroRoof,expansionSpecs} from './ride.js'
 export function view(T,canvas,actorData=globalThis.soraGLB){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
@@ -623,6 +623,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  const shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x18203a,transparent:true,opacity:.47,depthWrite:false}))
  shade.rotation.x=-Math.PI/2-.115;scene.add(shade)
  const spray=new T.MeshBasicMaterial({color:0xc6f1ff,transparent:true,opacity:.74})
+ const regionSparks=Object.fromEntries(Object.values(expansionSpecs).map(s=>[s.id,new T.MeshBasicMaterial({color:s.color,transparent:true,opacity:.87})]))
  const sparks=[]
  for(let i=0;i<22;i++)sparks.push(box(scene,i%2?0xffb426:0xffeda1,0,0,0,.029,.032,.19))
  const marks=[]
@@ -958,12 +959,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   if(loop)shade.position.set(loop.x,loop.y+.046,-loop.s)
   place(shade)
   sparks.forEach((s,i)=>{
-   s.visible=!loop&&!!(gr||slide>.09||g.land>.08||g.scrape||g.matrixFx>0)
+   s.visible=!loop&&!!(gr||slide>.09||g.land>.08||g.scrape||g.matrixFx>0||g.regionFx>0)
    if(!s.visible)return
    s.userData.hot??=s.material
-   s.material=gr||g.scrape?s.userData.hot:spray
-   let u=(i*.37+t*2.5)%1
-   s.position.set(x+Math.sin(i*3.78)*u*(slide+.55),y+.13+u*(1-u)*((i%4)*.44),-g.z+.16+u*1.96)
+   s.material=g.regionFx>0&&regionSparks[g.regionId]?regionSparks[g.regionId]:gr||g.scrape?s.userData.hot:spray
+   let u=(i*.37+t*(g.regionFx>0?1.8:2.5))%1
+   s.position.set(x+Math.sin(i*3.78)*u*(slide+.55),y+.13+u*(1-u)*((i%4)*(g.regionFx>0?.85:.44)),-g.z+.16+u*1.96)
    s.rotation.set(0,Math.cos(i)*.45,0);place(s)
   })
   if(g.brake>.36||slide>.09||g.scrape){

@@ -987,6 +987,19 @@ export function buildWorld(T,scene){
   const navy=0x102844,cyan=0x79ffff,gold=0xffb948,ivory=0xfff1d0
   const board=(x,y,w,h,text,color,a=0)=>sign(center(z)+x,road(z)+y,z,w,h,text,color,a)
   const tube=u>=960&&u<1120,inside=u>=840&&u<960
+  if(route.expansion(z,true)?.id==='maintenance'){
+   const amber=0xffbc55,blue=0x16425a
+   for(const side of [-1,1]){
+    path(side*5.71,.46,z,.18,.9,2.01,blue)
+    path(side*5.85,.96,z,.16,.1,2.02,amber,0,true)
+    if(u%8===0){
+     path(side*6.14,.92,z,.72,1.75,1.28,0x375970)
+     for(let i=0;i<3;i++)path(side*5.76,.55+i*.35,z,.04,.12,.86,i===2?0x6bffe4:amber,0,true)
+     path(side*6.3,2.3,z,.14,4.55,.14,blue)
+    }
+   }
+   if(u===1040||u===1064)board(1.25,4.8,4.0,.77,u===1040?'地铁检修区':'升降梁  ·  低姿','#735028')
+  }
   if(u>=1122&&u<1246)harbor(z,route)
   if(u===804)board(5,6,7,1.24,'海底都市  ↗','#007575')
   if(tube){
@@ -1300,6 +1313,44 @@ export function buildWorld(T,scene){
    shape(new T.ConeGeometry(2.38,1.9,16),x,y+17.23,z,1,1,1,0xcf3b2a)
   }
  }
+ // Expansion props are entirely outside the playable road envelope; road
+ // interactions themselves come from the canonical section/obstacle definitions.
+ function expansionDetails(route,z){
+  const region=route.expansion(z),u=z%1280
+  if(region?.id==='mountain'){
+   const rock=0x607578,green=0x50876b,cream=0xffdc9b
+   path(-10.8,-.55,z,7.2,2.5,2.02,rock)
+   path(-7.3,.35,z,.42,1.55,2.02,0x889599)
+   path(-7.3,1.16,z,.54,.12,2.02,cream)
+   if(z%4===0){path(-7.5,2.27,z,.14,2.2,.14,0x3b5363);path(-7.5,3.3,z,.15,.08,4.01,cream)}
+   if(z%10===0){
+    for(let k=0;k<4;k++)shape(foothill,center(z)-14.2-k*3.1,road(z)+.5+k*2.1,z+k*1.6,6.6,6.2+k*2.1,10.6,k%2?rock:green)
+    if(z%20===0)tree(center(z)-10.8,road(z)+1,z,false)
+   }
+   if(u===168||u===336||u===416)sign(center(z)-6.55,road(z)+3.25,z,3.5,.75,'云岭  ·  山道','#346259')
+   if(u>=176&&u<=194&&u%4===0)path(-3.77,.04,z,.14,.02,3.92,0xffc369,0,true)
+  }else if(region?.id==='construction'){
+   const steel=0x4c5867,amber=0xffa43a,concrete=0x9fafa9
+   path(-8.7,-.14,z,5.2,.29,2.01,concrete)
+   path(-7.2,.85,z,.17,1.72,2.01,steel)
+   path(-7.08,1.19,z,.10,.22,2.01,amber,0,true)
+   if(z%4===0){path(-7.1,2.16,z,.12,2.45,.12,steel);path(-7.1,3.3,z,.14,.12,4.01,steel)}
+   if(z%8===0){
+    for(const x of [-10.4,-8.1])path(x,2.9,z,.16,5.8,.16,steel)
+    for(const h of [2.7,5.6])path(-9.25,h,z,2.7,.18,2,amber)
+    path(-9.25,4.15,z,3.26,.13,.12,steel,-.92)
+    for(let i=0;i<3;i++)path(-12.1,.23+i*.3,z,2.1,.26,1.64,concrete)
+   }
+   if(u===674||u===734){
+    for(const x of [-13,-12.2])path(x,7,z,.2,14,.2,amber)
+    for(let i=1;i<=12;i++){path(-12.6,i*1.1,z,1.02,.12,.22,steel);path(-12.6,i*1.1,z,1.42,.13,.14,amber,.73)}
+    path(-10,13.8,z,7.4,.36,.55,amber);path(-10,14.34,z,6.9,.14,.2,steel)
+    path(-7.8,11,z,.05,5.2,.08,steel);path(-7.8,8.3,z,.37,.27,.37,amber)
+   }
+   if(u===686||u===722)sign(center(z)-6.5,road(z)+2.75,z,3.2,.74,u===686?'施工區  ·  跳':'施工區  ·  蹲','#9f5827')
+   if(u>=684&&u<=756&&u%4===0)for(const x of [-4.18,4.18])path(x,.014,z,.2,.019,1.86,amber,0,true)
+  }
+ }
  function* buildBlock(route,n){
   const start=n*blockSize,end=start+blockSize
   const {spots,cars,area}=route.section(n)
@@ -1316,6 +1367,7 @@ export function buildWorld(T,scene){
   for(let z=n===0?-16:start;z<end;z+=2){
    path(0,-2.55,z,bends?9.65:17,5,2.012,0x687389)
    const pavement=route.pavement(z)
+   expansionDetails(route,z)
    path(0,-.046,z,2*pavement.main,.092,2.01,tunnel?0x323f55:0x536680)
    const local=z-start
    const split=ocean||bends||(pavement.shop?z%160>=20:bridge&&z>=640)
@@ -1348,13 +1400,13 @@ export function buildWorld(T,scene){
      }
      if(span){
       const grade=road,{left,right,id,start:a,end:b}=span
-      const walk=id==='walk',awning=id==='awning',terrace=id==='terrace'
-      const color=awning?pink:walk||terrace?mint:orange
+      const roofLink=id==='roofLink',walk=id==='walk',awning=id==='awning',terrace=id==='terrace'
+      const color=roofLink?0xff87cc:awning?pink:walk||terrace?mint:orange
       const mid=offset+(left+right)/2,width=right-left
       // Evaluate in the current 1280 m tile. Clamp both ends at each deck seam.
       road=d=>grade(d)+span.h(clamp((u+d-z-a)/(b-a),0,1))
       path(mid,-.147,z,width,.284,2.008,steel)
-      path(mid,-.031,z,width,.062,2.006,walk?0x397488:terrace?0x397372:0x515670)
+      path(mid,-.031,z,width,.062,2.006,roofLink?0x8f5678:walk?0x397488:terrace?0x397372:0x515670)
       if(awning){
        for(let j=0;j<12;j++){
         const x=offset+left+width*(j+.5)/12
@@ -1386,6 +1438,10 @@ export function buildWorld(T,scene){
       }
       if(u===712||u===752||u===734||u===760)path(mid,.038,z,width,.022,.232,color)
       if(u===706)sign(center(z)+offset-3.12,road(z)+3.82,z,3.29,.75,'连廊  ↖','#167c83')
+      if(roofLink){
+       for(const side of [-1,1])path(offset+2.65+side*.4,.045,z,.19,.026,1.16,0xffd5ee,side*.64,true)
+       if(u===754)sign(center(z)+offset+3.05,road(z)+3.5,z,3.4,.72,'天台捷径  ↑','#93416f')
+      }
       road=grade
      }
      if(u===708){
@@ -1625,8 +1681,8 @@ export function buildWorld(T,scene){
       path(-4.32,1.42,z,.05,.25,1.02,0xffe352)
      }else{
       if(s.type==='ledge')path(s.x,.35,z,.89,.7,1.02,0x90a0b2)
-      else if(i%3===0)path(s.x,.4,z,.14,.79,.15,ink)
-      path(s.x,.75,z,s.type==='rail'?.17:.92,.12,1.03,0xffac25)
+      else if(i%3===0)path(s.x,(s.h??.81)*.5,z,.14,(s.h??.81)-.02,.15,ink)
+      path(s.x,(s.h??.81)-.06,z,s.type==='rail'?.17:.92,.12,1.03,0xffac25)
      }
     }
    }
