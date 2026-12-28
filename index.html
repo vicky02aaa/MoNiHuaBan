@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 8.8</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 8.9</title>
 <style>
 *{margin:0}body{background:#71d0fa;color:white;font:700 18px system-ui;overflow:hidden}canvas{width:100%;height:100%;position:fixed;inset:0}#loading{position:absolute;top:45%;width:100%;text-align:center;white-space:pre-line;text-shadow:0 2px 5px #2863a7}
 #game-menu[hidden]{display:none}
@@ -363,6 +363,16 @@ function transferEnvelope(speed,enhanced=false,transfer=false){
  return {reach:(enhanced?1.48:1.12)+.18*fast,high:(enhanced?.72:.5)+.08*fast,settle:transfer?8+2*fast:8}
 }
 function wallExitAngle(speed){return Math.min(.36,Math.asin(clamp(6.5/Math.max(1,speed),0,1)))}
+// Distinct successfully completed action families, independent of score locks.
+function lineCategory(name){
+ if(/墙|跨壁/.test(name))return 'wall'
+ if(/滑杆|滑线|扶手|花坛|双桥|前桥|换杆/.test(name))return 'rail'
+ if(/翻板|转板|转体|抓板|豚跳/.test(name))return 'air'
+ if(/平衡|横滑|回切|折返/.test(name))return 'balance'
+ if(/跨层|雨棚|列车|车厢|螺旋速降|渡轮/.test(name))return 'terrain'
+ return null
+}
+function lineLandingLoss(loss,count){return loss*(count>=4?.8:count>=2?.9:1)}
 function landingDynamics(turn,verticalSpeed,speed){
  const slip=Math.sin(turn),hard=Math.max(0,-verticalSpeed-8.5)
  const loss=clamp(.28*slip*slip+hard*.005,0,.1)
@@ -624,6 +634,7 @@ class Ride{
   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
   this.crises=[];this.crisis=null;this.crisisResult=null;this.crisisWins=0;this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
+  this.line={count:0,best:0,tier:0,left:0,last:null,pulse:0}
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
@@ -973,7 +984,18 @@ class Ride{
   return delta<1.46&&delta>=-.17?{...q,delta}:null
  }
  say(msg,grade='',ttl=1.18){Object.assign(this,{msg,grade,ttl})}
+ resetLine(){Object.assign(this.line,{count:0,tier:0,left:0,last:null,pulse:0})}
+ recordLine(name,grade,source){
+  if(source!=='trick')return
+  if(grade==='Sketchy'){this.resetLine();return}
+  if(grade!=='Clean'&&grade!=='Perfect')return
+  const kind=lineCategory(name),l=this.line
+  if(!kind||kind===l.last)return
+  l.count=Math.min(99,l.count+1);l.best=Math.max(l.best,l.count);l.last=kind;l.left=5
+  l.tier=l.count>=4?3:l.count>=3?2:l.count>=2?1:0;l.pulse=.55
+ }
  award(name,n,grade,big=false,source='trick'){
+  this.recordLine(name,grade,source)
   this.gainSkill(name,n,grade,big,source)
   if(this.regionId&&grade!=='Sketchy'&&(big||source==='dodge'))this.regionFx=Math.max(this.regionFx,.65)
   const challenge=this.challenge
@@ -1201,7 +1223,7 @@ class Ride{
   if(this.coast&&u>=1156&&u<1197)candidates.push({type:'rail',port:true,stair:true,z:this.z-u+1156,x:2.55,len:42,h:this.route.lineHeight(this.z),base:750,name:u<1172?'自动扶梯扶手':'海港滑线'})
   const envelope=transferEnvelope(this.v,enhanced,this.fromRail!=null),limit=envelope.reach
   const direction=Number(this.keys.has('d'))-Number(this.keys.has('a'))
-  const eligible=candidates.filter(r=>{
+  const eligible=r=>{
    if(r.z===this.fromRail||this.z<r.z||this.z>r.z+r.len-Math.max(1,this.v*.12))return false
    const x=this.route.railX(r,this.z),dx=x-this.x,wall=r.type==='wall',h=wall?1.38:r.h??.78
    if(Math.abs(dx)>limit||direction*dx<-.28)return false
@@ -1213,8 +1235,14 @@ class Ride{
    // A nearby rail is eligible only on the current surface and within clear reach.
    if(this.coast){for(let t=0;t<=1;t+=.25){const at=this.x+dx*t;if(Math.max(this.route.park(this.z,at),this.route.roof(this.z,at))>h+.05)return false}}
    return true
-  }).sort((a,b)=>Math.abs(this.route.railX(a,this.z)-this.x)-Math.abs(this.route.railX(b,this.z)-this.x))
-  const r=eligible[0];if(!r)return false
+  }
+  let r=null,nearest=Infinity
+  for(const candidate of candidates){
+   if(!eligible(candidate))continue
+   const gap=Math.abs(this.route.railX(candidate,this.z)-this.x)
+   if(gap<nearest){nearest=gap;r=candidate}
+  }
+  if(!r)return false
   const swap=this.fromRail!=null,wall=r.type==='wall'
   this.storeMove()
   if(this.spots[this.idx]===r)this.idx++
@@ -1294,6 +1322,7 @@ class Ride{
   // Distance is feedback only; safe riding and braking never cause an automatic loss.
  }
  mistake(kind,distinct=false){
+  this.resetLine()
   if(this.practiceNoCapture)return false
   const p=this.pursuit
   if(!p||p.caught||p.hitGuard>0&&!distinct)return false
@@ -1322,6 +1351,7 @@ class Ride{
   this.regionFx=Math.max(0,this.regionFx-dt)
   if((region?.id??null)!==this.regionId){this.regionId=region?.id??null;this.regionFx=region?.id ? .9:0}
   this.time+=dt;this.recovery=Math.max(0,this.recovery-dt);this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt);this.comboFX=Math.max(0,this.comboFX-dt);this.comboWindow=Math.max(0,this.comboWindow-dt);if(!this.comboWindow)this.fxChain=0
+  this.line.left=Math.max(0,this.line.left-dt);this.line.pulse=Math.max(0,this.line.pulse-dt);if(!this.line.left&&this.line.count)this.resetLine()
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
   this.protected=Math.max(0,this.protected-dt)
   this.pivotTime=Math.max(0,this.pivotTime-dt)
@@ -1627,7 +1657,7 @@ class Ride{
     const landing=landingDynamics(this.turn,this.vy,this.v)
     this.impact=this.land=landing.impact
     this.recovery=this.recoveryDuration=landing.recovery
-    this.landingLoss=landing.loss;this.v*=landing.retention
+    this.landingLoss=lineLandingLoss(landing.loss,this.line.count);this.v*=1-this.landingLoss
     this.y=surfaceY;this.vy=0;this.air=false
     const crossed=this.crossWall*this.x<-.4
     this.crossWall=0
@@ -4292,11 +4322,12 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   const age=g.time-pulseAt
   pulse.visible=age>=0&&age<.46
   if(pulse.visible){const u=age/.46;pulse.scale.setScalar(.37+u*1.85);pulse.material.opacity=.57*(1-u)**2}
-  comboPulse.visible=g.comboFX>0&&g.comboTier>1
+  const linePulse=g.line.tier>=1?g.line.pulse:0,comboTime=Math.max(g.comboFX,linePulse)
+  comboPulse.visible=comboTime>0&&(g.comboTier>1||linePulse>0)
   if(comboPulse.visible){
-   const u=1-g.comboFX/.55;comboPulse.position.copy(rider.position);comboPulse.position.y+=.06
+   const u=1-comboTime/.55;comboPulse.position.copy(rider.position);comboPulse.position.y+=.06
    comboPulse.scale.setScalar(.67+u*(g.comboTier===3?2.2:1.45));comboPulse.material.opacity=.45*(1-u)
-   comboPulse.material.color.set(g.comboTier===3?0xffb3ed:0xffdf91)
+   comboPulse.material.color.set(linePulse>0?g.line.tier===3?0xffb3ed:0x8ff9df:g.comboTier===3?0xffb3ed:0xffdf91)
   }
   const rain=weather.rain,boost=g.skill.active==='dash'||g.roadBoost.left>0||g.items.buff.wind>0
   const haste=clamp((g.v-19)/12,0,1)*(boost?1:.5)
@@ -4610,7 +4641,7 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   // Changing lanes changes the coordinate origin, not the camera position.
   if(rig.route===g.route&&rig.coast!==g.coast)rig.x+=(g.coast?-1:1)*g.route.fork(g.z)
   rig.coast=g.coast
-  const lateral=damp('x',g.x-.165*dir-.13*curve,14)
+  const lateral=damp('x',g.x-.165*dir-.13*curve,g.line.count>=2&&g.v>18?12:14)
   // The wall is on the left. Blend onto a street-side tracking line before entry.
   const walls=g.coast?[]:[...g.spots,...g.route.wallLinks(Math.floor(g.z/80)),...g.route.wallLinks(Math.max(0,Math.floor(g.z/80)-1))].filter(s=>s.type==='wall'&&g.z>s.z-16&&g.z<s.z+s.len+22)
   const wall=walls[0]
@@ -4871,11 +4902,12 @@ const practiceRoutes=[
  ['maintenance','地铁检修区','2340 m','低姿穿过局部动态升降梁。'],
  ['roof','天台捷径','2032 m','跨越屋顶连桥，接雨棚后回到街道。'],
  ['crisis','动态危机','660 m','限时连续上跳、下蹲和侧闪，赢取稀有道具。'],
- ['motion','极限动势','258 m','高速贴墙接滑、蹬墙反跳与落地恢复。']
+ ['motion','极限动势','258 m','高速贴墙接滑、蹬墙反跳与落地恢复。'],
+ ['line','极限连线','258 m','交替完成贴墙、空中特技和地面平衡，保持连线。']
 ]
 function newPractice(id){
  const escape=['train','extreme','matrix','lift','construction','maintenance','crisis'].includes(id),g=new Ride(3101,escape?'escape':'free')
- const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},motion:{z:258,v:24,x:-3.65,coast:false},crisis:{z:660,v:18,x:0,coast:false},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
+ const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},motion:{z:258,v:24,x:-3.65,coast:false},line:{z:258,v:24,x:-3.65,coast:false},crisis:{z:660,v:18,x:0,coast:false},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
  if(!start)throw Error('Unknown practice route')
  Object.assign(g,start,{distance:start.z,manualLine:true})
  g.y=g.roof=g.coast?Math.max(g.route.park(g.z,g.x),g.route.roof(g.z,g.x)):0
@@ -4895,7 +4927,7 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.8</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.9</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
@@ -4982,7 +5014,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.8',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.9',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -4992,6 +5024,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
    text('+'+fmt(g.combo),205,140,18,light,'right',true)
   }
   text('最高锁分  '+fmt(best),35,g.count?177:135,15,light,'left',false,true)
+  if(g.line.count>=2){const l=g.line,y=g.count?194:152;bar(31,y,186,27,'#17384de8',5);text('极限连线 ×'+l.count,43,y+13,15,l.tier===3?gold:mint);text(l.left.toFixed(1)+'s',205,y+13,14,light,'right',true);bar(31,y+27,186*l.left/5,3,mint,2)}
   text(String(Math.floor(g.v*3.6)).padStart(2,'0'),w-106,56,50,light,'right',true,true)
   text('km/h',w-35,67,18,light,'right',true,true)
   const distance=g.distance<1000?Math.floor(g.distance)+' m':(Math.floor(g.distance/10)/100).toFixed(2)+' km'
