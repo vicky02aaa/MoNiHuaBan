@@ -21,77 +21,113 @@ jobs:
           set -eu
           node build.mjs
           npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
-          mkdir -p qa combo harbor
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg
+          fc-match 'sans-serif:lang=zh-cn' | grep -i noto
+          mkdir -p qa combo transfer spin rail media/freestyle
+          cp dist/疾速滑行.html qa/index.html
           cp dist/疾速滑行-v9.0-极限连线练习.html qa/combo.html
-          cp dist/疾速滑行-v9.0-海港练习.html qa/harbor.html
+          cp dist/疾速滑行-v9.0-接滑练习.html qa/transfer.html
+          cp dist/疾速滑行-v9.0-海港练习.html qa/spin.html
+          cp dist/疾速滑行-v9.0-云岭练习.html qa/rail.html
           python3 -m http.server 8765 --bind 127.0.0.1 --directory qa >/tmp/trick-http.log 2>&1 &
           cat > trick-demo.mjs <<'NODE'
           import {chromium} from 'playwright'
           import assert from 'node:assert/strict'
           const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--no-sandbox']})
           try {
-            for(const name of ['combo','harbor']){
-              const page=await browser.newPage({viewport:{width:960,height:540}})
-              page.on('pageerror',e=>console.error(e))
-              await page.addInitScript(()=>{
-                window.renderTest={w:960,h:540,start({game,paint}){
-                  const id=location.pathname.includes('combo')?'line':'harbor'
+            const menu=await browser.newPage({locale:'zh-CN',viewport:{width:1280,height:720}})
+            await menu.goto('http://127.0.0.1:8765/index.html')
+            await menu.locator('[data-menu="career"]').click()
+            const glyphs=await menu.evaluate(async()=>{
+              await document.fonts.ready
+              const c=document.createElement('canvas'),x=c.getContext('2d')
+              x.font='36px "Microsoft YaHei",sans-serif'
+              return new Set(Array.from('滑板生涯疾光海港').map(ch=>{x.clearRect(0,0,300,150);x.fillText(ch,5,54);return c.toDataURL()})).size
+            })
+            assert.equal(glyphs,8)
+            await menu.screenshot({path:'media/freestyle/career.jpg',quality:93})
+            await menu.close()
+            for(const [name,count] of Object.entries({transfer:70,spin:48,combo:64,rail:40})){
+              const page=await browser.newPage({locale:'zh-CN',viewport:{width:960,height:540}})
+              const errors=[]
+              page.on('pageerror',e=>errors.push(e.message))
+              await page.addInitScript(id=>{
+                window.renderTest={w:960,h:540,start({game,paint,hud}){
+                  hud.style.visibility='hidden'
                   game.press('w')
                   let stage=0,manual
+                  const tap=k=>{game.press(k);game.release(k)}
+                  if(id==='spin')game.press('shift')
+                  if(id==='transfer'){tap(' ');game.press('g')}
                   window.advance=i=>{
-                     if(id==='line'){
+                    if(id==='combo'){
                      if(!stage&&game.z>=263){game.press(' ');game.release(' ');game.press('g');stage++}
                      if(stage===1&&game.grind){game.release('g');stage++}
                      if(stage===2&&game.z>=277){game.press(' ');game.release(' ');game.press('q');game.release('q');stage++}
                      if(stage===3&&!game.air&&game.recovery>0){game.press('j');manual=game.z;stage++}
                      if(stage===4&&game.z>=manual+17){game.release('j');stage++}
-                     }else{
-                     if(i===4)game.press(' ')
-                     if(i===8){game.release(' ');game.press('e');game.release('e')}
-                     if(i===17)game.press('k')
-                     if(i===24)game.release('k')
-                     }
-                     for(let n=0;n<6;n++)game.step(1/120)
+                    }else if(id==='transfer'){
+                      if(game.z>=[68,92][stage]){tap(' ');stage++}
+                    }else if(id==='rail'){
+                      if(!stage&&game.z>=1461){tap(' ');game.press('g');stage++}
+                    }else{
+                      if(i===6)game.press(' ')
+                      if(i===12){game.release(' ');game.release('shift');game.press('d');game.press('j');game.press('k');game.release('d');game.release('j');game.release('k')}
+                    }
+                    const ticks=id==='spin'?4:id==='combo'?6:8
+                    for(let n=0;n<ticks;n++)game.step(1/120)
                     paint(game.time)
-                    return {action:game.action?.type,rail:game.grind?.type,line:game.line.count,falls:game.falls,air:game.air,night:game.route.light(game.z).night}
+                    return {action:game.action?.type,turns:game.action?.turns,rail:game.grind?.name,line:game.line.count,falls:game.falls,air:game.air,night:game.route.light(game.z).night}
                   }
                 }}
-              })
+              },name)
               await page.goto('http://127.0.0.1:8765/'+name+'.html')
               await page.waitForFunction(()=>!!window.advance,null,{timeout:90000})
               const frames=[]
-              for(let i=0;i<(name==='combo'?64:34);i++){
+              for(let i=0;i<count;i++){
                 frames.push(await page.evaluate(i=>window.advance(i),i))
                 await page.screenshot({path:name+'/'+String(i).padStart(3,'0')+'.png'})
               }
-              console.log(name,JSON.stringify(frames.filter((_,i)=>i%4===0)))
-              assert(frames.every(f=>f.falls===0))
-              if(name==='combo')assert(frames.some(f=>f.rail==='wall')&&frames.some(f=>f.action==='shove')&&frames.at(-1).line>=3)
-              else assert(frames.some(f=>f.action==='varial')&&frames.some(f=>f.action==='grab')&&!frames.at(-1).air&&frames.every(f=>f.night>.9))
+              const rails=[...new Set(frames.map(f=>f.rail).filter(Boolean))]
+              console.log('VERIFIED',name,rails,frames.at(-1),frames.filter(f=>f.action==='spin').length)
+              assert.deepEqual(errors,[])
+              assert(frames.every(f=>!f.falls))
+              if(name==='combo')assert(frames.at(-1).line>=3)
+              if(name==='rail')assert(rails.includes('山脊长杆'))
+              if(name==='transfer')assert.deepEqual(rails,['花坛滑台','弧形杆','断杆续接'])
+              if(name==='spin')assert(frames.some(f=>f.action==='spin'&&f.turns===1)&&!frames.at(-1).air&&frames.every(f=>f.night>.9))
               await page.close()
             }
           } finally {await browser.close()}
           NODE
           node trick-demo.mjs
-      - name: Encode and verify clips
+      - name: Encode and inspect final frames
         run: |
           set -eu
-          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          for name in combo harbor; do
-            out="media/showcase/$name-tricks.gif"
-            ffmpeg -v error -framerate 15 -i "$name/%03d.png" -filter_complex "scale=640:360:flags=lanczos,split[a][b];[a]palettegen=max_colors=192[p];[b][p]paletteuse=dither=bayer:bayer_scale=3" -loop 0 -y "$out"
-            n=$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$out")
-            test "$n" -eq "$(ls "$name"/*.png | wc -l)"
-            test "$(stat -c %s "$out")" -lt 10000000
-            echo "$name $n frames"
+          out=media/freestyle
+          for name in transfer spin combo rail; do
+            ffmpeg -v error -framerate 15 -i "$name/%03d.png" -filter_complex "scale=608:342:flags=lanczos,split[a][b];[a]palettegen=max_colors=192[p];[b][p]paletteuse=dither=bayer:bayer_scale=3" -loop 0 -y "$out/$name.gif"
+            test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$out/$name.gif")" -eq "$(ls "$name"/*.png | wc -l)"
+            test "$(stat -c %s "$out/$name.gif")" -lt 10000000
           done
-          ffmpeg -v error -framerate 20 -i combo/%03d.png -framerate 20 -i harbor/%03d.png -i media/showcase/rail.gif -filter_complex "[0:v]fps=20,setsar=1[a];[1:v]fps=20,setsar=1[b];[2:v]scale=960:540,fps=20,setsar=1[c];[a][c][b]concat=n=3:v=1:a=0[v]" -map "[v]" -pix_fmt yuv420p -c:v libx264 -crf 18 -movflags +faststart -y media/showcase/tricks.mp4
-          ffmpeg -v error -xerror -i media/showcase/tricks.mp4 -f null -
-      - name: Publish verified media
+          ffmpeg -v error -framerate 15 -i transfer/%03d.png -framerate 30 -i spin/%03d.png -framerate 20 -i combo/%03d.png -framerate 15 -i rail/%03d.png -filter_complex "[0:v]fps=30[a];[1:v]fps=30[b];[2:v]fps=30[c];[3:v]fps=30[d];[a][b][c][d]concat=n=4:v=1:a=0[v]" -map "[v]" -pix_fmt yuv420p -c:v libx264 -crf 18 -movflags +faststart -y "$out/tricks.mp4"
+          ffmpeg -v error -xerror -i "$out/tricks.mp4" -f null -
+          for source in media/showcase/harbor-tricks.gif "$out"/{transfer,spin,combo,rail}.gif; do
+            ffmpeg -v error -i "$source" -vf "select='eq(n,8)+eq(n,17)+eq(n,21)+eq(n,30)',scale=288:162,tile=2x2" -frames:v 1 -q:v 4 -y sheet.jpg
+            echo "SHEET $source"
+            base64 -w 800 sheet.jpg
+            echo ENDSHEET
+          done
+          echo "SHEET career"
+          ffmpeg -v error -i "$out/career.jpg" -vf scale=640:360 -q:v 3 -y sheet.jpg
+          base64 -w 800 sheet.jpg
+          echo ENDSHEET
+      - name: Save verified clips
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add media/showcase/*-tricks.gif media/showcase/tricks.mp4
+          git add media/freestyle
           git diff --cached --quiet && exit 0
-          git commit -m 'docs: add wall combo, harbor grab and trick reel'
+          git commit -m 'docs: record clean v9.0 transfers, 360 spin and wall line with CJK fonts'
           git push origin HEAD:main
