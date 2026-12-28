@@ -1,0 +1,39 @@
+name: Verify public v8.0 Pages deployment
+on:
+  push:
+    branches: [release-sync-v80]
+    paths: ['.github/workflows/verify-pages-v80.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - name: Check or request deployment of the current Pages branch
+        run: |
+          set -eu
+          base=https://vicky02aaa.github.io/MoNiHuaBan/
+          gh api repos/vicky02aaa/MoNiHuaBan/pages --jq '{html_url,status,build_type,source}' || true
+          if curl -fsSL "$base?verify=v80" -o /tmp/live.html && cmp -s index.html /tmp/live.html; then
+            echo 'Public v8.0 index verified'
+          else
+            gh api --method POST repos/vicky02aaa/MoNiHuaBan/pages/builds || true
+            for i in {1..22}; do
+              if curl -fsSL "$base?verify=v80-$i" -o /tmp/live.html && cmp -s index.html /tmp/live.html; then break; fi
+              sleep 8
+            done
+            cmp index.html /tmp/live.html
+          fi
+          for page in train.html extreme.html; do
+            curl -fsSL "$base$page?verify=v80" -o /tmp/live.html
+            cmp "$page" /tmp/live.html
+          done
+          echo 'Public v8.0 index and two practice pages match the deployed Git tree.'
