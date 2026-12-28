@@ -1,0 +1,152 @@
+name: v8.5 verified publication
+on:
+  push:
+    branches: [release-sync-v85]
+    paths: ['.github/workflows/release-sync-v85.yml']
+permissions:
+  contents: write
+  pages: write
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_SHA: df77860
+      SITE: https://vicky02aaa.github.io/MoNiHuaBan
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Rebuild and run full regression
+        run: |
+          cp .release-sync/{v85-edit.py,maps85.mjs,browser85.mjs} "$RUNNER_TEMP/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c v85 v8.4
+          python3 "$RUNNER_TEMP/v85-edit.py"
+          cp "$RUNNER_TEMP/maps85.mjs" tests/
+          cp "$RUNNER_TEMP/browser85.mjs" tests/browser/
+          git diff --check
+          node build.mjs
+          node --experimental-test-isolation=none --test tests/*.mjs
+      - name: Real Chromium keyboard and mouse acceptance
+        run: |
+          mkdir -p "$RUNNER_TEMP/site-test" "$RUNNER_TEMP/browser-tests" "$RUNNER_TEMP/screenshots" "$RUNNER_TEMP/old"
+          git archive v8.4 | tar -x -C "$RUNNER_TEMP/old"
+          (cd "$RUNNER_TEMP/old"; node build.mjs)
+          python3 - <<'PY'
+          import os,pathlib
+          t=pathlib.Path(os.environ['RUNNER_TEMP'])
+          old=(t/'old/dist/疾速滑行-v8.4-街头练习.html').read_text()
+          old=old.replace('z:253,distance:253,v:15,x:-3.65,coast:false,idx:5,manualLine:true})','z:1452,distance:1452,v:15,x:-3.45,coast:false,manualLine:true});game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)')
+          (t/'site-test/old.html').write_text(old)
+          for id,name in [('mountain','云岭练习'),('construction','施工练习'),('maintenance','检修练习'),('roof','天台练习')]:
+           s=pathlib.Path('dist/疾速滑行-v8.5-'+name+'.html').read_text()
+           probe="globalThis.qaRead=()=>({z:game.z,x:game.x,y:game.y,roof:game.route.roof(game.z,game.x),coast:game.coast,region:game.regionId,grind:game.grind?.name,falls:game.falls,hits:game.obstacleHits,gates:game.obstacles.filter(o=>o.zoneId).map(o=>({zone:o.zoneId,z:o.z,resolved:o.resolved,hit:o.hit}))});\n"
+           s=s.replace('let best=0',probe+'let best=0',1)
+           (t/('site-test/'+id+'.html')).write_text(s)
+          PY
+          cp 'dist/疾速滑行.html' "$RUNNER_TEMP/site-test/index.html"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          fc-cache -f
+          cp tests/browser/browser85.mjs "$RUNNER_TEMP/browser-tests/browser85.mjs"
+          npm install --prefix "$RUNNER_TEMP/browser-tests" --no-audit --no-fund --ignore-scripts playwright@1.55.0
+          "$RUNNER_TEMP/browser-tests/node_modules/.bin/playwright" install ffmpeg
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site-test" > "$RUNNER_TEMP/http.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/index.html -o /dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/browser-tests/browser85.mjs" http://127.0.0.1:8765/ "$RUNNER_TEMP/screenshots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v85-browser-evidence
+          path: |
+            ${{ runner.temp }}/screenshots/*.png
+            ${{ runner.temp }}/screenshots/*.webm
+      - name: Commit verified version and merge preserving history
+        run: |
+          printf '\n2026-12-28 v8.5 完整回归与四区 Chromium 验收通过；下一版本待用户确认。\n' >> MEMORY/事实.md
+          git add src tests index.html package.json build.mjs README.md MEMORY
+          git commit -m 'v8.5 地图拓展：山脊长杆、施工障碍、检修梁、屋顶连接'
+          git rev-parse HEAD > "$RUNNER_TEMP/version-sha"
+          git fetch origin main
+          git switch -c sync-main origin/main
+          test "$(git rev-parse --short=7 HEAD)" = "$BASE_SHA"
+          git merge --no-ff --no-commit v85 || {
+            test "$(git diff --name-only --diff-filter=U)" = README.md
+            git restore --source=v85 --staged --worktree README.md
+          }
+          mkdir -p docs media/v8.5
+          git show origin/main:README.md > docs/v8.4-readme.md
+          cp "$RUNNER_TEMP/screenshots/"*.png media/v8.5/
+          git add README.md docs/v8.2-readme.md media/v8.5
+          git commit -m 'Merge v8.5 and verified browser screenshots'
+          git push --atomic origin refs/heads/v85:refs/heads/v85 HEAD:refs/heads/main
+          test "$(git ls-remote origin refs/heads/v85 | cut -f1)" = "$(cat "$RUNNER_TEMP/version-sha")"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+      - name: Publish verified v8.5 Release
+        run: |
+          out="$RUNNER_TEMP/downloads"
+          mkdir -p "$out"
+          git archive --format=zip --prefix=MoNiHuaBan-8.3/ -o "$out/source-v8.5.zip" v85
+          cp 'dist/疾速滑行.html' "$out/skate-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-双线列车练习.html' "$out/train-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-极限捷径练习.html' "$out/extreme-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-海港练习.html' "$out/harbor-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-接滑练习.html' "$out/transfer-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-障碍矩阵练习.html' "$out/matrix-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-动态升降梁练习.html' "$out/lift-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-天台练习.html' "$out/roof-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-检修练习.html' "$out/maintenance-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-施工练习.html' "$out/construction-v8.5.html"
+          cp 'dist/疾速滑行-v8.5-云岭练习.html' "$out/mountain-v8.5.html"
+          cp "$RUNNER_TEMP/screenshots/"*.png "$RUNNER_TEMP/screenshots/"*.webm "$out/"
+          (cd "$out"; sha256sum *.html *.zip *.png *.webm > SHA256SUMS.txt)
+          sha=$(cat "$RUNNER_TEMP/version-sha")
+          gh release create v8.5 --target "$sha" --title "疾速滑行 v8.5 · 地图拓展" --notes "四大扩展区：云岭盘山道、高架施工区、地铁检修区、天台捷径。新增山脊滑杆、难度联动施工障碍、动态检修梁、屋顶连接桥和区域粒子。保留自由操控、无限地图和历史版本。下载 skate-v8.5.html 离线试玩，v8.5-actual-play.webm 为真实验收录屏。" --latest "$out"/*
+          test "$(git ls-remote origin refs/tags/v8.5 | cut -f1)" = "$sha"
+          gh release view v8.5 --json tagName,url,isDraft,isPrerelease,assets
+      - name: Update and verify Pages
+        run: |
+          git fetch origin gh-pages
+          mkdir -p "$RUNNER_TEMP/public"
+          git archive origin/gh-pages | tar -x -C "$RUNNER_TEMP/public"
+          cp 'dist/疾速滑行.html' "$RUNNER_TEMP/public/index.html"
+          cp 'dist/疾速滑行-v8.5-双线列车练习.html' "$RUNNER_TEMP/public/train.html"
+          cp 'dist/疾速滑行-v8.5-极限捷径练习.html' "$RUNNER_TEMP/public/extreme.html"
+          cp 'dist/疾速滑行-v8.5-海港练习.html' "$RUNNER_TEMP/public/harbor.html"
+          cp 'dist/疾速滑行-v8.5-接滑练习.html' "$RUNNER_TEMP/public/transfer.html"
+          cp 'dist/疾速滑行-v8.5-实时演示.html' "$RUNNER_TEMP/public/demo.html"
+          cp 'dist/疾速滑行-v8.5-障碍矩阵练习.html' "$RUNNER_TEMP/public/matrix.html"
+          cp 'dist/疾速滑行-v8.5-动态升降梁练习.html' "$RUNNER_TEMP/public/lift.html"
+          cp 'dist/疾速滑行-v8.5-天台练习.html' "$RUNNER_TEMP/public/roof.html"
+          cp 'dist/疾速滑行-v8.5-检修练习.html' "$RUNNER_TEMP/public/maintenance.html"
+          cp 'dist/疾速滑行-v8.5-施工练习.html' "$RUNNER_TEMP/public/construction.html"
+          cp 'dist/疾速滑行-v8.5-云岭练习.html' "$RUNNER_TEMP/public/mountain.html"
+          tree=$(cd "$RUNNER_TEMP/public" && export GIT_INDEX_FILE="$RUNNER_TEMP/pages.index" GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD" && git add -f -A . && git write-tree)
+          site=$(git commit-tree "$tree" -p origin/gh-pages -m 'Publish v8.5 four expanded route districts')
+          git push origin "$site:refs/heads/gh-pages"
+          echo "PAGES_COMMIT=$site"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
+          for i in {1..24}; do
+            if curl -fsSL "$SITE/?verify=$site" -o "$RUNNER_TEMP/online.html" && cmp -s "$RUNNER_TEMP/online.html" "$RUNNER_TEMP/public/index.html"; then
+              for page in train extreme harbor demo transfer matrix lift mountain construction maintenance roof; do curl -fsSL "$SITE/$page.html?verify=$site" -o "$RUNNER_TEMP/$page.html"; cmp "$RUNNER_TEMP/$page.html" "$RUNNER_TEMP/public/$page.html"; done
+              echo "PASS: published HTML and 11 focused routes exactly match tested v8.5"
+              exit 0
+            fi
+            sleep 8
+          done
+          echo "Pages propagation not yet verified"
+          exit 1
+
+# Verify corrected pursuer respawn against all regressions.
+
+# Browser keyboard timing is frozen only for evidence checkpoints.
+
+# Verify using the first HUD distance, not the obstacle cue.
