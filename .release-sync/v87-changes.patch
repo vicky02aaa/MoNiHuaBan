@@ -1,0 +1,327 @@
+--- a/src/ride.js
++++ b/src/ride.js
+@@ -389,6 +389,17 @@
+   out.push(o)
+  }
+  return out.map(o=>({...o,matrixSize:out.length}))
++}
++// A crisis uses an existing validated obstacle matrix, never stacks extra geometry.
++export function crisisPlan(route,block,difficulty='standard',gates=makeObstacles(route,block,difficulty)){
++ if(block<2||gates.length<2||gates.some(o=>o.coast)||!validateObstacleMatrix(route,gates))return null
++ const id=normalizeDifficulty(difficulty),seed=mixSeed(route.seed,block+8713)
++ if(block===0||seed%({relaxed:5,standard:3,extreme:2}[id])!==0)return null
++ const region=expansionAt(gates[0].z,false)?.id
++ const kind=region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':'street'
++ const spec={work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism']}[kind]
++ const first=gates[0].z,last=gates.at(-1).z
++ return {id:block,kind,name:spec[0],reward:spec[1],first,last,count:gates.length,duration:Math.ceil((last-first+52)/difficultyProfiles[id].speed)+({relaxed:6,standard:4,extreme:2}[id])}
+ }
+ // Pickup stations are generated independently of frame rate. Visuals and the swept
+ // collection test use this same route-local centre, height and radius.
+@@ -536,7 +547,7 @@
+   this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
+   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
+   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
+-  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
++  this.crises=[];this.crisis=null;this.crisisResult=null;this.crisisWins=0;this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
+   if(mode==='escape')this.obstacleStream()
+   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
+   if(this.pursuit){this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
+@@ -680,6 +691,7 @@
+  challengeStep(dt){
+   if(this.mode!=='escape')return
+   if(this.challengeResult){this.challengeResult.left-=dt;if(this.challengeResult.left<=0)this.challengeResult=null}
++  if(this.crisis)return
+   const block=Math.floor(this.z/160),u=this.z%160
+   if(!this.challenge&&block!==this.challengeBlock&&u>=9&&u<=35){
+    this.challengeBlock=block
+@@ -698,13 +710,30 @@
+    this.challengeResult={name:s.name,won:true,left:2.4};this.challenge=null
+   }else if(c.left<=0){this.challengeResult={name:s.name,won:false,left:1.8};this.challenge=null}
+  }
++ crisisStep(dt){
++  if(this.mode!=='escape')return
++  if(this.crisisResult){this.crisisResult.left-=dt;if(this.crisisResult.left<=0)this.crisisResult=null}
++  if(!this.crisis&&!this.coast){
++   const p=this.crises.find(e=>!e.done&&e.first>=this.z&&e.first-this.z<=50)
++   if(p){p.done=true;this.crisis={...p,left:p.duration,progress:0};this.challenge=null;this.challengeBlock=p.id}
++  }
++  const c=this.crisis;if(!c)return
++  c.left-=dt
++  const gates=this.obstacles.filter(o=>o.crisis===c.id)
++  c.progress=gates.filter(o=>o.crisisClean&&!o.hit).length
++  const failed=this.coast||gates.some(o=>o.hit||o.resolved&&!o.crisisClean)||c.left<=0
++  if(failed||c.progress===c.count){
++   this.crisisResult={name:c.name,won:!failed,left:2.8,reward:c.reward};this.crisis=null
++   if(!failed){this.crisisWins++;this.bank+=500;this.collectPickup({kind:c.reward,z:this.z,collected:false});this.say(c.name+' · +500 / '+pickupSpecs[c.reward].name,'Perfect',1.6)}
++  }
++ }
+  speedCeiling(){return this.skill.active==='dash'?32:Math.max(this.roadBoost.left>0?30:this.items.buff.wind>0?27:this.difficultyProfile.cap,this.v)}
+  obstacleStream(){
+   if(!this.pursuit&&this.mode!=='escape')return
+   while(this.obstacleBlock*160<=this.z+195){
+-   const block=this.obstacleBlock++;this.obstacles.push(...makeObstacles(this.route,block,this.difficulty),...marineCourse(block).gates,...extremeCourse(block));this.obstacles.sort((a,b)=>a.z-b.z)
+-  }
+-  this.obstacles=this.obstacles.filter(o=>o.z>=this.z-35)
++   const block=this.obstacleBlock++,gates=makeObstacles(this.route,block,this.difficulty),plan=crisisPlan(this.route,block,this.difficulty,gates);if(plan){this.crises.push(plan);for(const o of gates)o.crisis=plan.id}this.obstacles.push(...gates,...marineCourse(block).gates,...extremeCourse(block));this.obstacles.sort((a,b)=>a.z-b.z)
++  }
++  this.obstacles=this.obstacles.filter(o=>o.z>=this.z-35||this.crisis?.id===o.crisis&&o.crisis!=null);this.crises=this.crises.filter(c=>c.last>=this.z-45||this.crisis?.id===c.id)
+  }
+  nextObstacle(range=41){
+   return this.mode==='escape'?this.obstacles.find(o=>!!o.coast===this.coast&&(!o.optional||Math.abs(this.x-o.x)<o.w+.65)&&!(this.coast&&this.z%1280>=979&&this.z%1280<1085&&this.x<-2.55&&!o.optional)&&!o.hit&&!o.resolved&&o.z+o.depth+.38>=this.z&&o.z-this.z<range):null
+@@ -750,6 +779,7 @@
+    }
+    if(!o.resolved&&this.z>far){
+     o.resolved=true
++    if(o.crisis!=null)o.crisisClean=!this.coast&&!before.coast&&(o.kind==='side'||!!o.preciseNear)
+     if(o.extreme!=null){
+      const e=this.extreme
+      if(o.extreme===0){e.zone=o.zone;e.chain=o.preciseNear?1:0}
+@@ -1126,6 +1156,7 @@
+   this.itemStep(dt,before)
+   this.boostStep(dt,before)
+   if(this.pursuit)this.chase(dt)
++  this.crisisStep(dt)
+   this.challengeStep(dt)
+  }
+  chase(dt){
+--- a/src/scene.js
++++ b/src/scene.js
+@@ -117,9 +117,15 @@
+    for(const x of [-o.w*.7,o.w*.7])for(const z of [-o.depth*.62,o.depth*.62])gateMesh(solid,darkGate,x,.09,z,.28,.18,.27)
+    for(const x of [-o.w*.7,o.w*.7])gateMesh(solid,cyanGate,x,o.h-.08,o.depth+.015,.22,.11,.025)
+   }
++  // Physical marker posts remain inside the existing obstacle silhouette; pulse is visual only.
++  const beacons=[]
++  if(o.crisis!=null)for(const x of [-o.w*.6,o.w*.6]){
++   const lamp=new T.Mesh(new T.SphereGeometry(.07,8,6),new T.MeshBasicMaterial({color:0xffbc55,transparent:true,opacity:.9}))
++   lamp.position.set(x,o.h-.08,o.depth+.018);solid.add(lamp);beacons.push(lamp)
++  }
+   const collapsed=gateMesh(root,darkGate,0,.04,0,o.w*2,.08,o.depth*2)
+   collapsed.visible=false
+-  return {root,solid,collapsed,movingHead,headBottom}
++  return {root,solid,collapsed,movingHead,headBottom,beacons}
+  }
+  function drawGates(g){
+   if(challengeRoute!==g.route){challengeRoot.clear();challengeNodes.clear();challengeRoute=g.route}
+@@ -136,6 +142,7 @@
+    if(movingHead)movingHead.position.y=o.bottom-headBottom
+    root.userData.bounds={depth:o.depth,w:o.w,h:o.postTop??o.h,z:o.z}
+    solid.visible=!o.hit;collapsed.visible=o.hit
++   for(const lamp of entry.beacons)lamp.material.opacity=.35+.65*(.5+.5*Math.sin(g.time*9))
+   }
+   for(const [id,entry] of challengeNodes)if(!visible.has(id)){challengeRoot.remove(entry.root);challengeNodes.delete(id)}
+  }
+--- a/src/hud.js
++++ b/src/hud.js
+@@ -39,7 +39,7 @@
+   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
+   bar(0,0,w,176,dark)
+   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
+-  text('樱 海 来 风   /   8.6',91,43,16,light,'left',true,true)
++  text('樱 海 来 风   /   8.7',91,43,16,light,'left',true,true)
+   const points=fmt(g.total),size=Math.min(54,470/points.length)
+   text(points,32,88,size,light,'left',true,true)
+   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
+@@ -82,7 +82,13 @@
+     bar(w-208,182,170,29,'#12394ee6',6);text('疾驰 ×'+b.chain+'  '+b.left.toFixed(1)+'s',w-124,197,15,mint,'center',true)
+     bar(w-208,211,170*b.left/2.8,3,mint,3)
+    }
+-   if(g.challenge){
++   if(g.crisis){
++    const e=g.crisis;bar(w-287,223,250,51,'#30243de9',5)
++    text(e.name+'  '+e.progress+'/'+e.count+'  ·  '+Math.ceil(e.left)+'s',w-162,238,15,gold,'center',true)
++    text('无碰撞连续通过 · '+pickupSpecs[e.reward].name,w-162,258,13,mint,'center')
++    bar(w-287,274,250*clamp(e.left/e.duration,0,1),3,gold,3)
++   }else if(g.crisisResult){const e=g.crisisResult;text(e.name+(e.won?' · 奖励已领取':' · 已错过'),w-155,238,15,e.won?mint:light,'center',true,true)}
++   else if(g.challenge){
+     const c=g.challenge,s=challengeSpecs[c.kind]
+     bar(w-274,223,237,30,'#182038e4',5);text((c.kind==='stunt'?'1冲刺 + 2特技':s.name)+'  '+Math.floor(c.progress||0)+'/'+c.goal+'  ·  '+Math.ceil(c.left)+'s',w-155,238,15,gold,'center',true)
+     bar(w-274,253,237*clamp(c.left/s.duration,0,1),3,mint,3)
+--- a/src/menu.js
++++ b/src/menu.js
+@@ -11,17 +11,18 @@
+  ['mountain','云岭盘山道','1452 m','穿过山地弯道，跳跃接山脊长杆。'],
+  ['construction','高架施工区','1962 m','连续跳跃货箱并下蹲通过门架。'],
+  ['maintenance','地铁检修区','2340 m','低姿穿过局部动态升降梁。'],
+- ['roof','天台捷径','2032 m','跨越屋顶连桥，接雨棚后回到街道。']
++ ['roof','天台捷径','2032 m','跨越屋顶连桥，接雨棚后回到街道。'],
++ ['crisis','动态危机','660 m','限时连续上跳、下蹲和侧闪，赢取稀有道具。']
+ ]
+ export function newPractice(id){
+- const escape=['train','extreme','matrix','lift','construction','maintenance'].includes(id),g=new Ride(3101,escape?'escape':'free')
+- const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
++ const escape=['train','extreme','matrix','lift','construction','maintenance','crisis'].includes(id),g=new Ride(3101,escape?'escape':'free')
++ const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},crisis:{z:660,v:18,x:0,coast:false},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
+  if(!start)throw Error('Unknown practice route')
+  Object.assign(g,start,{distance:start.z,manualLine:true})
+  g.y=g.roof=g.coast?Math.max(g.route.park(g.z,g.x),g.route.roof(g.z,g.x)):0
+  g.stream();g.idx=g.spots.findIndex(s=>s.z>g.z);if(g.idx<0)g.idx=g.spots.length
+  if(escape){g.pursuit.z=g.z-28;g.pursuit.grace=5;g.obstacleStream();g.pickupStream();g.boostStream()}
+- if(['matrix','lift','construction','maintenance'].includes(id)){g.started=false;g.practiceNoCapture=true;g.pursuit.grace=100}
++ if(['matrix','lift','construction','maintenance','crisis'].includes(id)){g.started=false;g.practiceNoCapture=true;g.pursuit.grace=100}
+  return g
+ }
+ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume}){
+@@ -35,7 +36,7 @@
+   if(!panel)return
+   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
+   if(panel==='home'){
+-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.6</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
++   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.7</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
+     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
+     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
+--- a/build.mjs
++++ b/build.mjs
+@@ -10,11 +10,11 @@
+ const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").textContent="无法启动，请使用支持 WebGL 2 的桌面浏览器并启用硬件加速。\\n"+e.message;console.error(e);window.captureError?.(String(e.stack))}').replaceAll('</script','<\\/script')
+ const escapeHtml=source('index.html').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
+ write('dist/疾速滑行.html',escapeHtml)
+-write('dist/疾速滑行-v8.6-逃亡演示.html',escapeHtml.replace('<title>','<title>实时演示 · '))
++write('dist/疾速滑行-v8.7-逃亡演示.html',escapeHtml.replace('<title>','<title>实时演示 · '))
+ const html=escapeHtml.replace('无限逃亡','自由滑行')
+-write('dist/疾速滑行-v8.6-自由滑行.html',html)
++write('dist/疾速滑行-v8.7-自由滑行.html',html)
+ 
+-write('dist/疾速滑行-v8.6-实时演示.html',html.replace('<title>','<title>实时演示 · '))
++write('dist/疾速滑行-v8.7-实时演示.html',html.replace('<title>','<title>实时演示 · '))
+ 
+ // Focused wall replay, driven by the regular 120 Hz game loop.
+ const wall=html.replace('<title>','<title>实时演示 · 贴墙复测 · ')
+@@ -30,7 +30,7 @@
+   if(cue&&cue.delta<.04)for(const key of cue.key){game.press(key);game.release(key)}
+  }
+  function loop(now){`)
+-write('dist/疾速滑行-v8.6-贴墙复测.html',wall)
++write('dist/疾速滑行-v8.7-贴墙复测.html',wall)
+ 
+ // Deterministic late turn just beyond the lake turnoff, with normal controls.
+ const forkRun=html.replace('<title>','<title>实时演示 · 右岔路 · ')
+@@ -51,7 +51,7 @@
+   }
+  }
+  function loop(now){`)
+-write('dist/疾速滑行-v8.6-岔路复测.html',forkRun)
++write('dist/疾速滑行-v8.7-岔路复测.html',forkRun)
+ 
+ // Reproducible rail session. Keep the release game and its records separate.
+ const practice=html.replace('<title>','<title>动作练习 · ')
+@@ -62,50 +62,50 @@
+  let best=0`)
+  .replace("if(demo&&k==='backspace')","if(k==='backspace'&&!sessionChanged){startPark();game.menuOpen=false;return}if(demo&&k==='backspace')")
+  .replace('if(!window.renderTest&&!demo&&!practiceMode)try{localStorage.setItem(recordKey(),best)}catch{}','')
+-write('dist/疾速滑行-v8.6-动作练习.html',practice)
++write('dist/疾速滑行-v8.7-动作练习.html',practice)
+ 
+ // Station shown in the reported screenshot, with the normal game controls.
+ const basin=practice.replace('动作练习 · ','540 米复测 · ')
+  .replace('z:517,distance:517,v:19,x:1.45','z:540,distance:540,v:26/3.6,x:-.85,lean:-.25,turn:-.11')
+  .replace('\n }\n startPark()', '\n  game.y=game.roof=game.route.park(game.z,game.x)\n }\n startPark()')
+-write('dist/疾速滑行-v8.6-540米复测.html',basin)
++write('dist/疾速滑行-v8.7-540米复测.html',basin)
+ 
+ const ocean=practice.replace('动作练习 · ','海底都市 · ')
+  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:798,distance:798,v:19,x:3,manualLine:true});game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)')
+-write('dist/疾速滑行-v8.6-海底直达.html',ocean)
++write('dist/疾速滑行-v8.7-海底直达.html',ocean)
+ const marineEscape=ocean.replace('海底都市 · ','海底逃亡练习 · ').replace('自由滑行','无限逃亡')
+  .replace('new Ride(3101),{z:798,distance:798,v:19,x:3,manualLine:true}',"new Ride(3101,'escape'),{z:880,distance:880,v:18,x:-.85,coast:true,manualLine:true}")
+  .replace('game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)','game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z);game.pursuit.z=game.z-28;game.pursuit.grace=5;game.obstacleStream();game.pickupStream();game.boostStream()')
+-write('dist/疾速滑行-v8.6-海底逃亡练习.html',marineEscape)
++write('dist/疾速滑行-v8.7-海底逃亡练习.html',marineEscape)
+ const railYard=marineEscape.replace('海底逃亡练习 · ','双线列车练习 · ')
+  .replace('z:880,distance:880,v:18,x:-.85,coast:true,manualLine:true}', 'z:920,distance:920,v:13,x:-7.8,coast:true,manualLine:true,time:4,arrival:0}')
+  .replace('game.stream();game.idx=', 'game.y=game.roof=game.route.park(game.z,game.x);game.stream();game.idx=')
+-write('dist/疾速滑行-v8.6-双线列车练习.html',railYard)
++write('dist/疾速滑行-v8.7-双线列车练习.html',railYard)
+ const extremePractice=railYard.replace('双线列车练习 · ','极限捷径练习 · ')
+  .replace('z:920,distance:920,v:13,x:-7.8,coast:true,manualLine:true,time:4,arrival:0','z:978,distance:978,v:18,x:-3.55,coast:true,manualLine:true')
+-write('dist/疾速滑行-v8.6-极限捷径练习.html',extremePractice)
++write('dist/疾速滑行-v8.7-极限捷径练习.html',extremePractice)
+ 
+ 
+ 
+ const flow=practice.replace('动作练习 · ','动量练习 · ')
+  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:550,distance:550,v:16,x:3,coast:true,idx:9,manualLine:true});game.y=game.roof=game.route.park(game.z,game.x)')
+-write('dist/疾速滑行-v8.6-动量练习.html',flow)
++write('dist/疾速滑行-v8.7-动量练习.html',flow)
+ 
+ const street=practice.replace('动作练习 · ','街头练习 · ')
+  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9','z:253,distance:253,v:15,x:-3.65,coast:false,idx:5')
+-write('dist/疾速滑行-v8.6-街头练习.html',street)
++write('dist/疾速滑行-v8.7-街头练习.html',street)
+ 
+ const port=practice.replace('动作练习 · ','海港练习 · ')
+  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:1120,distance:1120,v:16,x:2.55,coast:true,idx:9,manualLine:true});game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)')
+-write('dist/疾速滑行-v8.6-海港练习.html',port)
++write('dist/疾速滑行-v8.7-海港练习.html',port)
+ 
+ // Focused continuous connection practice on the existing street fixtures.
+ const transfer=practice.replace('动作练习 · ','接滑练习 · ')
+  .replace('z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})','z:51,distance:51,v:16,x:1.92,coast:true,idx:1,manualLine:true});game.stream();game.idx=game.spots.findIndex(s=>s.z>game.z)')
+-write('dist/疾速滑行-v8.6-接滑练习.html',transfer)
++write('dist/疾速滑行-v8.7-接滑练习.html',transfer)
+ 
+ // Direct practice routes share the normal game and existing world.
+-for(const [id,title] of [['matrix','障碍矩阵练习'],['lift','动态升降梁练习'],['mountain','云岭练习'],['construction','施工练习'],['maintenance','检修练习'],['roof','天台练习']]){
++for(const [id,title] of [['crisis','动态危机练习'],['matrix','障碍矩阵练习'],['lift','动态升降梁练习'],['mountain','云岭练习'],['construction','施工练习'],['maintenance','检修练习'],['roof','天台练习']]){
+  const focused=practice.replace('动作练习 · ',title+' · ').replace(/Object.assign\(game,new Ride\(3101\),\{z:517[^\n]+/, 'Object.assign(game,newPractice('+JSON.stringify(id)+'))')
+- write('dist/疾速滑行-v8.6-'+title+'.html',focused)
++ write('dist/疾速滑行-v8.7-'+title+'.html',focused)
+ }
+--- a/index.html
++++ b/index.html
+@@ -1,5 +1,5 @@
+ <!doctype html>
+-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 8.6</title>
++<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 8.7</title>
+ <style>
+ *{margin:0}body{background:#71d0fa;color:white;font:700 18px system-ui;overflow:hidden}canvas{width:100%;height:100%;position:fixed;inset:0}#loading{position:absolute;top:45%;width:100%;text-align:center;white-space:pre-line;text-shadow:0 2px 5px #2863a7}
+ #game-menu[hidden]{display:none}
+--- a/package.json
++++ b/package.json
+@@ -1 +1 @@
+-{"name":"shiosai-downhill","version":"8.6.0","type":"module","private":true,"scripts":{"test":"node --experimental-test-isolation=none --test tests/*.mjs","build":"node build.mjs"}}
++{"name":"shiosai-downhill","version":"8.7.0","type":"module","private":true,"scripts":{"test":"node --experimental-test-isolation=none --test tests/*.mjs","build":"node build.mjs"}}
+--- a/README.md
++++ b/README.md
+@@ -2,7 +2,7 @@
+ 
+ # 疾速滑行 · 樱海来风
+ 
+-**v8.6 · 光影疾驰**
++**v8.7 · 动态危机**
+ 
+ 从樱花坡顶一路疾驰，在都市、列车、海底隧道和海港间自由选路。
+ 无限下坡 × 极限逃亡 × 街头特技 · 原创日漫风格 3D 滑板游戏
+@@ -11,17 +11,27 @@
+ [![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?style=for-the-badge&color=DD7059)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
+ [![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
+ 
+-[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.6) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
++[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.7) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+ 
+ ![v8.2 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/menu.png)
+ 
+ </div>
+ 
++## v8.7 · 动态危机
++- 极限逃亡中按地图种子随机触发限时街区事件：街区封路、施工应急通道、山道避险、车辆警报。
++- 提前约 50 米预警；跳跃、低姿穿越、侧闪连段全部成功才有额外 500 分及对应道具，绕路或超时只失去奖励，不增加追捕失误。
++- 休闲、进阶、极限依次增加事件频率，事件沿用已有验证过的障碍矩阵和碰撞体，不改变操控。
++- [动态危机专项练习](https://vicky02aaa.github.io/MoNiHuaBan/crisis.html) · [真实操作录屏](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v8.7/v8.7-actual-play.webm)
++
++| 跳跃 | 下蹲 |
++| --- | --- |
++| ![上跳](media/v8.7/crisis-jump.png) | ![低姿](media/v8.7/crisis-duck.png) |
++
+ ## 选择你的玩法
+ 
+ | 极限逃亡 | 自由滑行 | 专项练习 |
+ | --- | --- | --- |
+-| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 十一处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港、障碍矩阵、动态升降梁。 |
++| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 十二处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港、障碍矩阵、动态升降梁。 |
+ 
+ | 城市特技 | 海底线路 |
+ | --- | --- |
