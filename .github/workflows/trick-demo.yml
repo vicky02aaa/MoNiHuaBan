@@ -28,7 +28,7 @@ jobs:
           cp dist/疾速滑行.html qa/index.html
           cp dist/疾速滑行-v9.0-极限连线练习.html qa/combo.html
           cp dist/疾速滑行-v9.0-接滑练习.html qa/transfer.html
-          cp dist/疾速滑行-v9.0-海港练习.html qa/spin.html
+          cp dist/疾速滑行-v9.0-自由滑行.html qa/spin.html
           cp dist/疾速滑行-v9.0-云岭练习.html qa/rail.html
           python3 -m http.server 8765 --bind 127.0.0.1 --directory qa >/tmp/trick-http.log 2>&1 &
           cat > trick-demo.mjs <<'NODE'
@@ -58,7 +58,13 @@ jobs:
                   game.press('w')
                   let stage=0,manual
                   const tap=k=>{game.press(k);game.release(k)}
-                  if(id==='spin')game.press('shift')
+                  if(id==='spin'){
+                    game.press('shift')
+                    for(let j=0;j<30;j++){
+                      for(let k=0;k<10;k++)game.step(1/120)
+                      paint(game.time)
+                    }
+                  }
                   if(id==='transfer'){tap(' ');game.press('g')}
                   window.advance=i=>{
                     if(id==='combo'){
@@ -96,7 +102,7 @@ jobs:
               if(name==='combo')assert(frames.at(-1).line>=3)
               if(name==='rail')assert(rails.includes('山脊长杆'))
               if(name==='transfer')assert.deepEqual(rails,['花坛滑台','弧形杆','断杆续接'])
-              if(name==='spin')assert(frames.some(f=>f.action==='spin'&&f.turns===1)&&!frames.at(-1).air&&frames.every(f=>f.night>.9))
+              if(name==='spin')assert(frames.some(f=>f.action==='spin'&&f.turns===1)&&!frames.at(-1).air)
               await page.close()
             }
           } finally {await browser.close()}
@@ -113,8 +119,8 @@ jobs:
           done
           ffmpeg -v error -framerate 15 -i transfer/%03d.png -framerate 30 -i spin/%03d.png -framerate 20 -i combo/%03d.png -framerate 15 -i rail/%03d.png -filter_complex "[0:v]fps=30[a];[1:v]fps=30[b];[2:v]fps=30[c];[3:v]fps=30[d];[a][b][c][d]concat=n=4:v=1:a=0[v]" -map "[v]" -pix_fmt yuv420p -c:v libx264 -crf 18 -movflags +faststart -y "$out/tricks.mp4"
           ffmpeg -v error -xerror -i "$out/tricks.mp4" -f null -
-          for source in media/showcase/harbor-tricks.gif "$out"/{transfer,spin,combo,rail}.gif; do
-            ffmpeg -v error -i "$source" -vf "select='eq(n,8)+eq(n,17)+eq(n,21)+eq(n,30)',scale=288:162,tile=2x2" -frames:v 1 -q:v 4 -y sheet.jpg
+          for source in "$out"/{transfer,spin,combo,rail}.gif; do
+            ffmpeg -v error -i "$source" -vf "select='not(mod(n,5))',scale=240:135,tile=4x4" -frames:v 1 -q:v 4 -y sheet.jpg
             echo "SHEET $source"
             base64 -w 800 sheet.jpg
             echo ENDSHEET
@@ -129,5 +135,5 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add media/freestyle
           git diff --cached --quiet && exit 0
-          git commit -m 'docs: record clean v9.0 transfers, 360 spin and wall line with CJK fonts'
+          git commit -m 'docs: move 360 to open downhill and refresh the trick reel'
           git push origin HEAD:main
