@@ -14,17 +14,32 @@
 
 <a href="https://vicky02aaa.github.io/MoNiHuaBan/"><img src="media/showcase/play.svg" width="390" alt="点击在线试玩疾光"></a>
 
-[**浏览器直接开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/skate-v9.0.html)　｜　[观看实机录屏](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/v9.0-actual-play.webm)
+[**浏览器直接开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/skate-v9.0.html)　｜　[观看特技集锦 MP4](media/showcase/tricks.mp4)
 
 <sub>推荐使用支持 WebGL 2 的桌面浏览器，搭配键盘和鼠标。离线版下载后直接打开 HTML 即可。</sub>
 
 <br>
 
-<a href="https://vicky02aaa.github.io/MoNiHuaBan/harbor.html"><img src="media/showcase/neon.gif" width="720" alt="夜色中的潮汐货港，滑板拖着彩色轮光向前疾驰"></a>
+<a href="https://vicky02aaa.github.io/MoNiHuaBan/line.html"><img src="media/showcase/combo-tricks.gif" width="720" alt="街头三连，贴墙蹬离、空中转板、后轮平衡"></a>
 
-<sub>潮汐货港 · 点击动图，从 1120 米处的夜景出发</sub>
+<sub>贴墙反跳 → 空中转板 → 后轮平衡　·　点动图练习街头三连</sub>
 
 </div>
+
+## 试试这套街头三连
+
+进入[极限连线练习](https://vicky02aaa.github.io/MoNiHuaBan/line.html)，按住 <kbd>W</kbd> 出发。
+
+1. **贴墙**　接近左侧墙面时按 <kbd>空格</kbd> 起跳，按住 <kbd>F</kbd> 接墙。
+2. **反跳转板**　贴稳后松开 <kbd>F</kbd>，再按一次 <kbd>空格</kbd> 蹬离墙面，紧接着按 <kbd>Q</kbd>。
+3. **后轮平衡**　等轮子落地，按住鼠标左键滑一段，再松开收招。
+
+## 白天磨杆，入夜抓板
+
+| [云岭盘山道 · 山脊长杆](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) | [潮汐货港 · 转板翻接抓板](https://vicky02aaa.github.io/MoNiHuaBan/harbor.html) |
+| :---: | :---: |
+| [![滑板落上长杆，火花从板底迸出](media/showcase/rail.gif)](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) | [![夜色中起跳转板翻，空中抓板后落地](media/showcase/harbor-tricks.gif)](https://vicky02aaa.github.io/MoNiHuaBan/harbor.html) |
+| 按住 <kbd>W</kbd> 靠近长杆，按 <kbd>空格</kbd> 起跳，再按住 <kbd>F</kbd> 接杆。看板底的火花，快到杆尾时再跳一次。 | 按住 <kbd>空格</kbd> 起跳，松开后按 <kbd>E</kbd> 转板翻。等板面转回脚下，按鼠标右键抓板。 |
 
 ## 第一趟，先滑到 100 米
 
@@ -37,15 +52,6 @@
 
 第一项里程任务完成后，按 <kbd>M</kbd> 回到菜单，打开「生涯与涂装」，就能换上第一款解锁的配色「潮汐薄荷」。
 
-## 跳上滑杆，再从墙上蹬出去
-
-| [云岭盘山道 · 山脊长杆](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) | [街头 · 贴墙反跳](https://vicky02aaa.github.io/MoNiHuaBan/line.html) |
-| :---: | :---: |
-| [![滑板落上长杆，火花从板底迸出](media/showcase/rail.gif)](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) | [![蹬墙后空中转板，再落回街道](media/showcase/trick.gif)](https://vicky02aaa.github.io/MoNiHuaBan/line.html) |
-| 按住 <kbd>W</kbd> 靠近长杆，按 <kbd>空格</kbd> 起跳，再按住 <kbd>F</kbd> 接杆。看板底的火花，快到杆尾时再跳一次。 | 起跳后按住 <kbd>F</kbd> 接墙。贴稳后按 <kbd>空格</kbd> 蹬离墙面，接 <kbd>Q</kbd> 转板。 |
-
-想接出三连？转板落地后，按住鼠标左键做后轮平衡。每次换一种动作续上连线，间隔别超过 5 秒。
-
 ## 天黑了，往海底走
 
 <p align="center">
@@ -57,7 +63,7 @@
 - **钻过检修区**　进入[海底捷径](https://vicky02aaa.github.io/MoNiHuaBan/extreme.html)，跳过第一道障碍，按住 <kbd>C</kbd> 从横梁下穿过，再起跳。
 - **换条路回城**　从[天台捷径](https://vicky02aaa.github.io/MoNiHuaBan/roof.html)穿过连桥，顺着雨棚回到街道。
 
-<sub>以上六段动图均取自 v9.0 的 Chromium 实机画面，由自动键鼠操作采集。动图经过缩放和压缩，粒子、轮光与夜景由游戏实时渲染。</sub>
+<sub>六段动图均为 v9.0 在 Chromium 中实时渲染的游戏画面。街头三连和海港抓板由脚本输入动作，按原速的 75% 回放。</sub>
 
 ## 想试试被追上的感觉？
 
