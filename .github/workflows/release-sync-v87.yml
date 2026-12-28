@@ -43,9 +43,9 @@ jobs:
           python3 - <<'PY'
           import os,pathlib
           t=pathlib.Path(os.environ['RUNNER_TEMP'])
-          probe="globalThis.qaRead=()=>({z:game.z,x:game.x,y:game.y,v:game.v,duck:game.duck,hits:game.obstacleHits,wins:game.crisisWins,crisis:game.crisis,result:game.crisisResult});"
+          probe="globalThis.qaRead=()=>({z:game.z,x:game.x,y:game.y,v:game.v,duck:game.duck,hits:game.obstacleHits,wins:game.crisisWins,started:game.started,paused:game.paused,keys:[...game.keys],crisis:game.crisis,result:game.crisisResult});"
           for src,dst in [(t/'old/dist/疾速滑行-v8.6-障碍矩阵练习.html','old.html'),(pathlib.Path('dist/疾速滑行-v8.7-动态危机练习.html'),'crisis.html')]:
-           (t/'site-test'/dst).write_text(src.read_text().replace('function loop(now){',probe+'function loop(now){',1))
+           (t/'site-test'/dst).write_text(src.read_text().replace('let best=0',probe+'let best=0',1))
           PY
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk
@@ -118,3 +118,5 @@ jobs:
           done
           echo "Pages propagation not yet verified"
           exit 1
+
+# Retry with explicit browser checkpoint diagnostics
