@@ -299,6 +299,16 @@ export function transferEnvelope(speed,enhanced=false,transfer=false){
  return {reach:(enhanced?1.48:1.12)+.18*fast,high:(enhanced?.72:.5)+.08*fast,settle:transfer?8+2*fast:8}
 }
 export function wallExitAngle(speed){return Math.min(.36,Math.asin(clamp(6.5/Math.max(1,speed),0,1)))}
+// Distinct successfully completed action families, independent of score locks.
+export function lineCategory(name){
+ if(/墙|跨壁/.test(name))return 'wall'
+ if(/滑杆|滑线|扶手|花坛|双桥|前桥|换杆/.test(name))return 'rail'
+ if(/翻板|转板|转体|抓板|豚跳/.test(name))return 'air'
+ if(/平衡|横滑|回切|折返/.test(name))return 'balance'
+ if(/跨层|雨棚|列车|车厢|螺旋速降|渡轮/.test(name))return 'terrain'
+ return null
+}
+export function lineLandingLoss(loss,count){return loss*(count>=4?.8:count>=2?.9:1)}
 export function landingDynamics(turn,verticalSpeed,speed){
  const slip=Math.sin(turn),hard=Math.max(0,-verticalSpeed-8.5)
  const loss=clamp(.28*slip*slip+hard*.005,0,.1)
@@ -560,6 +570,7 @@ export class Ride{
   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
   this.crises=[];this.crisis=null;this.crisisResult=null;this.crisisWins=0;this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
+  this.line={count:0,best:0,tier:0,left:0,last:null,pulse:0}
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
@@ -909,7 +920,18 @@ export class Ride{
   return delta<1.46&&delta>=-.17?{...q,delta}:null
  }
  say(msg,grade='',ttl=1.18){Object.assign(this,{msg,grade,ttl})}
+ resetLine(){Object.assign(this.line,{count:0,tier:0,left:0,last:null,pulse:0})}
+ recordLine(name,grade,source){
+  if(source!=='trick')return
+  if(grade==='Sketchy'){this.resetLine();return}
+  if(grade!=='Clean'&&grade!=='Perfect')return
+  const kind=lineCategory(name),l=this.line
+  if(!kind||kind===l.last)return
+  l.count=Math.min(99,l.count+1);l.best=Math.max(l.best,l.count);l.last=kind;l.left=5
+  l.tier=l.count>=4?3:l.count>=3?2:l.count>=2?1:0;l.pulse=.55
+ }
  award(name,n,grade,big=false,source='trick'){
+  this.recordLine(name,grade,source)
   this.gainSkill(name,n,grade,big,source)
   if(this.regionId&&grade!=='Sketchy'&&(big||source==='dodge'))this.regionFx=Math.max(this.regionFx,.65)
   const challenge=this.challenge
@@ -1137,7 +1159,7 @@ export class Ride{
   if(this.coast&&u>=1156&&u<1197)candidates.push({type:'rail',port:true,stair:true,z:this.z-u+1156,x:2.55,len:42,h:this.route.lineHeight(this.z),base:750,name:u<1172?'自动扶梯扶手':'海港滑线'})
   const envelope=transferEnvelope(this.v,enhanced,this.fromRail!=null),limit=envelope.reach
   const direction=Number(this.keys.has('d'))-Number(this.keys.has('a'))
-  const eligible=candidates.filter(r=>{
+  const eligible=r=>{
    if(r.z===this.fromRail||this.z<r.z||this.z>r.z+r.len-Math.max(1,this.v*.12))return false
    const x=this.route.railX(r,this.z),dx=x-this.x,wall=r.type==='wall',h=wall?1.38:r.h??.78
    if(Math.abs(dx)>limit||direction*dx<-.28)return false
@@ -1149,8 +1171,14 @@ export class Ride{
    // A nearby rail is eligible only on the current surface and within clear reach.
    if(this.coast){for(let t=0;t<=1;t+=.25){const at=this.x+dx*t;if(Math.max(this.route.park(this.z,at),this.route.roof(this.z,at))>h+.05)return false}}
    return true
-  }).sort((a,b)=>Math.abs(this.route.railX(a,this.z)-this.x)-Math.abs(this.route.railX(b,this.z)-this.x))
-  const r=eligible[0];if(!r)return false
+  }
+  let r=null,nearest=Infinity
+  for(const candidate of candidates){
+   if(!eligible(candidate))continue
+   const gap=Math.abs(this.route.railX(candidate,this.z)-this.x)
+   if(gap<nearest){nearest=gap;r=candidate}
+  }
+  if(!r)return false
   const swap=this.fromRail!=null,wall=r.type==='wall'
   this.storeMove()
   if(this.spots[this.idx]===r)this.idx++
@@ -1230,6 +1258,7 @@ export class Ride{
   // Distance is feedback only; safe riding and braking never cause an automatic loss.
  }
  mistake(kind,distinct=false){
+  this.resetLine()
   if(this.practiceNoCapture)return false
   const p=this.pursuit
   if(!p||p.caught||p.hitGuard>0&&!distinct)return false
@@ -1258,6 +1287,7 @@ export class Ride{
   this.regionFx=Math.max(0,this.regionFx-dt)
   if((region?.id??null)!==this.regionId){this.regionId=region?.id??null;this.regionFx=region?.id ? .9:0}
   this.time+=dt;this.recovery=Math.max(0,this.recovery-dt);this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt);this.comboFX=Math.max(0,this.comboFX-dt);this.comboWindow=Math.max(0,this.comboWindow-dt);if(!this.comboWindow)this.fxChain=0
+  this.line.left=Math.max(0,this.line.left-dt);this.line.pulse=Math.max(0,this.line.pulse-dt);if(!this.line.left&&this.line.count)this.resetLine()
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
   this.protected=Math.max(0,this.protected-dt)
   this.pivotTime=Math.max(0,this.pivotTime-dt)
@@ -1563,7 +1593,7 @@ export class Ride{
     const landing=landingDynamics(this.turn,this.vy,this.v)
     this.impact=this.land=landing.impact
     this.recovery=this.recoveryDuration=landing.recovery
-    this.landingLoss=landing.loss;this.v*=landing.retention
+    this.landingLoss=lineLandingLoss(landing.loss,this.line.count);this.v*=1-this.landingLoss
     this.y=surfaceY;this.vy=0;this.air=false
     const crossed=this.crossWall*this.x<-.4
     this.crossWall=0

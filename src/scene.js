@@ -727,11 +727,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const age=g.time-pulseAt
   pulse.visible=age>=0&&age<.46
   if(pulse.visible){const u=age/.46;pulse.scale.setScalar(.37+u*1.85);pulse.material.opacity=.57*(1-u)**2}
-  comboPulse.visible=g.comboFX>0&&g.comboTier>1
+  const linePulse=g.line.tier>=1?g.line.pulse:0,comboTime=Math.max(g.comboFX,linePulse)
+  comboPulse.visible=comboTime>0&&(g.comboTier>1||linePulse>0)
   if(comboPulse.visible){
-   const u=1-g.comboFX/.55;comboPulse.position.copy(rider.position);comboPulse.position.y+=.06
+   const u=1-comboTime/.55;comboPulse.position.copy(rider.position);comboPulse.position.y+=.06
    comboPulse.scale.setScalar(.67+u*(g.comboTier===3?2.2:1.45));comboPulse.material.opacity=.45*(1-u)
-   comboPulse.material.color.set(g.comboTier===3?0xffb3ed:0xffdf91)
+   comboPulse.material.color.set(linePulse>0?g.line.tier===3?0xffb3ed:0x8ff9df:g.comboTier===3?0xffb3ed:0xffdf91)
   }
   const rain=weather.rain,boost=g.skill.active==='dash'||g.roadBoost.left>0||g.items.buff.wind>0
   const haste=clamp((g.v-19)/12,0,1)*(boost?1:.5)
@@ -1045,7 +1046,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   // Changing lanes changes the coordinate origin, not the camera position.
   if(rig.route===g.route&&rig.coast!==g.coast)rig.x+=(g.coast?-1:1)*g.route.fork(g.z)
   rig.coast=g.coast
-  const lateral=damp('x',g.x-.165*dir-.13*curve,14)
+  const lateral=damp('x',g.x-.165*dir-.13*curve,g.line.count>=2&&g.v>18?12:14)
   // The wall is on the left. Blend onto a street-side tracking line before entry.
   const walls=g.coast?[]:[...g.spots,...g.route.wallLinks(Math.floor(g.z/80)),...g.route.wallLinks(Math.max(0,Math.floor(g.z/80)-1))].filter(s=>s.type==='wall'&&g.z>s.z-16&&g.z<s.z+s.len+22)
   const wall=walls[0]

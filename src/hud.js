@@ -39,7 +39,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.8',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.9',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -49,6 +49,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
    text('+'+fmt(g.combo),205,140,18,light,'right',true)
   }
   text('最高锁分  '+fmt(best),35,g.count?177:135,15,light,'left',false,true)
+  if(g.line.count>=2){const l=g.line,y=g.count?194:152;bar(31,y,186,27,'#17384de8',5);text('极限连线 ×'+l.count,43,y+13,15,l.tier===3?gold:mint);text(l.left.toFixed(1)+'s',205,y+13,14,light,'right',true);bar(31,y+27,186*l.left/5,3,mint,2)}
   text(String(Math.floor(g.v*3.6)).padStart(2,'0'),w-106,56,50,light,'right',true,true)
   text('km/h',w-35,67,18,light,'right',true,true)
   const distance=g.distance<1000?Math.floor(g.distance)+' m':(Math.floor(g.distance/10)/100).toFixed(2)+' km'
