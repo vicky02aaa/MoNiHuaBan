@@ -28,7 +28,7 @@
 | :---: | :---: |
 | [![街头三连实机演示，蹬墙反跳，空中转板，落地接后轮平衡](media/freestyle/combo.gif)](https://vicky02aaa.github.io/MoNiHuaBan/line.html) | [![空中转体 360°实机演示，从樱花坡腾空，带板转过一整圈](media/freestyle/spin.gif)](https://vicky02aaa.github.io/MoNiHuaBan/#free) |
 | 蹬墙反跳，空中转板，落地接后轮平衡 | 从樱花坡腾空，带板转过一整圈 |
-| **[连续换杆](https://vicky02aaa.github.io/MoNiHuaBan/transfer.html)** | **[山脊磨杆](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html)** |
+| **[连续换杆](https://vicky02aaa.github.io/MoNiHuaBan/transfer.html)** | **[山脊滑行](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html)** |
 | [![连续换杆实机演示，从花坛滑台跳上弧形杆，再越过断口](media/freestyle/transfer.gif)](https://vicky02aaa.github.io/MoNiHuaBan/transfer.html) | [![山脊磨杆实机演示，沿长杆滑入弯道，板底一路擦出火花](media/freestyle/rail.gif)](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) |
 | 从花坛滑台跳上弧形杆，再越过断口 | 沿长杆滑入弯道，板底一路擦出火花 |
 
