@@ -20,7 +20,7 @@ test('manual switches the supporting truck and pays only on sustained contact',(
 })
 test('wall push clears surface and banks two air tricks on landing',()=>{
  const g=ride(258,-3.65)
- tick(g,75);tap(g,'k');tick(g,60)
+ tick(g,75);tap(g,'g');tick(g,60)
  assert.equal(g.grind.type,'wall');assert(g.y>1.3)
  tap(g,' ');tap(g,'q');tick(g,39);assert.equal(g.action.type,'shove')
  tap(g,'e');assert.equal(g.action.type,'varial')
@@ -43,13 +43,13 @@ test('grab release into flip and different chord types',()=>{
 })
 test('rising wall catch cannot instantly recapture the wall after kick',()=>{
  const g=ride(270,-3.55)
- tap(g,' ');tick(g,13);tap(g,'k');assert.equal(g.grind.type,'wall')
- tick(g,24);tap(g,' ');tap(g,'k');assert(!g.grind&&g.air)
+ tap(g,' ');tick(g,13);tap(g,'g');assert.equal(g.grind.type,'wall')
+ tick(g,24);tap(g,' ');tap(g,'g');assert(!g.grind&&g.air)
 })
 
 import {readFileSync} from 'node:fs'
 test('practice build reaches the wall and resets via live input listeners',()=>{
- const page=readFileSync('dist/疾速滑行-v8.1-街头练习.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v8.2-街头练习.html','utf8')
  assert(page.includes('<title>街头练习'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -61,8 +61,7 @@ test('practice build reaches the wall and resets via live input listeners',()=>{
  for(let i=0;i<3;i++){
   assert.equal(g.z,253)
   key('w');play(61)
-  events.mousedown({target:canvas,button:2,preventDefault(){}})
-  events.mouseup({target:canvas,button:2,preventDefault(){}})
+  key('f');events.keyup({key:'f',preventDefault(){}})
   assert.equal(g.grind?.type,'wall')
   play(30);key(' ');key('q');play(20);key('e');play(55)
   assert.equal(g.lastMove,'转板翻')

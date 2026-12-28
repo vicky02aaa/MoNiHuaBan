@@ -42,7 +42,7 @@ function startMode(id){
  router.clear()
  sessionChanged=chosen=true;practiceMode=id.startsWith('route:')?id.slice(6):null
  Object.assign(game,practiceMode?newPractice(practiceMode):new Ride(undefined,id))
- game.menuOpen=false;game.paused=false
+ game.menuOpen=false;game.paused=false;game.snapAssist=controls.assist
  refreshScore();if(practiceMode)best=0
 }
 function resetSession(){
@@ -160,7 +160,7 @@ function playDemo(){
  const station=game.z%1280
  if(station>539.6&&station<543)game.press('c')
  else game.release('c')
- if(station>1158&&station<1168&&game.coast&&!game.grind){game.press('k');game.release('k')}
+ if(station>1158&&station<1168&&game.coast&&!game.grind){game.press('g');game.release('g')}
  if(station>1208&&station<1215&&game.air&&game.action.type==='jump'){game.press('e');game.release('e')}
  if(game.z>=137&&game.z<153)game.press('e');else game.release('e')
  // Steer through a pair of linked bends, then set up the rail line.
@@ -181,7 +181,7 @@ function playDemo(){
     tap(' ')
     if(z>115){game.press('shift');game.press('j');tap('k');game.release('j');game.release('shift')}
     else tap('j')
-   }else if(air&&z<115&&game.vy<0&&game.y<1.09&&action.type!=='grab')tap('k')
+   }else if(air&&z<115&&game.vy<0&&game.y<1.09&&action.type!=='grab')tap('g')
    else if(air&&z>121&&action.type==='tre'&&action.t>.55)tap('k')
   }
  }else if(game.z>486&&game.z<637){
@@ -195,7 +195,7 @@ function playDemo(){
   }
   if(z>585&&z<599&&!game.keys.has('k'))game.press('k')
   if(z>=599)game.release('k')
-  if(air&&z>=605&&z<612&&game.vy<0&&game.y<1.48)game.press('k')
+  if(air&&z>=605&&z<612&&game.vy<0&&game.y<1.48){game.press('g');game.release('g')}
   if(grind&&z>617){game.press(' ');game.release(' ')}
  }else if(game.z>642&&game.z<789){
   const {z,coast,air,action}=game
@@ -215,7 +215,7 @@ function playDemo(){
    if(u>start+5&&u<start+6)game.release(' ')
   }
   if(game.air&&game.vy<0&&(u>=866&&u<880||u>=984&&u<1039||u>=1050&&u<1090)){
-   game.press('k');game.release('k')
+   game.press('g');game.release('g')
   }
  }else if(game.z>=154){
   game.release('a');game.release('d')
@@ -238,7 +238,7 @@ function playDemo(){
 }
 function loop(now){
  budget+=Math.min(.1,(now-prev)/1000);prev=now
- while(budget>=1/120){if(demo)playDemo();game.step(1/120);budget-=1/120}
+ while(budget>=1/120){game.snapAssist=controls.assist;if(demo)playDemo();game.step(1/120);budget-=1/120}
  paint(game.started?game.time:now/1000)
  if(demo){
   frames++
