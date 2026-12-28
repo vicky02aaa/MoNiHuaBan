@@ -120,3 +120,5 @@ jobs:
           exit 1
 
 # Retry with explicit browser checkpoint diagnostics
+
+# Verify timely jumps with rendered-frame checkpoint tolerance
