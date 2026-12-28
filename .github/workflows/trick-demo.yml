@@ -1,0 +1,97 @@
+name: Record trick demonstrations
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/trick-demo.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  record:
+    if: github.ref == 'refs/heads/main' && github.repository == 'vicky02aaa/MoNiHuaBan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build game and record real WebGL frames
+        run: |
+          set -eu
+          node build.mjs
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+          mkdir -p qa combo harbor
+          cp dist/疾速滑行-v9.0-极限连线练习.html qa/combo.html
+          cp dist/疾速滑行-v9.0-海港练习.html qa/harbor.html
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory qa >/tmp/trick-http.log 2>&1 &
+          cat > trick-demo.mjs <<'NODE'
+          import {chromium} from 'playwright'
+          import assert from 'node:assert/strict'
+          const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--no-sandbox']})
+          try {
+            for(const name of ['combo','harbor']){
+              const page=await browser.newPage({viewport:{width:960,height:540}})
+              page.on('pageerror',e=>console.error(e))
+              await page.addInitScript(()=>{
+                window.renderTest={w:960,h:540,start({game,paint}){
+                  const id=location.pathname.includes('combo')?'line':'harbor'
+                  game.press('w')
+                  let stage=0,manual
+                  window.advance=i=>{
+                     if(id==='line'){
+                     if(!stage&&game.z>=263){game.press(' ');game.release(' ');game.press('g');stage++}
+                     if(stage===1&&game.grind){game.release('g');stage++}
+                     if(stage===2&&game.z>=277){game.press(' ');game.release(' ');game.press('q');game.release('q');stage++}
+                     if(stage===3&&!game.air&&game.recovery>0){game.press('j');manual=game.z;stage++}
+                     if(stage===4&&game.z>=manual+17){game.release('j');stage++}
+                     }else{
+                     if(i===4)game.press(' ')
+                     if(i===8){game.release(' ');game.press('e');game.release('e')}
+                     if(i===17)game.press('k')
+                     if(i===24)game.release('k')
+                     }
+                     for(let n=0;n<6;n++)game.step(1/120)
+                    paint(game.time)
+                    return {action:game.action?.type,rail:game.grind?.type,line:game.line.count,falls:game.falls,air:game.air,night:game.route.light(game.z).night}
+                  }
+                }}
+              })
+              await page.goto('http://127.0.0.1:8765/'+name+'.html')
+              await page.waitForFunction(()=>!!window.advance,null,{timeout:90000})
+              const frames=[]
+              for(let i=0;i<(name==='combo'?64:34);i++){
+                frames.push(await page.evaluate(i=>window.advance(i),i))
+                await page.screenshot({path:name+'/'+String(i).padStart(3,'0')+'.png'})
+              }
+              console.log(name,JSON.stringify(frames.filter((_,i)=>i%4===0)))
+              assert(frames.every(f=>f.falls===0))
+              if(name==='combo')assert(frames.some(f=>f.rail==='wall')&&frames.some(f=>f.action==='shove')&&frames.at(-1).line>=3)
+              else assert(frames.some(f=>f.action==='varial')&&frames.some(f=>f.action==='grab')&&!frames.at(-1).air&&frames.every(f=>f.night>.9))
+              await page.close()
+            }
+          } finally {await browser.close()}
+          NODE
+          node trick-demo.mjs
+      - name: Encode and verify clips
+        run: |
+          set -eu
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          for name in combo harbor; do
+            out="media/showcase/$name-tricks.gif"
+            ffmpeg -v error -framerate 15 -i "$name/%03d.png" -filter_complex "scale=640:360:flags=lanczos,split[a][b];[a]palettegen=max_colors=192[p];[b][p]paletteuse=dither=bayer:bayer_scale=3" -loop 0 -y "$out"
+            n=$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$out")
+            test "$n" -eq "$(ls "$name"/*.png | wc -l)"
+            test "$(stat -c %s "$out")" -lt 10000000
+            echo "$name $n frames"
+          done
+          ffmpeg -v error -framerate 20 -i combo/%03d.png -framerate 20 -i harbor/%03d.png -i media/showcase/rail.gif -filter_complex "[0:v]fps=20,setsar=1[a];[1:v]fps=20,setsar=1[b];[2:v]scale=960:540,fps=20,setsar=1[c];[a][c][b]concat=n=3:v=1:a=0[v]" -map "[v]" -pix_fmt yuv420p -c:v libx264 -crf 18 -movflags +faststart -y media/showcase/tricks.mp4
+          ffmpeg -v error -xerror -i media/showcase/tricks.mp4 -f null -
+      - name: Publish verified media
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add media/showcase/*-tricks.gif media/showcase/tricks.mp4
+          git diff --cached --quiet && exit 0
+          git commit -m 'docs: add wall combo, harbor grab and trick reel'
+          git push origin HEAD:main
