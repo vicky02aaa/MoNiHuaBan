@@ -135,7 +135,12 @@ export function makeRoute(seed){
   const h=mixSeed(seed,n+13)
   if(n<8)return {spots:spots.filter(s=>s.z>=start&&s.z<end),cars:cars.filter(c=>c.z>=start&&c.z<end),area,label}
   const zone=expansionAt(start+2)
-  if(zone?.id==='mountain'&&n%16===2)return {spots:[{z:start+24,x:-3.45,name:'山脊长杆',type:'rail',key:'g',base:1100,len:28,h:.69}],cars:[{z:start+65,x:3.6}],area,label:zone.name}
+  if(zone?.id==='mountain'&&n%16===2){
+   const rails=[{z:start+24,x:-3.45,name:'山脊长杆',type:'rail',key:'g',base:1100,len:28,h:.69}]
+   // Later laps can offer a second, offset rail; the centre remains open.
+   if(n>=50&&h%2===0)rails.push({z:start+56,x:-2.85,name:'山脊接力滑杆',type:'rail',key:'g',base:850,len:17,h:.69})
+   return {spots:rails,cars:[{z:start+65,x:3.6}],area,label:zone.name}
+  }
   if(zone?.id==='construction'){
    const second=n%16===9
    return {spots:[{z:start+(second?52:18),x:-3.45,name:second?'钢架滑杆':'施工滑台',type:second?'rail':'ledge',key:'g',base:850,len:second?16:18}],cars:[{z:start+74,x:3.65}],area,label:zone.name}
@@ -418,8 +423,8 @@ export function crisisPlan(route,block,difficulty='standard',gates=makeObstacles
  const id=normalizeDifficulty(difficulty),seed=mixSeed(route.seed,block+8713)
  if(block===0||seed%({relaxed:5,standard:3,extreme:2}[id])!==0)return null
  const region=expansionAt(gates[0].z,false)?.id
- const kind=region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':'street'
- const spec={work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism']}[kind]
+ const kind=region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':block>=16&&seed%4===0?'festival':block>=16&&seed%4===1?'detour':'street'
+ const spec={work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism'],festival:['商街节庆疏导','score'],detour:['临时道路绕行','magnet']}[kind]
  const first=gates[0].z,last=gates.at(-1).z
  return {id:block,kind,name:spec[0],reward:spec[1],first,last,count:gates.length,duration:Math.ceil((last-first+52)/difficultyProfiles[id].speed)+({relaxed:6,standard:4,extreme:2}[id])}
 }
@@ -570,7 +575,7 @@ export class Ride{
   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
   this.crises=[];this.crisis=null;this.crisisResult=null;this.crisisWins=0;this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
-  this.line={count:0,best:0,tier:0,left:0,last:null,pulse:0}
+  this.line={count:0,best:0,tier:0,left:0,last:null,pulse:0};this.journeyTricks=0
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
@@ -932,6 +937,7 @@ export class Ride{
  }
  award(name,n,grade,big=false,source='trick'){
   this.recordLine(name,grade,source)
+  if(source==='trick'&&(grade==='Clean'||grade==='Perfect'))this.journeyTricks++
   this.gainSkill(name,n,grade,big,source)
   if(this.regionId&&grade!=='Sketchy'&&(big||source==='dodge'))this.regionFx=Math.max(this.regionFx,.65)
   const challenge=this.challenge

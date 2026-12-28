@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Ride} from '../src/ride.js'
 import {createBindings,createInputRouter} from '../src/controls.js'
 import {createGameMenu,newPractice} from '../src/menu.js'
+import {createJourney} from '../src/journey.js'
 
 function ride(z=194,x=0){
  const g=Object.assign(new Ride(3101),{z,x,v:17,idx:z>=258?5:4,manualLine:true})
@@ -49,13 +50,13 @@ test('rising wall catch cannot instantly recapture the wall after kick',()=>{
 
 import {readFileSync} from 'node:fs'
 test('practice build reaches the wall and resets via live input listeners',()=>{
- const page=readFileSync('dist/疾速滑行-v8.9-街头练习.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v9.0-街头练习.html','utf8')
  assert(page.includes('<title>街头练习'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
  const events={},canvas={getContext(){return {save(){},restore(){},setTransform(){},scale(){},fillRect(){},fillText(){}}}}
- const run=new Function('createBindings','createInputRouter','createGameMenu','newPractice','T','Ride','view','overlay','location','document','window','performance','requestAnimationFrame','addEventListener','sea','hud','innerWidth','innerHeight','devicePixelRatio',code.replace('await window.renderTest.start','window.renderTest.start')+';return game')
- const g=run(createBindings,createInputRouter,createGameMenu,newPractice,{},Ride,()=>({resize(){},draw(){draws++}}),()=>()=>{},{hash:''},{title:'街头练习',getElementById:()=>({})},{},{now:()=>0},fn=>next=fn,(k,fn)=>events[k]=fn,canvas,canvas,1280,720,1)
+ const run=new Function('createJourney','createBindings','createInputRouter','createGameMenu','newPractice','T','Ride','view','overlay','location','document','window','performance','requestAnimationFrame','addEventListener','sea','hud','innerWidth','innerHeight','devicePixelRatio',code.replace('await window.renderTest.start','window.renderTest.start')+';return game')
+ const g=run(createJourney,createBindings,createInputRouter,createGameMenu,newPractice,{},Ride,()=>({resize(){},draw(){draws++}}),()=>()=>{},{hash:''},{title:'街头练习',getElementById:()=>({})},{},{now:()=>0},fn=>next=fn,(k,fn)=>events[k]=fn,canvas,canvas,1280,720,1)
  const play=n=>{for(let i=0;i<n;i++){clock+=1000/60;next(clock)}}
  const key=key=>events.keydown({key,preventDefault(){}})
  for(let i=0;i<3;i++){

@@ -16,7 +16,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
  function chip(k,x,y,w){
   bar(x,y,w,30,light,4);text(k,x+w/2+2,y+16,16,ink,'center',true)
  }
- return function(g,t,best){
+ return function(g,t,best,career){
   const W=canvas.width,H=canvas.height
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);if(g.menuOpen)return
   const scale=Math.min(W/1060,H/720),w=W/scale,h=H/scale,mid=w*.5
@@ -39,7 +39,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.9',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   9.0',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -49,6 +49,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
    text('+'+fmt(g.combo),205,140,18,light,'right',true)
   }
   text('最高锁分  '+fmt(best),35,g.count?177:135,15,light,'left',false,true)
+  if(career&&g.started&&!g.paused&&!g.pursuit?.caught){const m=career.mission(g.mode),y=g.line.count>=2?(g.count?230:188):(g.count?190:148);bar(31,y,220,47,'#19344be8',5);text('Lv.'+career.level+'  '+m.name,43,y+12,14,mint);text(career.toast&&g.time-career.toast.time<2.5?'完成 +'+career.toast.reward+' XP':Math.floor(m.progress)+' / '+m.goal,239,y+30,13,light,'right');bar(31,y+44,220*clamp(m.progress/m.goal,0,1),3,mint,2)}
   if(g.line.count>=2){const l=g.line,y=g.count?194:152;bar(31,y,186,27,'#17384de8',5);text('极限连线 ×'+l.count,43,y+13,15,l.tier===3?gold:mint);text(l.left.toFixed(1)+'s',205,y+13,14,light,'right',true);bar(31,y+27,186*l.left/5,3,mint,2)}
   text(String(Math.floor(g.v*3.6)).padStart(2,'0'),w-106,56,50,light,'right',true,true)
   text('km/h',w-35,67,18,light,'right',true,true)

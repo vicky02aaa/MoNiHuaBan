@@ -2,7 +2,7 @@
 
 # 疾速滑行 · 樱海来风
 
-**v8.9 · 极限连线**
+**v9.0 · 无尽旅途**
 
 从樱花坡顶一路疾驰，在都市、列车、海底隧道和海港间自由选路。
 无限下坡 × 极限逃亡 × 街头特技 · 原创日漫风格 3D 滑板游戏
@@ -11,11 +11,19 @@
 [![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?style=for-the-badge&color=DD7059)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
 [![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
 
-[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.9) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v9.0) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
 
 ![v8.2 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/menu.png)
 
 </div>
+
+## v9.0 · 无尽旅途
+
+- 生涯与涂装：正式自由滑行、极限逃亡各自有循环任务，累计里程、成功特技、支路、闪避、生存、连线和危机进度。任务自动结算经验，100 XP 升一级；每 100 m 额外 5 XP。
+- 四种原创配色：樱海原色、潮汐薄荷（Lv.2）、落日琥珀（Lv.3）、暮夜星光（Lv.5），同时改变板面、轮组和拖尾，不影响物理与速度。
+- 本地独立存档：任务进度、经验、统计、成就、已选外观独立保存，不覆盖旧按键或分数；演示、专项练习不累计生涯。
+- 后续山岭循环按地图种子追加可选接力滑杆，增加两种沿用安全障碍矩阵的动态事件；中央路线仍可通过。
+- 成长和任务都是可选；无付费、无账号、无数值加速。长距离流式地图继续保留。
 
 ## v8.9 · 极限连线
 
@@ -94,7 +102,7 @@
 
 ## 下载与开发
 
-从 [v8.9 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.9) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
+从 [v9.0 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v9.0) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
 
 使用 Node.js 22：
 

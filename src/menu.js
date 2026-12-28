@@ -1,5 +1,6 @@
 import {controlActions,keyName} from './controls.js'
 import {Ride,difficultyProfiles} from './ride.js'
+import {journeyStyles} from './journey.js'
 export const practiceRoutes=[
  ['train','双线列车','920 m','登上移动列车，练习车顶换乘。'],
  ['extreme','海底检修捷径','978 m','连续跳跃、下蹲与避让检修车。'],
@@ -27,18 +28,18 @@ export function newPractice(id){
  if(['matrix','lift','construction','maintenance','crisis'].includes(id)){g.started=false;g.practiceNoCapture=true;g.pursuit.grace=100}
  return g
 }
-export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume}){
+export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume,career}){
  if(!root?.querySelector)return null
  let panel=null,returnPanel='home',waiting=null,message=''
  const content=root.querySelector('.menu-content')
  const button=(id,title,extra='')=>'<button type="button" data-menu="'+id+'" '+extra+'>'+title+'</button>'
- const footer=()=>'<div class="menu-footer">'+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
+ const footer=()=>'<div class="menu-footer">'+(career?button('career','生涯与涂装 · Lv.'+career.level):'')+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
  function render(){
   root.hidden=!panel
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.9</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>9.0</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
@@ -46,6 +47,9 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
    content.innerHTML='<header class="menu-heading"><h1>选择逃亡难度</h1><p>两次连续失误才会被抓；每档成绩独立统计。技能与自由操控不变。</p></header><div class="mode-grid difficulty-grid">'+Object.entries(difficultyProfiles).map(([id,p],i)=>'<button class="difficulty-card '+id+'" data-menu="difficulty:'+id+'"><span class="difficulty-level">'+['轻松','均衡','挑战'][i]+'</span><strong>'+p.name+'</strong><span>'+p.description+'</span><p>'+p.rules+'</p><em>开始滑行 →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='practice'){
    content.innerHTML='<header class="menu-heading"><h1>专项练习</h1><p>练习成绩不计入正式模式纪录</p></header><div class="practice-list">'+practiceRoutes.map(([id,name,distance,desc])=>'<button data-menu="route:'+id+'"><span><strong>'+name+'</strong><small>'+desc+'</small></span><em>'+distance+' →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
+  }else if(panel==='career'&&career){
+   const p=career.profile,m=career.mission('free'),e=career.mission('escape')
+   content.innerHTML='<header class="menu-heading"><h1>滑板生涯<span>Lv.'+career.level+'</span></h1><p>经验 '+Math.floor(p.xp%100)+' / 100 · '+p.completed+' 项任务完成</p></header><div class="career-stats"><div><strong>'+Math.floor(p.stats.distance)+' m</strong><small>累计里程</small></div><div><strong>'+p.stats.tricks+'</strong><small>成功特技</small></div><div><strong>'+p.bestLine+'</strong><small>最佳连线</small></div><div><strong>'+p.stats.avoid+'</strong><small>闪避</small></div></div><div class="career-missions">'+[[m,'自由滑行'],[e,'极限逃亡']].map(([task,label])=>'<div><strong>'+label+' · '+task.name+'</strong><span>'+Math.floor(task.progress)+' / '+task.goal+' · '+task.reward+' XP</span><progress max="'+task.goal+'" value="'+task.progress+'"></progress></div>').join('')+'</div><h2>滑板涂装</h2><div class="skin-grid">'+journeyStyles.map(s=>'<button data-menu="skin:'+s.id+'" '+(s.level>career.level?'disabled':'')+' class="'+(p.style===s.id?'selected':'')+'"><i style="background:'+s.swatch+'"></i><strong>'+s.name+'</strong><small>'+ (p.style===s.id?'使用中':s.level>career.level?'Lv.'+s.level+' 解锁':'已解锁')+'</small></button>').join('')+'</div><h2>成就</h2><div class="achievement-list">'+career.achievements().map(a=>'<div><span>'+a.name+'</span><strong>'+(a.progress>=a.goal?'✓ 已达成':Math.floor(a.progress)+' / '+a.goal)+'</strong></div>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='pause'){
    content.innerHTML='<header class="menu-heading"><h1>已暂停</h1></header><div class="pause-actions">'+button('resume','继续滑行','class="primary"')+button('settings','自定义按键')+button('restart','重新挑战')+button('home','返回玩法选择')+'</div>'
   }else{
@@ -59,6 +63,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
   if(bind){waiting=bind.dataset.bind==='jump'?' ':bind.dataset.bind;message='';render();return}
   const id=e.target.closest('[data-menu]')?.dataset.menu
   if(!id)return
+  if(id.startsWith('skin:')&&career){career.select(id.slice(5));render();return}
   if(id==='escape'){show('difficulty');return}
   if(id==='free'||id.startsWith('route:')||id.startsWith('difficulty:')){panel=null;render();onStart(id.startsWith('difficulty:')?'escape:'+id.slice(11):id);return}
   if(id==='resume'){close();return}
@@ -71,7 +76,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
  })
  return {
   show,close,get opened(){return panel!==null},
-  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='practice'||panel==='difficulty')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
+  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
   capture(code,e){
    if(waiting===null)return false
    // A button click may select the action, but the next physical key/mouse input is captured.

@@ -1,5 +1,6 @@
 import * as T from '../Resources/three.module.min.js'
 import {Ride} from './ride.js'
+import {createJourney} from './journey.js'
 import {view} from './scene.js'
 import {overlay} from './hud.js'
 import {createBindings,createInputRouter} from './controls.js'
@@ -23,12 +24,14 @@ if(typeof Image!=='undefined'){
 const demo=location.hash==='#demo'||document.title.includes('实时演示')
 const mode=location.hash==='#free'?'free':location.hash==='#escape'||document.title.includes('无限逃亡')?'escape':'free'
 let storage;try{storage=demo?null:localStorage}catch{}
-const controls=createBindings(storage)
+const controls=createBindings(storage),career=createJourney(storage)
+const careerAllowed=!demo&&!window.renderTest&&!/练习|复测|直达/.test(document.title)
 const game=new Ride(demo?3101:undefined,mode),render=view(T,sea),ui=overlay(hud,k=>controls.label(k))
 let practiceMode=null,sessionChanged=false
 const direct=demo||/练习|复测|直达|自由滑行/.test(document.title)||['#escape','#free'].includes(location.hash)||!!window.renderTest
 let chosen=direct,menu,router
 let best=0
+career.begin(game);let careerSaveAt=0
 const recordKey=()=>game.mode==='escape'?'shiomi.escape.best'+(game.difficulty==='standard'?'':'.'+game.difficulty):'shiomi.endless.best'
 try{best=Number(localStorage.getItem(recordKey()))||0}catch{}
 function resize(){
@@ -44,11 +47,12 @@ function startMode(id){
  const [mode,difficulty]=id.split(':')
  Object.assign(game,practiceMode?newPractice(practiceMode):new Ride(undefined,mode,difficulty))
  game.menuOpen=false;game.paused=false;game.snapAssist=controls.assist
- refreshScore();if(practiceMode)best=0
+ refreshScore();if(practiceMode)best=0;career.begin(game);career.save()
 }
 function resetSession(){
  if(practiceMode){Object.assign(game,newPractice(practiceMode));best=0}
  else game.press('backspace')
+ career.begin(game);career.save()
  game.menuOpen=false;game.paused=false
 }
 function handleAction(k,pressed){
@@ -59,7 +63,7 @@ function handleAction(k,pressed){
  if(k==='backspace')router.clear()
  if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode,game.difficulty));return}
  if(k==='backspace'&&practiceMode){resetSession();return}
- game.press(k);if(k==='backspace')game.snapAssist=controls.assist;if(k==='m')refreshScore()
+ game.press(k);if(k==='backspace'){game.snapAssist=controls.assist;career.begin(game);career.save()};if(k==='m')refreshScore()
 }
 router=createInputRouter({game,bindings:controls,handle:handleAction,blocked:()=>!!menu?.opened,
  capture:(code,e)=>menu?.capture(code,e),mouseTarget:e=>e.target===hud&&!demo,
@@ -69,18 +73,22 @@ addEventListener('contextmenu',e=>{
  if(menu?.opened||e.target===hud&&game.started&&!game.paused)e.preventDefault()
 })
 if(!demo&&!window.renderTest)menu=createGameMenu(document.getElementById('game-menu'),{
- bindings:controls,onOpen:()=>{router.clear();game.pause();game.menuOpen=true},
+ bindings:controls,career,onOpen:()=>{router.clear();game.pause();game.menuOpen=true},
  onResume:()=>{router.clear();game.paused=false;game.menuOpen=false},onStart:startMode,
  onRestart:()=>{router.clear();handleAction('backspace',true);game.paused=false;game.menuOpen=false},
  canResume:()=>chosen
 })
 if(menu&&!direct)menu.show('home')
+addEventListener('pagehide',()=>career.save())
 function paint(time){
+ const eligible=careerAllowed&&!practiceMode
+ const complete=career.observe(game,eligible);game.journeyStyle=career.style
+ if(eligible&&(complete||performance.now()-careerSaveAt>1000)){career.save();careerSaveAt=performance.now()}
  if(game.bank>best){
   best=game.bank
   if(!window.renderTest&&!demo&&!practiceMode)try{localStorage.setItem(recordKey(),best)}catch{}
  }
- render.draw(game,time);ui(game,time,best)
+ render.draw(game,time);ui(game,time,best,eligible?career:null)
 }
 // Record only the game canvases, without requesting screen or microphone access.
 let captureFrame

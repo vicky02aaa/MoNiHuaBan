@@ -702,6 +702,17 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const fins=Array.from({length:6},()=>{const m=new T.Mesh(new T.CylinderGeometry(.013,.013,1,6),new T.MeshBasicMaterial({color:i%2?0xdca0ff:0x67faff,transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending}));m.visible=false;scene.add(m);return m})
   return {wheel,glow,band,dust,history,fins,count:0}
  })
+ // Clone only player-specific board and wheel materials; no per-frame allocations.
+ const skinMaterials=[]
+ for(const [nodes,kind] of [[deck.children.filter(n=>n.isMesh&&(n.material===mats[32]||n.material===mats[34])),'deck'],[wheels.filter(n=>n.isMesh),'wheel']]){
+  const copies=new Map()
+  for(const node of nodes){const original=node.material;if(!copies.has(original)){const material=original.clone();copies.set(original,material);skinMaterials.push({material,base:original.color.clone(),kind})}node.material=copies.get(original)}
+ }
+ let renderedSkin=null
+ function applyJourneySkin(g){const s=g.journeyStyle,id=s?.id??'classic';if(id===renderedSkin)return;renderedSkin=id
+  for(const item of skinMaterials){const value=s?.[item.kind];if(value==null)item.material.color.copy(item.base);else item.material.color.setHex(value)}
+  trails.forEach((t,i)=>{t.glow.material.color.setHex(s?.wheel??(i%2?0xff68ea:0x3bffff));for(const f of t.fins)f.material.color.setHex(s?.wheel??(i%2?0xdca0ff:0x67faff))})
+ }
  const hue=new T.Color(),axis=new T.Vector3(),sample=new T.Vector3(),tangent=new T.Vector3()
  // Two fixed-size GPU buffers, one draw call each, independent of distance travelled.
  function linePool(n,color,opacity){
@@ -793,7 +804,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     sample.addScaledVector(axis,sign*u*(.15+.27*g.skid))
     sample.y+=.026+.028*u*Math.sin(11*u+i)
     const fade=intensity*(1-u)**1.36*(g.air?.57:1)*(i<2?.41:.91)
-    hue.setHSL((rushing?.42:.49)+.73*u+sign*.075+.04*Math.sin(g.time*2+u*8),.94,.61).multiplyScalar(fade)
+    hue.setHSL((g.journeyStyle?.hue??(rushing?.42:.49))+(g.journeyStyle?.hue==null?.73:.16)*u+sign*.075+.04*Math.sin(g.time*2+u*8),.94,.61).multiplyScalar(fade)
     const {x,y,z}=sample
     for(const r of [-1,1]){
      const v=j*2+(r+1)/2
@@ -809,6 +820,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   })
  }
  function draw(g,t){
+  applyJourneySkin(g)
   const road=z=>g.route.height(z,g.coast)
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
   update(g.route,g.z);animateCity(g)

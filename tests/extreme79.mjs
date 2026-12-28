@@ -54,7 +54,7 @@ test('rendered specialist beam matches bank support and crouching skeleton clear
 
 test('dedicated practice HTML starts on the specialist lane and resets to it',async()=>{
  const {readFileSync}=await import('node:fs')
- const h=readFileSync('dist/疾速滑行-v8.9-极限捷径练习.html','utf8')
+ const h=readFileSync('dist/疾速滑行-v9.0-极限捷径练习.html','utf8')
  assert(h.includes('z:978,distance:978,v:18,x:-3.55,coast:true,manualLine:true'))
  assert(h.includes("if(k==='backspace'&&!sessionChanged){startPark();game.menuOpen=false;return}"))
  assert(h.includes('game.y=game.roof=game.route.park(game.z,game.x)'))
