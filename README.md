@@ -22,7 +22,12 @@
 - 交替完成滑杆、贴墙、空中特技、地面平衡或场景特技，可保持 5 秒连线；连续重复同类不刷新。
 - 2/3/4 连分级反馈；连线减轻落地速度损耗 10%/10%/20%，不额外注入速度或增加分数。
 - 失误或超时清除连线；暂停冻结计时。保留原有操控、模式与记录。
-- [极限连线专项练习](https://vicky02aaa.github.io/MoNiHuaBan/line.html)
+- [极限连线专项练习](https://vicky02aaa.github.io/MoNiHuaBan/line.html) · [真实 Chromium 键鼠演示](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v8.9/v8.9-actual-play.webm)
+- 本地及 GitHub Actions 各通过 253 项回归，实机确认贴墙反跳 → 空中转板 → 后轮平衡三段连线。
+
+| v8.8 落地恢复 | v8.9 三段连线 |
+| --- | --- |
+| ![v8.8 落地](https://vicky02aaa.github.io/MoNiHuaBan/media/v8.9/v88-landing.png) | ![v8.9 三连](https://vicky02aaa.github.io/MoNiHuaBan/media/v8.9/line-three.png) |
 
 ## v8.8 · 极限动势
 - 高速换杆的吸附边界随速度平滑调整，接续设施必须保有实际对齐距离。
@@ -30,7 +35,7 @@
 - 双侧道路边缘镜头避障，高速视角更稳定，冲刺时略增加跟拍距离。
 - [极限动势专项练习](https://vicky02aaa.github.io/MoNiHuaBan/motion.html)
 
-本版完整自动化回归已通过；Chromium 实机录屏正在补验，尚未确认。
+本版完整自动化回归已通过；贴墙反跳与落地恢复已在 v8.9 的 Chromium 发布验收中补验通过。
 
 ## v8.7 · 动态危机
 - 极限逃亡中按地图种子随机触发限时街区事件：街区封路、施工应急通道、山道避险、车辆警报。
