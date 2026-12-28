@@ -1,21 +1,133 @@
 <div align="center">
 
-# 疾速滑行 · 樱海来风
+# 疾光 · SWIFTLIGHT
 
-**v9.0 · 无尽旅途**
+### 逆风而行，追逐光的速度。
 
-从樱花坡顶一路疾驰，在都市、列车、海底隧道和海港间自由选路。
-无限下坡 × 极限逃亡 × 街头特技 · 原创日漫风格 3D 滑板游戏
+原创日漫风格 3D 无限下坡滑板游戏  
+**自由滑行 × 极限逃亡 × 街头特技**
 
-[![在线试玩](https://img.shields.io/badge/在线试玩-立即开始-087C79?style=for-the-badge)](https://vicky02aaa.github.io/MoNiHuaBan/)
-[![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?style=for-the-badge&color=DD7059)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
-[![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
+[![在线试玩](https://img.shields.io/badge/PLAY%20NOW-立即试玩-0B9C9A?style=for-the-badge&logo=googlechrome&logoColor=white)](https://vicky02aaa.github.io/MoNiHuaBan/)
+[![离线下载](https://img.shields.io/badge/DOWNLOAD-离线版-F06EA5?style=for-the-badge&logo=github&logoColor=white)](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/skate-v9.0.html)
 
-[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v9.0) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+[![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?color=6D86F7&style=flat-square)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
+[![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=flat-square&color=F6C85F)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
+[![Downloads](https://img.shields.io/github/downloads/vicky02aaa/MoNiHuaBan/total?style=flat-square&color=E990BA)](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+[![Three.js](https://img.shields.io/badge/Three.js-WebGL%202-222222?style=flat-square&logo=threedotjs)](https://threejs.org/)
+[![License](https://img.shields.io/github/license/vicky02aaa/MoNiHuaBan?style=flat-square)](LICENSE)
 
-![v8.2 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/menu.png)
+<a href="https://vicky02aaa.github.io/MoNiHuaBan/"><img src="media/showcase/hero.png" alt="疾光 SWIFTLIGHT — v9.0 夜间海港真实游戏画面" width="960"></a>
+
+**一块滑板，一条没有终点的下坡路。**  
+穿过山樱、城市、海底隧道与潮汐货港，在追逐、选路与连续特技间寻找自己的滑行节奏。
+
+[在线试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [最新版本 v9.0](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v9.0) · [实机录屏](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/v9.0-actual-play.webm)
 
 </div>
+
+## 实机演示 · GAMEPLAY
+
+以下 GIF 全部录制自 **v9.0 真实 Chromium 游戏运行和键鼠操作**，没有生成式画面或后期添加特效。为方便加载，仅进行了帧采样、缩放和 GIF 色彩压缩。
+
+| 霓虹夜行 · NEON NIGHT | 极速冲刺 · SPEED RUSH |
+| :---: | :---: |
+| ![夜间霓虹的真实游戏画面](media/showcase/neon.gif) | ![高速滑行与速度光效](media/showcase/speed.gif) |
+| 夜间光照、轮光与城市港湾 | 蹬地加速、流动轮迹与速度线 |
+| **滑杆火花 · GRIND SPARKS** | **空中特技 · AIR TRICKS** |
+| ![山脊滑杆的实际火花](media/showcase/rail.gif) | ![贴墙反跳及空中转板](media/showcase/trick.gif) |
+| 跳跃接滑，金色火花随滑板飞散 | 蹬墙反跳、转板、落地冲击反馈 |
+| **深海疾驰 · OCEAN DRIVE** | **樱海自由滑行 · SAKURA RIDE** |
+| ![海底都市路段实际滑行](media/showcase/ocean.gif) | ![樱花坡道实际滑行](media/showcase/sakura.gif) |
+| 海底线路与青蓝环境光 | 樱花坡道、自由选线与下坡动量 |
+
+> GIF 是短循环预览；另可观看 [v9.0 生涯系统实机 WebM 验收录屏](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/v9.0-actual-play.webm)。
+
+## 你想怎样滑行？ · MODES
+
+| 极限逃亡 | 自由滑行 | 专项练习 |
+| :--- | :--- | :--- |
+| 在追捕中闪避障碍、拾取道具、释放技能，挑战生存距离。 | 无追捕限制，探索无限地图、分岔、捷径与特技设施。 | 直达 14 个专项练习场景，自由练习动作与路线。 |
+| 三档难度、独立成绩 | 无限下坡、自由探索 | 不影响正式模式成绩 |
+
+## 核心特色 · FEATURES
+
+- **连续特技**：贴墙、滑杆、腾空翻板、抓板、漂移、平衡与连线；高速度下保持动作衔接。
+- **多层路线**：山地公路、商街、屋顶、海底都市、双线列车、货港与施工区，支持自由选路。
+- **动态视觉**：随里程切换日夜；彩色轮光、滑杆火花、落地冲击、雨丝、高速速度线。
+- **极限逃亡**：动态障碍、限时危机、道具拾取、冲刺与护盾，根据难度改变追捕压力。
+- **滑板生涯**：任务、经验、等级、成就及外观解锁；只解锁视觉风格，不改变玩家属性。
+- **即开即玩**：WebGL 2 浏览器运行，提供无需安装的单文件离线版。
+
+## v9.0 · 无尽旅途
+
+自由滑行与极限逃亡拥有独立循环任务。完成任务积累经验、升级并解锁四款涂装；生涯、成就和外观自动保存至本地浏览器，无账号或付费机制。
+
+| 生涯任务 & 涂装 | 潮汐薄荷 · 实机 |
+| :---: | :---: |
+| ![v9.0 生涯界面](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.0/v90-career.png) | ![v9.0 薄荷涂装](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.0/v90-skin-ride.png) |
+
+解锁等级：樱海原色（Lv.1）· 潮汐薄荷（Lv.2）· 落日琥珀（Lv.3）· 暮夜星光（Lv.5）。
+
+## 专项试玩 · PRACTICE
+
+| 场景 | 场景 | 场景 |
+| :--- | :--- | :--- |
+| [双线列车](https://vicky02aaa.github.io/MoNiHuaBan/train.html) | [海底检修捷径](https://vicky02aaa.github.io/MoNiHuaBan/extreme.html) | [潮汐货港](https://vicky02aaa.github.io/MoNiHuaBan/harbor.html) |
+| [云岭盘山道](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) | [高架施工区](https://vicky02aaa.github.io/MoNiHuaBan/construction.html) | [天台捷径](https://vicky02aaa.github.io/MoNiHuaBan/roof.html) |
+| [地铁检修区](https://vicky02aaa.github.io/MoNiHuaBan/maintenance.html) | [障碍矩阵](https://vicky02aaa.github.io/MoNiHuaBan/matrix.html) | [动态升降梁](https://vicky02aaa.github.io/MoNiHuaBan/lift.html) |
+| [极限连线](https://vicky02aaa.github.io/MoNiHuaBan/line.html) | [极限动势](https://vicky02aaa.github.io/MoNiHuaBan/motion.html) | [动态危机](https://vicky02aaa.github.io/MoNiHuaBan/crisis.html) |
+| [接滑练习](https://vicky02aaa.github.io/MoNiHuaBan/transfer.html) | [实时演示](https://vicky02aaa.github.io/MoNiHuaBan/demo.html) | [主菜单内全部练习](https://vicky02aaa.github.io/MoNiHuaBan/) |
+
+## 键位设置
+
+![v8.2 自定义键位](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/settings.png)
+
+开场选择 **自定义按键**，或滑行时按 **Esc** 打开暂停菜单。点击动作键位后按下新键或鼠标按钮；冲突会提示，不会覆盖其他动作。修改即时生效，并保存到当前浏览器；恢复默认会清除自定义映射。Esc 固定保留用于暂停和取消改键。浏览器系统保留键无法绑定。
+
+| 默认按键 | 动作 |
+| --- | --- |
+| W / S | 滑行 / 刹车 |
+| A / D | 左右转向、自由选路 |
+| Shift | 蹬地加速 |
+| C / 空格 | 下蹲压坡蓄力 / 跳跃、收板 |
+| 鼠标左键 / 右键 | 翻板、后轮平衡 / 漂移、抓板 |
+| Q / E | 水平转板 / 转板翻、前轮平衡 |
+| F | 特技接滑（按住辅助吸附） |
+| 1 / 2 | 冲刺（50 能量） / 护盾（40 能量） |
+| M / Esc / Backspace | 玩法选择 / 暂停 / 重新挑战 |
+
+可在设置中切换两套快捷键方案，分别保留自定义映射。
+
+| 动作 | 方案一 · WASD | 方案二 · ESDF |
+| --- | --- | --- |
+| 滑行 / 刹车 | W / S | E / D |
+| 左右转向 | A / D | S / F |
+| 下蹲蓄力 | C | V |
+| 特技接滑 | F | G |
+| 水平转板 / 转板翻、前轮平衡 | Q / E | W / R |
+| 冲刺 / 护盾 | 1 / 2 | 1 / 2 |
+
+其他键位保持不变。随机道具保持自动拾取，目前主动技能只有两项，因此数字 3 及之后留给未来扩展。
+
+默认键位下，方向键支持辅助操控；明确绑定的方向键优先。快捷键与鼠标动作可在设置中使用同一逻辑映射。专项练习的成绩不会写入正式模式纪录。
+
+## 下载与开发
+
+从 [v9.0 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v9.0) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
+
+使用 Node.js 22：
+
+```bash
+node build.mjs
+node --experimental-test-isolation=none --test tests/*.mjs
+```
+
+构建结果位于 `dist/疾速滑行.html`。项目内置 Three.js 及模型、材质；[MIT 许可证](https://github.com/vicky02aaa/MoNiHuaBan/blob/main/LICENSE) · [Three.js 许可](Resources/LICENSE) · [反馈问题](https://github.com/vicky02aaa/MoNiHuaBan/issues)。
+
+当前正式版本共通过 **259 项自动回归测试**，并完成真实 Chromium 键鼠操作验收。查看 [测试记录](https://github.com/vicky02aaa/MoNiHuaBan/actions/runs/52309493213)。云端软件渲染验收不代表所有设备的硬件帧率。
+
+<details>
+<summary><strong>历代版本更新与开发档案</strong></summary>
 
 ## v9.0 · 无尽旅途
 
@@ -66,63 +178,6 @@
 | --- | --- |
 | ![上跳](media/v8.7/crisis-jump.png) | ![低姿](media/v8.7/crisis-duck.png) |
 
-## 选择你的玩法
-
-| 极限逃亡 | 自由滑行 | 专项练习 |
-| --- | --- | --- |
-| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 十四处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港、障碍矩阵、动态升降梁。 |
-
-| 城市特技 | 海底线路 |
-| --- | --- |
-| ![城市滑板](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/wall.jpg) | ![海底隧道](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/tunnel.jpg) |
-
-[双线列车练习](https://vicky02aaa.github.io/MoNiHuaBan/train.html) · [海底捷径练习](https://vicky02aaa.github.io/MoNiHuaBan/extreme.html) · [海港练习](https://vicky02aaa.github.io/MoNiHuaBan/harbor.html)
-
-## 键位设置
-
-![v8.2 自定义键位](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/settings.png)
-
-开场选择 **自定义按键**，或滑行时按 **Esc** 打开暂停菜单。点击动作键位后按下新键或鼠标按钮；冲突会提示，不会覆盖其他动作。修改即时生效，并保存到当前浏览器；恢复默认会清除自定义映射。Esc 固定保留用于暂停和取消改键。浏览器系统保留键无法绑定。
-
-| 默认按键 | 动作 |
-| --- | --- |
-| W / S | 滑行 / 刹车 |
-| A / D | 左右转向、自由选路 |
-| Shift | 蹬地加速 |
-| C / 空格 | 下蹲压坡蓄力 / 跳跃、收板 |
-| 鼠标左键 / 右键 | 翻板、后轮平衡 / 漂移、抓板 |
-| Q / E | 水平转板 / 转板翻、前轮平衡 |
-| F | 特技接滑（按住辅助吸附） |
-| 1 / 2 | 冲刺（50 能量） / 护盾（40 能量） |
-| M / Esc / Backspace | 玩法选择 / 暂停 / 重新挑战 |
-
-可在设置中切换两套快捷键方案，分别保留自定义映射。
-
-| 动作 | 方案一 · WASD | 方案二 · ESDF |
-| --- | --- | --- |
-| 滑行 / 刹车 | W / S | E / D |
-| 左右转向 | A / D | S / F |
-| 下蹲蓄力 | C | V |
-| 特技接滑 | F | G |
-| 水平转板 / 转板翻、前轮平衡 | Q / E | W / R |
-| 冲刺 / 护盾 | 1 / 2 | 1 / 2 |
-
-其他键位保持不变。随机道具保持自动拾取，目前主动技能只有两项，因此数字 3 及之后留给未来扩展。
-
-默认键位下，方向键支持辅助操控；明确绑定的方向键优先。快捷键与鼠标动作可在设置中使用同一逻辑映射。专项练习的成绩不会写入正式模式纪录。
-
-## 下载与开发
-
-从 [v9.0 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v9.0) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
-
-使用 Node.js 22：
-
-```bash
-node build.mjs
-node --experimental-test-isolation=none --test tests/*.mjs
-```
-
-构建结果位于 `dist/疾速滑行.html`。项目内置 Three.js 及模型、材质；[MIT 许可证](https://github.com/vicky02aaa/MoNiHuaBan/blob/main/LICENSE) · [Three.js 许可](Resources/LICENSE) · [反馈问题](https://github.com/vicky02aaa/MoNiHuaBan/issues)。
 
 ## v8.6 光影疾驰
 
@@ -493,3 +548,21 @@ tests/city.mjs 验证并线、车流及坡度，tests/demo.mjs 验证自动演�
 Resources/atlas.jpg 是 Higgsfield 生成的四区材质，依次用于水手领刺绣、树冠花簇、住宅和车窗。运行时添加随头部摆动的发丝、立体阳台和弧面车身。Resources/sky.jpg 为 v5.1 生成的 1920×1080 背景，构建时直接内嵌。游戏使用 v5.0 的角色骨架，发饰和领饰在加载后跟随骨骼。天空云层、暖色光照、樱花树、花瓣和商店灯笼属于游戏场景。
 
 高速碰到路缘会沿边滑行并减速，反向按键可以脱离。贴近停靠车辆会提前避让。行驶中的车辆仍有擦碰反馈。没有自动复活、里程倒退或碰撞扣分。Backspace 仍能手动重开。
+
+</details>
+
+---
+
+<div align="center">
+
+## 喜欢疾光？
+
+如果这款游戏让你享受片刻自由滑行，欢迎在 GitHub 点一颗 ⭐，让更多人看到它。
+
+[![Star SWIFTLIGHT](https://img.shields.io/badge/STAR-支持疾光-F6C85F?style=for-the-badge&logo=github&logoColor=black)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
+
+[提交反馈](https://github.com/vicky02aaa/MoNiHuaBan/issues) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases) · [在线试玩](https://vicky02aaa.github.io/MoNiHuaBan/)
+
+**SWIFTLIGHT · 滑向下一束光。**
+
+</div>
