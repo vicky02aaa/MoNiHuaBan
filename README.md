@@ -10,11 +10,11 @@
 
 **从樱花坡滑到灯火通明的海港。天黑以后，四只轮子会亮起来。**
 
-3D 下坡滑板　·　自由滑行　·　极限逃亡　·　14 项专项练习
+3D 下坡滑板　·　自由滑行　·　极限逃亡　·　15 项专项练习
 
 <a href="https://vicky02aaa.github.io/MoNiHuaBan/"><img src="media/showcase/play.svg" width="390" alt="点击在线试玩疾光"></a>
 
-[**浏览器直接开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/skate-v9.0.html)
+[**浏览器直接开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.1/skate-v9.1.html)
 
 <sub>推荐使用支持 WebGL 2 的桌面浏览器，搭配键盘和鼠标。离线版下载后直接打开 HTML 即可。</sub>
 
@@ -59,6 +59,26 @@
 | 留意离开跳台的一瞬间，轮下的光带散成星点，落地时再聚成一圈。 | 压过黄色箭头，速度从约 73 km/h 提到 102 km/h，板后的蓝色光带随之拉长。 |
 
 <sub>三段均为 v9.0 游戏内原速录制，隐藏了操作提示和计分面板。</sub>
+
+## 千变街区 · v9.1
+
+[直接滑进星灯高街](https://vicky02aaa.github.io/MoNiHuaBan/lantern.html)　·　[重试海港斜坡](https://vicky02aaa.github.io/MoNiHuaBan/harbor.html)　·　[看本版实机演示](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.1/v9.1-actual-play.webm)
+
+| 星灯高街 · 双杆接滑 | 潮汐货港 · 斜坡落地 |
+| :---: | :---: |
+| ![星灯高街](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.1/lantern.png) | ![海港斜坡](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.1/harbor.png) |
+
+从首页点 **地图直达**，可以任选八个练习起点。想从头滑，第一轮约 166 米时按 <kbd>D</kbd> 向右进入星灯高街，保持直行则留在山樱连弯。灯廊高度和双杆所在的一侧会随地图种子变化，约 314 米处回到主路。
+
+| 想去哪里 | 沿途位置 | 直接练习 |
+| --- | --- | --- |
+| 星灯高街 | 首轮 166 米右岔，沿灯廊接滑 | [200 米](https://vicky02aaa.github.io/MoNiHuaBan/lantern.html) |
+| 云岭盘山道 | 第二轮 1440 米起，主路 | [1452 米](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) |
+| 高架施工区 | 第二轮 1920 米起，主路 | [1962 米](https://vicky02aaa.github.io/MoNiHuaBan/construction.html) |
+| 天台捷径 | 第二轮 1920 米起，走右侧支路 | [2032 米](https://vicky02aaa.github.io/MoNiHuaBan/roof.html) |
+| 地铁检修区 | 第二轮 2240 米起，沿海底支路进入 | [2340 米](https://vicky02aaa.github.io/MoNiHuaBan/maintenance.html) |
+
+每轮长 1280 米，两组街区交替出现。极限逃亡中还可能遇到「灯会临时分流」。在潮汐货港，落向装卸斜坡的滑板现在能顺势滑上车顶。
 
 ## 第一趟，先滑到 100 米
 
@@ -137,9 +157,9 @@ node build.mjs
 node --experimental-test-isolation=none --test tests/*.mjs
 ```
 
-构建结果位于 `dist/疾速滑行.html`。v9.0 游戏内和离线文件沿用原名「疾速滑行」。
+构建结果位于 `dist/疾光.html`。
 
-[源码包](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/source-v9.0.zip)　·　[259 项回归与浏览器验收](https://github.com/vicky02aaa/MoNiHuaBan/actions/runs/52309493213)　·　[MIT 许可证](LICENSE)　·　[Three.js 许可](Resources/LICENSE)
+[源码包](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.1/source-v9.1.zip)　·　[264 项回归与浏览器验收](https://github.com/vicky02aaa/MoNiHuaBan/actions/runs/52326678809)　·　[MIT 许可证](LICENSE)　·　[Three.js 许可](Resources/LICENSE)
 
 </details>
 
