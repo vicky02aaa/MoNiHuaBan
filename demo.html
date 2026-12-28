@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>实时演示 · 疾速滑行 · 自由滑行 8.1</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>实时演示 · 疾速滑行 · 自由滑行 8.2</title>
 <style>
 *{margin:0}body{background:#71d0fa;color:white;font:700 18px system-ui;overflow:hidden}canvas{width:100%;height:100%;position:fixed;inset:0}#loading{position:absolute;top:45%;width:100%;text-align:center;white-space:pre-line;text-shadow:0 2px 5px #2863a7}
 #game-menu[hidden]{display:none}
@@ -15,7 +15,7 @@
 .menu-footer{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;margin-top:20px}.pause-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;max-width:600px}.practice-list{display:grid;gap:9px}.practice-list button{display:flex;align-items:center;justify-content:space-between;text-align:left!important;gap:12px}.practice-list strong,.practice-list small{display:block}.practice-list small{color:#b7d4df;font-weight:400;font-size:13px;margin-top:4px}.practice-list em{font-size:13px;font-style:normal;color:#9ef8e2;white-space:nowrap}
 #game-menu .primary{background:#8bf5da;color:#092536;border-color:#8bf5da}
 .binding-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}.binding-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #46617a55;min-height:46px;font-size:14px}.binding-row label{font-weight:600}.binding-row button{min-width:120px;padding:8px!important;font-size:13px!important}.binding-row span{color:#9cb8c8;font-size:13px}.binding-row .listening{border-color:#f7d68e!important;color:#f7d68e!important}
-.binding-message{min-height:20px;margin-top:16px;color:#f7d68e;font-size:14px}.menu-content:has(.binding-list){max-width:960px}
+.assist-settings{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}.preset-settings{margin:0 0 12px}.assist-settings span{margin-right:auto;font-weight:600}.assist-settings button{padding:7px 13px!important}.assist-settings .selected{border-color:#78e8d4!important;color:#78e8d4!important}.binding-message{min-height:20px;margin-top:16px;color:#f7d68e;font-size:14px}.menu-content:has(.binding-list){max-width:960px}
 @media(max-width:720px){.mode-grid,.binding-list{grid-template-columns:1fr}.mode-grid{gap:8px}#game-menu .mode-card{min-height:115px;padding:14px;gap:4px}.mode-card .mode-icon{display:none}.mode-card strong{font-size:20px}.mode-card em{margin-top:3px}.menu-heading{margin-bottom:16px}.pause-actions{grid-template-columns:1fr}}
 </style>
 <canvas id="sea"></canvas><canvas id="hud"></canvas><div id="game-menu" role="dialog" aria-modal="true" hidden><section class="menu-content"></section></div><div id="loading">潮见坂　·　正在准备赛道</div>
@@ -93,13 +93,13 @@ const spots=[
  [13,0,'坡顶飞跃',' ','drop',1400],
  [65,1.2,'海风压弯','k','slide',2000],
  [111,-1,'水手抓板',' k','grab',3100],
- [159,2.45,'白浪扶栏','k','rail',5400,23],
+ [159,2.45,'白浪扶栏','g','rail',5400,23],
  [221,0,'坡顶翻板',' j','flip',4600],
- [269,-3.65,'沿墙飞驰','k','wall',25e2,24],
+ [269,-3.65,'贴墙滑行','g','wall',25e2,24],
  [338,.4,'弯前飞跃','jk','spin',13800,0,13],
- [402,-3.6,'山道长台','k','ledge',5300,26],
+ [402,-3.6,'山道长台','g','ledge',5300,26],
  [470,0,'霞光转体','jk','spin',7500,0,11],
- [526,3.6,'岬角滑杆','k','rail',6100,28],
+ [526,3.6,'岬角滑杆','g','rail',6100,28],
  [599,.2,'潮汐大翻板',' j','flip',6800]
 ].map(([z,x,name,key,type,base,len=0,min=0])=>({z,x,name,key,type,base,len,min}))
 const cars=[[87,-3.25],[136,-3.45],[200,-3.65],[248,3.65],[315,3.62],[378,-3.65],[449,3.4],[502,-3.6],[572,3.5],[614,-3.25]].map(([z,x])=>({z,x}))
@@ -320,7 +320,7 @@ function ramp(z,x,nearby){
  const s=nearby.find(s=>s.type==='spin'&&onRamp(s,x)&&z>=s.z-4&&z<s.z)
  return s?(z-s.z+4)*.18:0
 }
-const railNames={board:'横板滑杆',fifty:'双桥滑杆',nose:'前桥滑杆'}
+const railNames={board:'板腹滑杆',fifty:'双桥滑杆',nose:'前桥滑杆'}
 const free={shove:'水平转板',varial:'转板翻',double:'双重翻板',tre:'360 翻板',flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转体 180°',slide:'横滑',jump:'豚跳'}
 // Breakaway road-work obstacles: the same volumes drive the mesh, player and traffic tests.
 function obstacleParts(o){
@@ -484,7 +484,7 @@ class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0,mode='free'){
   this.route=makeRoute(seed)
   this.metroBoostLap=-1;this.metroBoostUsed=new Set();this.metroContacts=0;this.metroContactTime=0;this.lastPortAward=-1;this.loop=this.carJump=this.portName=this.departed=this.onCarriage=null
-  this.charge=0;this.pump=0;this.pumpWork=0;this.compression=0;this.pumpLock=0;this.landingLoss=0;this.expressAt=null;this.arrival=null;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
+  this.charge=0;this.pump=0;this.pumpWork=0;this.compression=0;this.pumpLock=0;this.landingLoss=0;this.expressAt=null;this.arrival=null;this.snapAssist='standard';this.fromRail=null;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
   this.noseBalance=false;this.wallKick=0;this.balanceTime=0;this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
@@ -846,7 +846,7 @@ class Ride{
   // Absorb a descending catch through the legs, with the deck supported by the bar.
   if(info.entry!=null&&this.air&&this.vy<0){
    this.impact=this.land=clamp(.09-this.vy*.015,.11,.22)
-   if(info.z%period===605)info.sideCatch=this.y<.74
+   if(info.z%period===605)info.sideCatch=info.sideCatch||this.y<.74
   }
   this.crossWall=0;this.grind=info
   if(info.type!=='wall')Object.assign(info,{style:'board',held:0,done:new Set()})
@@ -898,7 +898,7 @@ class Ride{
    if(this.noseBalance!==(k==='e'))this.endManual()
    this.noseBalance=k==='e'
   }
-  if(k===' '||k==='k')this.endManual()
+  if(k===' '||k==='k'||k==='g')this.endManual()
   if(this.slide&&k===' '&&!this.air)this.slide=0
   if(this.grind&&k===' '){
    const g=this.grind
@@ -913,19 +913,19 @@ class Ride{
     this.wallKick=.54;this.turn=.36
     if(this.z-(g.entry??g.z)>2)this.pending.push(['蹬墙反跳',320])
    }
-   this.launch('jump',5.65,{...g,base:g.base*(.36+.64*meters),grade:meters>.92?'Perfect':'Clean'})
+   this.launch('jump',5.65,{...g,base:g.base*(.36+.64*meters),grade:meters>.92?'Perfect':'Clean'});this.fromRail=g.z
    return
   }
-  if(k==='k'&&this.coast&&!this.grind&&Math.abs(this.x-2.55)<.92){
+  if(k==='g'&&this.coast&&!this.grind&&Math.abs(this.x-2.55)<.92){
    const u=this.z%period,h=this.route.lineHeight(this.z),a=this.action
-   if(u>=1156&&u<1197&&this.y>=h-.89&&this.y<=h+1.1&&(!this.air||a.type==='jump'||a.type==='grab'||a.t>=a.duration*.8)){
+   if(u>=1156&&u<1197&&this.fromRail!==this.z-u+1156&&this.y>=h-.89&&this.y<=h+1.1&&(!this.air||a.type==='jump'||a.type==='grab'||a.t>=a.duration*.8)){
     if(this.air)this.storeMove()
     this.enterRail({type:'rail',port:true,stair:true,z:this.z-u+1156,x:2.55,len:42,entry:this.z,h,base:750,name:u<1172?'自动扶梯扶手':'海港滑线'})
     this.air=false;this.action=null;this.vy=this.lift=this.turn=this.vx=this.slide=0
     this.say(this.grind.name,'ON LINE',.55);return
    }
   }
-  if(k==='k'&&this.coast&&this.air&&!this.keys.has('j')&&this.v>4&&this.vy<=0){
+  if(k==='g'&&this.coast&&this.air&&this.v>4&&this.vy<=0){
    const swap=this.fromRail!=null
    const gap=r=>Math.abs(this.x-this.route.railX(r,this.z))
    const rail=this.route.street(this.z).filter(r=>r.z!==this.fromRail&&this.z>=r.z&&this.z<r.z+r.len-1&&gap(r)<(swap?.46:.86)).sort((a,b)=>gap(a)-gap(b))[0]
@@ -938,8 +938,8 @@ class Ride{
     this.say(this.grind.name,swap?'TRANSFER':'ON LINE',.6);return
    }
   }
-  if(k==='k'&&!this.coast&&!this.keys.has('j')&&this.v>4&&!this.grind){
-   const rail=this.spots.find(q=>q.len&&this.z>=q.z&&this.z<q.z+q.len-1&&Math.abs(q.x-this.x)<.88)
+  if(k==='g'&&!this.coast&&this.v>4&&!this.grind){
+   const rail=this.spots.find(q=>q.len&&q.z!==this.fromRail&&this.z>=q.z&&this.z<q.z+q.len-1&&Math.abs(q.x-this.x)<.88)
    if(rail&&(!this.air||((this.vy<=0||rail.type==='wall')&&this.y<1.55&&!(rail.type==='wall'&&this.wallKick)))){
     if(this.air&&this.action.type!=='grab'&&this.action.type!=='jump'&&this.action.t<this.action.duration*.8)return
     this.storeMove()
@@ -966,7 +966,7 @@ class Ride{
    }
   }
   let q=this.prompt()
-  if(q&&q.delta<=.315&&(!q.len||Math.abs(q.x-this.x)<1.08)&&[...q.key].includes(k)&&[...q.key].every(c=>this.keys.has(c))){
+  if(q&&q.delta<=.315&&(!q.len||q.z!==this.fromRail)&&(!q.len||Math.abs(q.x-this.x)<1.08)&&[...q.key].includes(k)&&[...q.key].every(c=>this.keys.has(c))){
    const grade=Math.abs(q.delta)<.087?'Perfect':Math.abs(q.delta)<.2?'Clean':'Sketchy'
    this.lift=0
    this.idx++
@@ -975,7 +975,7 @@ class Ride{
    else this.launch(q.type,q.type==='spin'?8:5.8,{...q,grade})
    return
   }
-  if(this.grind)return
+  if(k==='g'||this.grind)return
   if(k===' '&&!this.air&&!this.coast&&this.v>8){
    const car=this.cars.find(c=>c.z-this.z>=Math.max(5,2.1+this.v*.23)&&c.z-this.z<10&&Math.abs(c.x-this.x)<1)
    if(car){
@@ -1038,6 +1038,35 @@ class Ride{
   this.charge=this.compression=0;this.fromRail=null
   this.balanceTime=0;this.land=0;this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
+ }
+ tryAssistSnap(){
+  if(!this.keys.has('g')||this.snapAssist==='off'||!this.air||this.grind||!this.action||this.v<=4||this.loop!=null||this.onCarriage!=null)return false
+  const a=this.action,enhanced=this.snapAssist==='enhanced'
+  if(a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8)return false
+  const u=this.z%period
+  const candidates=this.coast?this.route.street(this.z):this.spots.filter(r=>r.len)
+  if(this.coast&&u>=1156&&u<1197)candidates.push({type:'rail',port:true,stair:true,z:this.z-u+1156,x:2.55,len:42,h:this.route.lineHeight(this.z),base:750,name:u<1172?'自动扶梯扶手':'海港滑线'})
+  const limit=enhanced?1.48:1.12
+  const direction=Number(this.keys.has('d'))-Number(this.keys.has('a'))
+  const eligible=candidates.filter(r=>{
+   if(r.z===this.fromRail||this.z<r.z||this.z>r.z+r.len-Math.max(1,this.v*.12))return false
+   const x=this.route.railX(r,this.z),dx=x-this.x,wall=r.type==='wall',h=wall?1.38:r.h??.78
+   if(Math.abs(dx)>limit||direction*dx<-.28)return false
+   if(wall)return !this.wallKick&&this.x>=x-.15&&this.y>=.52&&this.y<=h+.65
+   if(this.vy>0||this.y<h-.29||this.y>h+(enhanced?.72:.5))return false
+   if(this.y<h-.025&&Math.abs(dx)<(r.type==='ledge'?.74:.49))return false
+   // A nearby rail is eligible only on the current surface and within clear reach.
+   if(this.coast){for(let t=0;t<=1;t+=.25){const at=this.x+dx*t;if(Math.max(this.route.park(this.z,at),this.route.roof(this.z,at))>h+.05)return false}}
+   return true
+  }).sort((a,b)=>Math.abs(this.route.railX(a,this.z)-this.x)-Math.abs(this.route.railX(b,this.z)-this.x))
+  const r=eligible[0];if(!r)return false
+  const swap=this.fromRail!=null,wall=r.type==='wall'
+  this.storeMove()
+  if(this.spots[this.idx]===r)this.idx++
+  this.enterRail({...r,h:r.h??.78,entry:this.z,assisted:true,sideCatch:!wall&&this.y<(r.h??.78)-.025,grade:'Clean',name:wall?'贴墙滑行':swap&&r.name.includes('阶梯')?'空中换杆':r.name,base:r.base+(swap&&!wall?260:0)})
+  this.air=false;this.action=null;this.vy=this.lift=this.turn=this.vx=this.slide=0
+  this.say(this.grind.name,'辅助吸附',.65)
+  return true
  }
  step(dt){
   if(this.paused||!this.started||this.pursuit?.caught)return
@@ -1236,8 +1265,8 @@ class Ride{
   if(this.grind){
    const r=this.grind
    // A low catch first lifts clear of the rail, then moves across the cap.
-   if(!r.sideCatch||this.y>=.74)
-    this.x=smooth(this.x+target-this.route.railX(r,old),target,r.sideCatch?21:19)
+   if(!r.sideCatch||this.y>=(r.h??.78)-.04)
+    {const eased=smooth(this.x+target-this.route.railX(r,old),target,r.sideCatch?21:19);this.x=r.assisted?this.x+clamp(eased-this.x,-8*dt,8*dt):eased}
   }
   // Keep the board on the street side even during an early dismount.
   if(!this.coast&&this.spots.some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
@@ -1255,6 +1284,7 @@ class Ride{
   }
   this.trafficStep(dt)
   this.lean=smooth(this.lean,clamp(this.turn*2.4,-1,1),11)
+  this.tryAssistSnap()
   // Missed stair entry: slide past the posts without triggering a grind.
   if(this.coast&&!this.grind&&(this.y<.78||station>960)){
    for(const r of this.route.street(this.z)){
@@ -1409,7 +1439,7 @@ class Ride{
    }
    else this.y=g.type==='wall'?f*1.38:.78*clamp((this.z-g.z+2)/2,0,1)
    if(this.z>g.z+g.len+(g.stair?0:this.v*.17)){
-    this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',g.port?-2.6:1)
+    this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',g.port?-2.6:1);this.fromRail=g.z
    }
   }else if(!this.air){
    let h=this.coast?surfaceY:ramp(this.z,this.x,this.spots)
@@ -4420,11 +4450,12 @@ function view(T,canvas,actorData=globalThis.soraGLB){
 const controlActions=[
  ['w','滑行 / 加速','KeyW'],['s','刹车','KeyS'],['a','向左转向','KeyA'],['d','向右转向','KeyD'],
  ['shift','蹬地加速','Shift'],['c','下蹲 / 压坡蓄力','KeyC'],[' ','跳跃 / 收板','Space'],
- ['j','翻板 / 后轮平衡','Mouse0'],['k','漂移 / 抓板 / 滑杆','Mouse2'],['q','水平转板','KeyQ'],['e','转板翻 / 前轮平衡','KeyE'],
- ['f','琉光冲刺','KeyF'],['r','潮晶护盾','KeyR'],['backspace','重新挑战','Backspace'],['m','玩法选择','KeyM']
+ ['j','翻板 / 后轮平衡','Mouse0'],['k','漂移 / 抓板','Mouse2'],['g','特技接滑（滑杆 / 贴墙）','KeyF'],['q','水平转板','KeyQ'],['e','转板翻 / 前轮平衡','KeyE'],
+ ['f','琉光冲刺','Digit1'],['r','潮晶护盾','Digit2'],['backspace','重新挑战','Backspace'],['m','玩法选择','KeyM']
 ]
 const controlDefaults=Object.freeze(Object.fromEntries(controlActions.map(([a,,code])=>[a,code])))
-const controlStore='shiomi.controls.v1'
+const controlPresets=Object.freeze({one:controlDefaults,two:Object.freeze({...controlDefaults,w:'KeyE',a:'KeyS',s:'KeyD',d:'KeyF',c:'KeyV',g:'KeyG',q:'KeyW',e:'KeyR'})})
+const presetStore='shiomi.controls.preset',controlStore='shiomi.controls.v2',legacyStore='shiomi.controls.v1',assistStore='shiomi.snapAssist.v1'
 const reservedKeys=new Set(['Escape','Tab','Meta','Control','Alt','CapsLock','Pause','PrintScreen','ScrollLock','ContextMenu','Unidentified'])
 const validControl=code=>typeof code==='string'&&!reservedKeys.has(code)&&/^(Key[A-Z]|Digit[0-9]|Arrow(Left|Right|Up|Down)|Space|Shift|Backspace|Enter|Delete|Home|End|PageUp|PageDown|Insert|Numpad[0-9]|Numpad(Add|Subtract|Multiply|Divide|Decimal|Enter)|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Backquote|Mouse[0-4])$/.test(code)
 function physicalKey(e){
@@ -4435,21 +4466,38 @@ function keyName(code){
  return ({Mouse0:'鼠标左键',Mouse1:'鼠标中键',Mouse2:'鼠标右键',Mouse3:'鼠标侧键1',Mouse4:'鼠标侧键2',Space:'空格',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Escape:'Esc',Backspace:'Backspace',Minus:'−',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backquote:'`'}[code]??code?.replace(/^Key|^Digit/,'')??'—')
 }
 function createBindings(storage){
- let saved
- try{saved=JSON.parse(storage?.getItem(controlStore)||'null')}catch{}
+ let saved,legacy,second,active='one',assist='standard'
+ try{saved=JSON.parse(storage?.getItem(controlStore)||'null');legacy=JSON.parse(storage?.getItem(legacyStore)||'null');second=JSON.parse(storage?.getItem(controlStore+'.two')||'null');if(storage?.getItem(presetStore)==='two')active='two';const a=storage?.getItem(assistStore);if(['off','standard','enhanced'].includes(a))assist=a}catch{}
  let bindings={...controlDefaults}
  // Only accept a complete, valid, conflict-free configuration.
  if(saved&&controlActions.every(([a])=>validControl(saved[a]))&&new Set(controlActions.map(([a])=>saved[a])).size===controlActions.length)bindings=Object.fromEntries(controlActions.map(([a])=>[a,saved[a]]))
- const save=()=>{try{storage?.setItem(controlStore,JSON.stringify(bindings));return !!storage}catch{return false}}
+ else if(!saved&&legacy){
+  // Migrate valid v8.1 actions without discarding custom bindings.
+  const old=controlActions.filter(([a])=>a!=='g'),codes=old.map(([a])=>legacy[a])
+  if(codes.every(validControl)&&new Set(codes).size===codes.length){
+   bindings=Object.fromEntries(old.map(([a])=>[a,legacy[a]]))
+   if(bindings.f==='KeyF'&&!Object.values(bindings).includes('Digit1'))bindings.f='Digit1'
+   if(bindings.r==='KeyR'&&!Object.values(bindings).includes('Digit2'))bindings.r='Digit2'
+   bindings.g=['KeyF','KeyG','KeyH',...Array.from('TUVXYZBILNOP',k=>'Key'+k),'Mouse3','Mouse4'].find(code=>!Object.values(bindings).includes(code))
+  }
+ }
+ const validProfile=p=>p&&controlActions.every(([a])=>validControl(p[a]))&&new Set(controlActions.map(([a])=>p[a])).size===controlActions.length
+ const profiles={one:bindings,two:validProfile(second)?Object.fromEntries(controlActions.map(([a])=>[a,second[a]])):{...controlPresets.two}}
+ bindings=profiles[active]
+ const save=()=>{profiles[active]=bindings;try{storage?.setItem(active==='one'?controlStore:controlStore+'.two',JSON.stringify(bindings));storage?.setItem(presetStore,active);return !!storage}catch{return false}}
  return {
   get values(){return {...bindings}},
+  get preset(){return active},
+  setPreset(id){if(!Object.hasOwn(controlPresets,id))return false;save();active=id;bindings=profiles[active];return save()},
+  get assist(){return assist},
+  setAssist(value){if(!['off','standard','enhanced'].includes(value))return false;assist=value;try{storage?.setItem(assistStore,value);return !!storage}catch{return false}},
   label:a=>keyName(a==='escape'?'Escape':bindings[a]),
   resolve(code,mode){
    if(code==='Escape')return 'escape'
    const explicit=controlActions.find(([a])=>bindings[a]===code)
    if(explicit)return explicit[0]
    const alias={ArrowLeft:'a',ArrowRight:'d',ArrowUp:mode==='escape'?' ':'w',ArrowDown:mode==='escape'?'c':'s'}[code]
-   return alias&&bindings[alias]===controlDefaults[alias]?alias:null
+   return alias&&bindings[alias]===controlPresets[active][alias]?alias:null
   },
   assign(action,code){
    if(!Object.hasOwn(controlDefaults,action)||!validControl(code))return {ok:false,error:'此键保留给菜单或浏览器，请选其他键。'}
@@ -4457,7 +4505,7 @@ function createBindings(storage){
    if(other)return {ok:false,error:'与「'+other[1]+'」冲突，请选择其他键。'}
    bindings={...bindings,[action]:code};return {ok:true,saved:save()}
   },
-  reset(){bindings={...controlDefaults};return save()}
+  reset(){bindings={...controlPresets[active]};return save()}
  }
 }
 function createInputRouter({game,bindings,handle,blocked=()=>false,capture=()=>false,mouseTarget=()=>true,onBlur=()=>{}}){
@@ -4496,7 +4544,7 @@ const practiceRoutes=[
  ['train','双线列车','920 m','登上移动列车，练习车顶换乘。'],
  ['extreme','海底检修捷径','978 m','连续跳跃、下蹲与避让检修车。'],
  ['park','碗池与半管','517 m','练习压坡、跨壁、换杆和漂移。'],
- ['street','街头特技','253 m','练习贴墙反跳和空中翻板。'],
+ ['street','街头特技','253 m','练习特技接滑、蹬墙反跳和空中翻板。'],
  ['harbor','潮汐货港','1120 m','练习滑杆、雨棚弹跳和渡轮连段。']
 ]
 function newPractice(id){
@@ -4520,7 +4568,7 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.1</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.2</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>开始逃亡 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
@@ -4529,7 +4577,7 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
   }else if(panel==='pause'){
    content.innerHTML='<header class="menu-heading"><h1>已暂停</h1></header><div class="pause-actions">'+button('resume','继续滑行','class="primary"')+button('settings','自定义按键')+button('restart','重新挑战')+button('home','返回玩法选择')+'</div>'
   }else{
-   content.innerHTML='<header class="menu-heading"><h1>自定义按键</h1><p>点击键位后按下新键或鼠标按钮。Esc 取消改键。</p></header><div class="binding-list">'+controlActions.map(([a,name])=>'<div class="binding-row"><label>'+name+'</label><button type="button" data-bind="'+(a===' '?'jump':a)+'" class="'+(waiting===a?'listening':'')+'">'+(waiting===a?'等待输入…':bindings.label(a))+'</button></div>').join('')+'<div class="binding-row"><label>暂停 / 取消</label><span>Esc（固定）</span></div></div><p class="binding-message" aria-live="polite">'+message+'</p><div class="menu-footer">'+button('reset','恢复默认')+button('back','完成','class="primary"')+'</div>'
+   content.innerHTML='<header class="menu-heading"><h1>自定义按键</h1><p>点击键位后按下新键或鼠标按钮。Esc 取消改键。</p></header><div class="assist-settings preset-settings"><span>快捷键方案</span>'+[['one','方案一 · WASD'],['two','方案二 · ESDF']].map(([id,name])=>button('preset:'+id,name,bindings.preset===id?'class="selected" aria-pressed="true"':'aria-pressed="false"')).join('')+'</div><div class="binding-list">'+controlActions.map(([a,name])=>'<div class="binding-row"><label>'+name+'</label><button type="button" data-bind="'+(a===' '?'jump':a)+'" class="'+(waiting===a?'listening':'')+'">'+(waiting===a?'等待输入…':bindings.label(a))+'</button></div>').join('')+'<div class="binding-row"><label>暂停 / 取消</label><span>Esc（固定）</span></div></div><div class="assist-settings"><span>接滑辅助</span>'+[['off','关闭'],['standard','标准'],['enhanced','增强']].map(([id,name])=>button('assist:'+id,name,bindings.assist===id?'class="selected" aria-pressed="true"':'aria-pressed="false"')).join('')+'</div><p class="binding-message" aria-live="polite">'+message+'</p><div class="menu-footer">'+button('reset','恢复默认')+button('back','完成','class="primary"')+'</div>'
   }
  }
  function show(next){if(next==='settings')returnPanel=panel||'pause';panel=next;waiting=null;message='';onOpen();render()}
@@ -4542,6 +4590,8 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
   if(id==='escape'||id==='free'||id.startsWith('route:')){panel=null;render();onStart(id);return}
   if(id==='resume'){close();return}
   if(id==='restart'){panel=null;render();onRestart();return}
+  if(id.startsWith('preset:')){waiting=null;bindings.setPreset(id.slice(7));message='快捷键方案已切换。';render();return}
+  if(id.startsWith('assist:')){waiting=null;bindings.setAssist(id.slice(7));message='接滑辅助已应用。';render();return}
   if(id==='reset'){waiting=null;message=bindings.reset()?'已恢复默认并保存。':'已恢复默认（当前会话）。';render();return}
   if(id==='back'){show(returnPanel);return}
   show(id)
@@ -4602,7 +4652,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.1',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.2',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -4691,7 +4741,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
    chip(key('w'),x-109,y+12,41);text('按住滑行出发',x-47,y+28,22)
    text('››',x+103+Math.sin(t*5)*3,y+26,28,gold,'center',true)
    bar(x-453,h-61,906,42,'#242541e8',9)
-   text(key('shift')+' 蹬地    '+key('a')+' / '+key('d')+' 转向    '+key('s')+' 刹车    '+key('c')+' 压坡    '+key(' ')+' 跳跃    '+key('j')+' 翻板    '+key('k')+' 漂移',x,h-39,16,light,'center')
+   text(key('shift')+' 蹬地    '+key('a')+' / '+key('d')+' 转向    '+key('s')+' 刹车    '+key('c')+' 压坡    '+key(' ')+' 跳跃    '+key('j')+' 翻板    '+key('k')+' 漂移    '+key('g')+' 接滑',x,h-39,14,light,'center')
   }else if(g.paused){
    bar(0,0,w,h,'#061b36a0')
    bar(mid-234,h*.5-162,468,324,ink,23);bar(mid-213,h*.5-162,462,7,mint,1)
@@ -4709,6 +4759,8 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
     bar(mid-160,h-73,320*clamp(1-gap/36,0,1),4,ready?gold:mint,3)
     text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)
    }
+   if(g.grind&&!hazard)text('接滑中 · '+g.grind.name,mid,h*.64,16,mint,'center',true,true)
+   else if(g.air&&g.keys.has('g')&&g.snapAssist!=='off'&&!hazard)text(key('g')+'  特技接滑 · 寻找设施',mid,h*.64,16,mint,'center',true,true)
    const q=g.prompt()
    if(q&&!hazard){
     let x=q.type==='wall'?Math.max(110,mid-365):mid+245,y=h*.43,k=q.key.split('').map(key).join(' + ')
@@ -4726,7 +4778,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
    }
    if(g.coast&&uSea>1146&&uSea<1172&&g.x>1&&!g.grind){
     bar(mid-110,h-65,220,34,ink,6)
-    text(key('k')+'   扶手接滑线',mid,h-48,16,mint,'center')
+    text(key('g')+'   扶手接滑线',mid,h-48,16,mint,'center')
    }
    if(g.balanceTime>.16){
     bar(mid-91,h-102,182,30,ink,6)
@@ -4785,7 +4837,7 @@ function startMode(id){
  router.clear()
  sessionChanged=chosen=true;practiceMode=id.startsWith('route:')?id.slice(6):null
  Object.assign(game,practiceMode?newPractice(practiceMode):new Ride(undefined,id))
- game.menuOpen=false;game.paused=false
+ game.menuOpen=false;game.paused=false;game.snapAssist=controls.assist
  refreshScore();if(practiceMode)best=0
 }
 function resetSession(){
@@ -4903,7 +4955,7 @@ function playDemo(){
  const station=game.z%1280
  if(station>539.6&&station<543)game.press('c')
  else game.release('c')
- if(station>1158&&station<1168&&game.coast&&!game.grind){game.press('k');game.release('k')}
+ if(station>1158&&station<1168&&game.coast&&!game.grind){game.press('g');game.release('g')}
  if(station>1208&&station<1215&&game.air&&game.action.type==='jump'){game.press('e');game.release('e')}
  if(game.z>=137&&game.z<153)game.press('e');else game.release('e')
  // Steer through a pair of linked bends, then set up the rail line.
@@ -4924,7 +4976,7 @@ function playDemo(){
     tap(' ')
     if(z>115){game.press('shift');game.press('j');tap('k');game.release('j');game.release('shift')}
     else tap('j')
-   }else if(air&&z<115&&game.vy<0&&game.y<1.09&&action.type!=='grab')tap('k')
+   }else if(air&&z<115&&game.vy<0&&game.y<1.09&&action.type!=='grab')tap('g')
    else if(air&&z>121&&action.type==='tre'&&action.t>.55)tap('k')
   }
  }else if(game.z>486&&game.z<637){
@@ -4938,7 +4990,7 @@ function playDemo(){
   }
   if(z>585&&z<599&&!game.keys.has('k'))game.press('k')
   if(z>=599)game.release('k')
-  if(air&&z>=605&&z<612&&game.vy<0&&game.y<1.48)game.press('k')
+  if(air&&z>=605&&z<612&&game.vy<0&&game.y<1.48){game.press('g');game.release('g')}
   if(grind&&z>617){game.press(' ');game.release(' ')}
  }else if(game.z>642&&game.z<789){
   const {z,coast,air,action}=game
@@ -4958,7 +5010,7 @@ function playDemo(){
    if(u>start+5&&u<start+6)game.release(' ')
   }
   if(game.air&&game.vy<0&&(u>=866&&u<880||u>=984&&u<1039||u>=1050&&u<1090)){
-   game.press('k');game.release('k')
+   game.press('g');game.release('g')
   }
  }else if(game.z>=154){
   game.release('a');game.release('d')
@@ -4981,7 +5033,7 @@ function playDemo(){
 }
 function loop(now){
  budget+=Math.min(.1,(now-prev)/1000);prev=now
- while(budget>=1/120){if(demo)playDemo();game.step(1/120);budget-=1/120}
+ while(budget>=1/120){game.snapAssist=controls.assist;if(demo)playDemo();game.step(1/120);budget-=1/120}
  paint(game.started?game.time:now/1000)
  if(demo){
   frames++
