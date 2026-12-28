@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>动态升降梁练习 · 疾速滑行 · 自由滑行 8.9</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>动态升降梁练习 · 疾速滑行 · 自由滑行 9.0</title>
 <style>
 *{margin:0}body{background:#71d0fa;color:white;font:700 18px system-ui;overflow:hidden}canvas{width:100%;height:100%;position:fixed;inset:0}#loading{position:absolute;top:45%;width:100%;text-align:center;white-space:pre-line;text-shadow:0 2px 5px #2863a7}
 #game-menu[hidden]{display:none}
@@ -21,6 +21,7 @@
 #game-menu .difficulty-card.standard{background:linear-gradient(155deg,#655338,#142234)}#game-menu .difficulty-card.extreme{background:linear-gradient(155deg,#863b59,#142234)}
 .difficulty-card strong{font-size:28px}.difficulty-card .difficulty-level{font-size:12px;letter-spacing:.1em;color:#b6f9dc}.difficulty-card p{font-size:14px;line-height:1.75;color:#d5e3ee;font-weight:500}.difficulty-card em{margin-top:auto;color:#9ef8e2;font-size:13px;font-style:normal}
 @media(max-width:720px){#game-menu .difficulty-card{min-height:0;padding:16px}.difficulty-card strong{font-size:22px}}
+.career-stats,.skin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 24px}.career-stats>div,.career-missions>div{background:#16384c;border:1px solid #6199ad55;border-radius:12px;padding:16px}.career-stats strong,.career-stats small,.skin-grid strong,.skin-grid small{display:block}.career-stats strong{font-size:24px;color:#a4fbe3}.career-stats small,.skin-grid small{font-size:12px;color:#c3dce4;margin-top:5px}.career-missions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}.career-missions span{display:block;color:#acdfe0;font-size:13px;margin-top:5px}.career-missions progress{width:100%;height:9px;accent-color:#85f6dd;margin-top:8px}.menu-content h2{font-size:17px;margin:12px 0}.skin-grid button{padding:12px!important;text-align:left!important}.skin-grid i{display:block;height:16px;border-radius:20px;margin-bottom:9px;transform:skewX(-14deg)}.skin-grid button:disabled{cursor:not-allowed;opacity:.52}.skin-grid button.selected{border-color:#78e8d4!important}.achievement-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}.achievement-list>div{background:#153246;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;font-size:13px}.achievement-list strong{color:#8ee6d5}@media(max-width:720px){.career-stats,.skin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.career-missions,.achievement-list{grid-template-columns:1fr}}
 </style>
 <canvas id="sea"></canvas><canvas id="hud"></canvas><div id="game-menu" role="dialog" aria-modal="true" hidden><section class="menu-content"></section></div><div id="loading">潮见坂　·　正在准备赛道</div>
 <script type="module">try{const blob=s=>URL.createObjectURL(new Blob([s],{type:"text/javascript"}));
@@ -199,7 +200,12 @@ function makeRoute(seed){
   const h=mixSeed(seed,n+13)
   if(n<8)return {spots:spots.filter(s=>s.z>=start&&s.z<end),cars:cars.filter(c=>c.z>=start&&c.z<end),area,label}
   const zone=expansionAt(start+2)
-  if(zone?.id==='mountain'&&n%16===2)return {spots:[{z:start+24,x:-3.45,name:'山脊长杆',type:'rail',key:'g',base:1100,len:28,h:.69}],cars:[{z:start+65,x:3.6}],area,label:zone.name}
+  if(zone?.id==='mountain'&&n%16===2){
+   const rails=[{z:start+24,x:-3.45,name:'山脊长杆',type:'rail',key:'g',base:1100,len:28,h:.69}]
+   // Later laps can offer a second, offset rail; the centre remains open.
+   if(n>=50&&h%2===0)rails.push({z:start+56,x:-2.85,name:'山脊接力滑杆',type:'rail',key:'g',base:850,len:17,h:.69})
+   return {spots:rails,cars:[{z:start+65,x:3.6}],area,label:zone.name}
+  }
   if(zone?.id==='construction'){
    const second=n%16===9
    return {spots:[{z:start+(second?52:18),x:-3.45,name:second?'钢架滑杆':'施工滑台',type:second?'rail':'ledge',key:'g',base:850,len:second?16:18}],cars:[{z:start+74,x:3.65}],area,label:zone.name}
@@ -482,8 +488,8 @@ function crisisPlan(route,block,difficulty='standard',gates=makeObstacles(route,
  const id=normalizeDifficulty(difficulty),seed=mixSeed(route.seed,block+8713)
  if(block===0||seed%({relaxed:5,standard:3,extreme:2}[id])!==0)return null
  const region=expansionAt(gates[0].z,false)?.id
- const kind=region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':'street'
- const spec={work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism']}[kind]
+ const kind=region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':block>=16&&seed%4===0?'festival':block>=16&&seed%4===1?'detour':'street'
+ const spec={work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism'],festival:['商街节庆疏导','score'],detour:['临时道路绕行','magnet']}[kind]
  const first=gates[0].z,last=gates.at(-1).z
  return {id:block,kind,name:spec[0],reward:spec[1],first,last,count:gates.length,duration:Math.ceil((last-first+52)/difficultyProfiles[id].speed)+({relaxed:6,standard:4,extreme:2}[id])}
 }
@@ -634,7 +640,7 @@ class Ride{
   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
   this.crises=[];this.crisis=null;this.crisisResult=null;this.crisisWins=0;this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
-  this.line={count:0,best:0,tier:0,left:0,last:null,pulse:0}
+  this.line={count:0,best:0,tier:0,left:0,last:null,pulse:0};this.journeyTricks=0
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
@@ -996,6 +1002,7 @@ class Ride{
  }
  award(name,n,grade,big=false,source='trick'){
   this.recordLine(name,grade,source)
+  if(source==='trick'&&(grade==='Clean'||grade==='Perfect'))this.journeyTricks++
   this.gainSkill(name,n,grade,big,source)
   if(this.regionId&&grade!=='Sketchy'&&(big||source==='dodge'))this.regionFx=Math.max(this.regionFx,.65)
   const challenge=this.challenge
@@ -4297,6 +4304,17 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   const fins=Array.from({length:6},()=>{const m=new T.Mesh(new T.CylinderGeometry(.013,.013,1,6),new T.MeshBasicMaterial({color:i%2?0xdca0ff:0x67faff,transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending}));m.visible=false;scene.add(m);return m})
   return {wheel,glow,band,dust,history,fins,count:0}
  })
+ // Clone only player-specific board and wheel materials; no per-frame allocations.
+ const skinMaterials=[]
+ for(const [nodes,kind] of [[deck.children.filter(n=>n.isMesh&&(n.material===mats[32]||n.material===mats[34])),'deck'],[wheels.filter(n=>n.isMesh),'wheel']]){
+  const copies=new Map()
+  for(const node of nodes){const original=node.material;if(!copies.has(original)){const material=original.clone();copies.set(original,material);skinMaterials.push({material,base:original.color.clone(),kind})}node.material=copies.get(original)}
+ }
+ let renderedSkin=null
+ function applyJourneySkin(g){const s=g.journeyStyle,id=s?.id??'classic';if(id===renderedSkin)return;renderedSkin=id
+  for(const item of skinMaterials){const value=s?.[item.kind];if(value==null)item.material.color.copy(item.base);else item.material.color.setHex(value)}
+  trails.forEach((t,i)=>{t.glow.material.color.setHex(s?.wheel??(i%2?0xff68ea:0x3bffff));for(const f of t.fins)f.material.color.setHex(s?.wheel??(i%2?0xdca0ff:0x67faff))})
+ }
  const hue=new T.Color(),axis=new T.Vector3(),sample=new T.Vector3(),tangent=new T.Vector3()
  // Two fixed-size GPU buffers, one draw call each, independent of distance travelled.
  function linePool(n,color,opacity){
@@ -4388,7 +4406,7 @@ function view(T,canvas,actorData=globalThis.soraGLB){
     sample.addScaledVector(axis,sign*u*(.15+.27*g.skid))
     sample.y+=.026+.028*u*Math.sin(11*u+i)
     const fade=intensity*(1-u)**1.36*(g.air?.57:1)*(i<2?.41:.91)
-    hue.setHSL((rushing?.42:.49)+.73*u+sign*.075+.04*Math.sin(g.time*2+u*8),.94,.61).multiplyScalar(fade)
+    hue.setHSL((g.journeyStyle?.hue??(rushing?.42:.49))+(g.journeyStyle?.hue==null?.73:.16)*u+sign*.075+.04*Math.sin(g.time*2+u*8),.94,.61).multiplyScalar(fade)
     const {x,y,z}=sample
     for(const r of [-1,1]){
      const v=j*2+(r+1)/2
@@ -4404,6 +4422,7 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   })
  }
  function draw(g,t){
+  applyJourneySkin(g)
   const road=z=>g.route.height(z,g.coast)
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
   update(g.route,g.z);animateCity(g)
@@ -4887,6 +4906,51 @@ function createInputRouter({game,bindings,handle,blocked=()=>false,capture=()=>f
  }
 }
 
+// Local-only career. Never writes legacy key bindings or score records.
+const journeyKey='shiomi.journey.v1'
+const journeyStyles=Object.freeze([
+ {id:'classic',name:'樱海原色',level:1,deck:null,wheel:null,hue:null,swatch:'#e88db6'},
+ {id:'mint',name:'潮汐薄荷',level:2,deck:0x38bda9,wheel:0x9af5dc,hue:.44,swatch:'#38bda9'},
+ {id:'sunset',name:'落日琥珀',level:3,deck:0xf2a84c,wheel:0xffd899,hue:.09,swatch:'#f2a84c'},
+ {id:'night',name:'暮夜星光',level:5,deck:0x7058d8,wheel:0xc9aaff,hue:.75,swatch:'#7058d8'}
+])
+const contracts={free:[['distance','旅途初章',100,100],['tricks','街头技艺',6,80],['branch','支路寻迹',180,90],['chain','极限连线',3,90],['distance','海风长旅',500,110]],escape:[['distance','逃亡初章',100,100],['avoid','灵活闪避',4,80],['time','疾驰生存',45,90],['event','危机挑战',1,100],['chain','极限连线',3,100]]}
+const metrics=['distance','tricks','branch','avoid','time','event']
+const bounded=(n,max=1e9)=>Number.isFinite(n)?Math.max(0,Math.min(max,n)):0
+const journeyLevel=xp=>1+Math.floor(bounded(xp)/100)
+function cleanCareer(raw){
+ const p={version:1,xp:bounded(raw?.xp),completed:Math.floor(bounded(raw?.completed,1e6)),stats:Object.fromEntries(metrics.map(k=>[k,bounded(raw?.stats?.[k])])),bestLine:Math.floor(bounded(raw?.bestLine,99)),tasks:{},style:'classic'}
+ for(const mode of ['free','escape']){const index=Math.floor(bounded(raw?.tasks?.[mode]?.index,1e6)),spec=contracts[mode][index%contracts[mode].length];p.tasks[mode]={index,progress:bounded(raw?.tasks?.[mode]?.progress,spec[2])}}
+ if(journeyStyles.some(s=>s.id===raw?.style&&s.level<=journeyLevel(p.xp)))p.style=raw.style
+ return p
+}
+const snapshot=g=>({distance:bounded(g.distance),tricks:bounded(g.journeyTricks),avoid:bounded(g.avoided),time:bounded(g.time),event:bounded(g.challengeWins)+bounded(g.crisisWins),chain:bounded(g.line?.best,99)})
+function createJourney(storage){
+ let raw;try{raw=JSON.parse(storage?.getItem(journeyKey)||'null')}catch{}
+ const profile=cleanCareer(raw);let previous=null,dirty=false,toast=null
+ const modeFor=g=>g.mode==='escape'?'escape':'free'
+ function mission(mode){mode=mode==='escape'?'escape':'free';const t=profile.tasks[mode],spec=contracts[mode][t.index%contracts[mode].length];return {kind:spec[0],name:spec[1],goal:spec[2],reward:spec[3],progress:t.progress,index:t.index}}
+ function begin(g){previous=snapshot(g);toast=null}
+ function observe(g,eligible=true){
+  const now=snapshot(g),old=previous;previous=now;if(!old||!eligible||!g.started||g.paused||g.menuOpen)return false
+  if(now.distance<old.distance||now.time<old.time)return false
+  const delta=Object.fromEntries(metrics.map(k=>[k,k==='branch'?g.coast?Math.max(0,now.distance-old.distance):0:Math.max(0,now[k]-old[k])]))
+  const before=profile.stats.distance;for(const k of metrics)profile.stats[k]=bounded(profile.stats[k]+delta[k]);profile.bestLine=Math.max(profile.bestLine,now.chain)
+  profile.xp=bounded(profile.xp+5*(Math.floor(profile.stats.distance/100)-Math.floor(before/100)))
+  const mode=modeFor(g),m=mission(mode),task=profile.tasks[mode]
+  const gain=delta[m.kind]||0
+  const next=Math.min(m.goal,m.kind==='chain'?Math.max(task.progress,bounded(g.line?.count,99)):task.progress+gain);if(next!==task.progress||Object.values(delta).some(v=>v>0)||now.chain>old.chain)dirty=true
+  task.progress=next
+  if(next>=m.goal){profile.completed++;profile.xp=bounded(profile.xp+m.reward);task.index++;task.progress=0;toast={name:m.name,reward:m.reward,time:g.time};dirty=true;return true}
+  return false
+ }
+ function save(){if(!dirty)return true;try{if(!storage)return false;storage.setItem(journeyKey,JSON.stringify(profile));dirty=false;return true}catch{return false}}
+ function select(id){const style=journeyStyles.find(s=>s.id===id);if(!style||style.level>journeyLevel(profile.xp))return false;profile.style=id;dirty=true;save();return true}
+ function achievements(){return [{name:'初见樱海',goal:100,progress:profile.stats.distance},{name:'街头达人',goal:30,progress:profile.stats.tricks},{name:'无尽旅人',goal:5000,progress:profile.stats.distance},{name:'极限连线',goal:4,progress:profile.bestLine},{name:'危机猎手',goal:5,progress:profile.stats.event}]}
+ return {profile,begin,observe,mission,save,select,achievements,get level(){return journeyLevel(profile.xp)},get style(){return journeyStyles.find(s=>s.id===profile.style)},get toast(){return toast}}
+}
+
+
 
 
 const practiceRoutes=[
@@ -4916,18 +4980,18 @@ function newPractice(id){
  if(['matrix','lift','construction','maintenance','crisis'].includes(id)){g.started=false;g.practiceNoCapture=true;g.pursuit.grace=100}
  return g
 }
-function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume}){
+function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume,career}){
  if(!root?.querySelector)return null
  let panel=null,returnPanel='home',waiting=null,message=''
  const content=root.querySelector('.menu-content')
  const button=(id,title,extra='')=>'<button type="button" data-menu="'+id+'" '+extra+'>'+title+'</button>'
- const footer=()=>'<div class="menu-footer">'+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
+ const footer=()=>'<div class="menu-footer">'+(career?button('career','生涯与涂装 · Lv.'+career.level):'')+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
  function render(){
   root.hidden=!panel
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.9</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>9.0</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
@@ -4935,6 +4999,9 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
    content.innerHTML='<header class="menu-heading"><h1>选择逃亡难度</h1><p>两次连续失误才会被抓；每档成绩独立统计。技能与自由操控不变。</p></header><div class="mode-grid difficulty-grid">'+Object.entries(difficultyProfiles).map(([id,p],i)=>'<button class="difficulty-card '+id+'" data-menu="difficulty:'+id+'"><span class="difficulty-level">'+['轻松','均衡','挑战'][i]+'</span><strong>'+p.name+'</strong><span>'+p.description+'</span><p>'+p.rules+'</p><em>开始滑行 →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='practice'){
    content.innerHTML='<header class="menu-heading"><h1>专项练习</h1><p>练习成绩不计入正式模式纪录</p></header><div class="practice-list">'+practiceRoutes.map(([id,name,distance,desc])=>'<button data-menu="route:'+id+'"><span><strong>'+name+'</strong><small>'+desc+'</small></span><em>'+distance+' →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
+  }else if(panel==='career'&&career){
+   const p=career.profile,m=career.mission('free'),e=career.mission('escape')
+   content.innerHTML='<header class="menu-heading"><h1>滑板生涯<span>Lv.'+career.level+'</span></h1><p>经验 '+Math.floor(p.xp%100)+' / 100 · '+p.completed+' 项任务完成</p></header><div class="career-stats"><div><strong>'+Math.floor(p.stats.distance)+' m</strong><small>累计里程</small></div><div><strong>'+p.stats.tricks+'</strong><small>成功特技</small></div><div><strong>'+p.bestLine+'</strong><small>最佳连线</small></div><div><strong>'+p.stats.avoid+'</strong><small>闪避</small></div></div><div class="career-missions">'+[[m,'自由滑行'],[e,'极限逃亡']].map(([task,label])=>'<div><strong>'+label+' · '+task.name+'</strong><span>'+Math.floor(task.progress)+' / '+task.goal+' · '+task.reward+' XP</span><progress max="'+task.goal+'" value="'+task.progress+'"></progress></div>').join('')+'</div><h2>滑板涂装</h2><div class="skin-grid">'+journeyStyles.map(s=>'<button data-menu="skin:'+s.id+'" '+(s.level>career.level?'disabled':'')+' class="'+(p.style===s.id?'selected':'')+'"><i style="background:'+s.swatch+'"></i><strong>'+s.name+'</strong><small>'+ (p.style===s.id?'使用中':s.level>career.level?'Lv.'+s.level+' 解锁':'已解锁')+'</small></button>').join('')+'</div><h2>成就</h2><div class="achievement-list">'+career.achievements().map(a=>'<div><span>'+a.name+'</span><strong>'+(a.progress>=a.goal?'✓ 已达成':Math.floor(a.progress)+' / '+a.goal)+'</strong></div>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='pause'){
    content.innerHTML='<header class="menu-heading"><h1>已暂停</h1></header><div class="pause-actions">'+button('resume','继续滑行','class="primary"')+button('settings','自定义按键')+button('restart','重新挑战')+button('home','返回玩法选择')+'</div>'
   }else{
@@ -4948,6 +5015,7 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
   if(bind){waiting=bind.dataset.bind==='jump'?' ':bind.dataset.bind;message='';render();return}
   const id=e.target.closest('[data-menu]')?.dataset.menu
   if(!id)return
+  if(id.startsWith('skin:')&&career){career.select(id.slice(5));render();return}
   if(id==='escape'){show('difficulty');return}
   if(id==='free'||id.startsWith('route:')||id.startsWith('difficulty:')){panel=null;render();onStart(id.startsWith('difficulty:')?'escape:'+id.slice(11):id);return}
   if(id==='resume'){close();return}
@@ -4960,7 +5028,7 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
  })
  return {
   show,close,get opened(){return panel!==null},
-  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='practice'||panel==='difficulty')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
+  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
   capture(code,e){
    if(waiting===null)return false
    // A button click may select the action, but the next physical key/mouse input is captured.
@@ -4991,7 +5059,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
  function chip(k,x,y,w){
   bar(x,y,w,30,light,4);text(k,x+w/2+2,y+16,16,ink,'center',true)
  }
- return function(g,t,best){
+ return function(g,t,best,career){
   const W=canvas.width,H=canvas.height
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);if(g.menuOpen)return
   const scale=Math.min(W/1060,H/720),w=W/scale,h=H/scale,mid=w*.5
@@ -5014,7 +5082,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.9',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   9.0',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -5024,6 +5092,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
    text('+'+fmt(g.combo),205,140,18,light,'right',true)
   }
   text('最高锁分  '+fmt(best),35,g.count?177:135,15,light,'left',false,true)
+  if(career&&g.started&&!g.paused&&!g.pursuit?.caught){const m=career.mission(g.mode),y=g.line.count>=2?(g.count?230:188):(g.count?190:148);bar(31,y,220,47,'#19344be8',5);text('Lv.'+career.level+'  '+m.name,43,y+12,14,mint);text(career.toast&&g.time-career.toast.time<2.5?'完成 +'+career.toast.reward+' XP':Math.floor(m.progress)+' / '+m.goal,239,y+30,13,light,'right');bar(31,y+44,220*clamp(m.progress/m.goal,0,1),3,mint,2)}
   if(g.line.count>=2){const l=g.line,y=g.count?194:152;bar(31,y,186,27,'#17384de8',5);text('极限连线 ×'+l.count,43,y+13,15,l.tier===3?gold:mint);text(l.left.toFixed(1)+'s',205,y+13,14,light,'right',true);bar(31,y+27,186*l.left/5,3,mint,2)}
   text(String(Math.floor(g.v*3.6)).padStart(2,'0'),w-106,56,50,light,'right',true,true)
   text('km/h',w-35,67,18,light,'right',true,true)
@@ -5169,6 +5238,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
 
 
 
+
 const sea=document.getElementById('sea'),hud=document.getElementById('hud')
 if(!globalThis.soraGLB){
  const bytes=new Uint8Array(await (await fetch('Resources/Sora.glb')).arrayBuffer())
@@ -5188,7 +5258,8 @@ if(typeof Image!=='undefined'){
 const demo=location.hash==='#demo'||document.title.includes('实时演示')
 const mode=location.hash==='#free'?'free':location.hash==='#escape'||document.title.includes('无限逃亡')?'escape':'free'
 let storage;try{storage=demo?null:localStorage}catch{}
-const controls=createBindings(storage)
+const controls=createBindings(storage),career=createJourney(storage)
+const careerAllowed=!demo&&!window.renderTest&&!/练习|复测|直达/.test(document.title)
 const game=new Ride(demo?3101:undefined,mode),render=view(T,sea),ui=overlay(hud,k=>controls.label(k))
 let practiceMode=null,sessionChanged=false
 const direct=demo||/练习|复测|直达|自由滑行/.test(document.title)||['#escape','#free'].includes(location.hash)||!!window.renderTest
@@ -5198,6 +5269,7 @@ function startPark(){
  }
  startPark()
  let best=0
+career.begin(game);let careerSaveAt=0
 const recordKey=()=>game.mode==='escape'?'shiomi.escape.best'+(game.difficulty==='standard'?'':'.'+game.difficulty):'shiomi.endless.best'
 try{best=Number(localStorage.getItem(recordKey()))||0}catch{}
 function resize(){
@@ -5213,11 +5285,12 @@ function startMode(id){
  const [mode,difficulty]=id.split(':')
  Object.assign(game,practiceMode?newPractice(practiceMode):new Ride(undefined,mode,difficulty))
  game.menuOpen=false;game.paused=false;game.snapAssist=controls.assist
- refreshScore();if(practiceMode)best=0
+ refreshScore();if(practiceMode)best=0;career.begin(game);career.save()
 }
 function resetSession(){
  if(practiceMode){Object.assign(game,newPractice(practiceMode));best=0}
  else game.press('backspace')
+ career.begin(game);career.save()
  game.menuOpen=false;game.paused=false
 }
 function handleAction(k,pressed){
@@ -5228,7 +5301,7 @@ function handleAction(k,pressed){
  if(k==='backspace')router.clear()
  if(k==='backspace'&&!sessionChanged){startPark();game.menuOpen=false;return}if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode,game.difficulty));return}
  if(k==='backspace'&&practiceMode){resetSession();return}
- game.press(k);if(k==='backspace')game.snapAssist=controls.assist;if(k==='m')refreshScore()
+ game.press(k);if(k==='backspace'){game.snapAssist=controls.assist;career.begin(game);career.save()};if(k==='m')refreshScore()
 }
 router=createInputRouter({game,bindings:controls,handle:handleAction,blocked:()=>!!menu?.opened,
  capture:(code,e)=>menu?.capture(code,e),mouseTarget:e=>e.target===hud&&!demo,
@@ -5238,18 +5311,22 @@ addEventListener('contextmenu',e=>{
  if(menu?.opened||e.target===hud&&game.started&&!game.paused)e.preventDefault()
 })
 if(!demo&&!window.renderTest)menu=createGameMenu(document.getElementById('game-menu'),{
- bindings:controls,onOpen:()=>{router.clear();game.pause();game.menuOpen=true},
+ bindings:controls,career,onOpen:()=>{router.clear();game.pause();game.menuOpen=true},
  onResume:()=>{router.clear();game.paused=false;game.menuOpen=false},onStart:startMode,
  onRestart:()=>{router.clear();handleAction('backspace',true);game.paused=false;game.menuOpen=false},
  canResume:()=>chosen
 })
 if(menu&&!direct)menu.show('home')
+addEventListener('pagehide',()=>career.save())
 function paint(time){
+ const eligible=careerAllowed&&!practiceMode
+ const complete=career.observe(game,eligible);game.journeyStyle=career.style
+ if(eligible&&(complete||performance.now()-careerSaveAt>1000)){career.save();careerSaveAt=performance.now()}
  if(game.bank>best){
   best=game.bank
   
  }
- render.draw(game,time);ui(game,time,best)
+ render.draw(game,time);ui(game,time,best,eligible?career:null)
 }
 // Record only the game canvases, without requesting screen or microphone access.
 let captureFrame
