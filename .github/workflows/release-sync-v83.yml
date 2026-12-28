@@ -133,3 +133,5 @@ jobs:
           exit 1
 
 # Verify corrected pursuer respawn against all regressions.
+
+# Browser keyboard timing is frozen only for evidence checkpoints.
