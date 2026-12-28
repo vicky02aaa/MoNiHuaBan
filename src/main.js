@@ -2,6 +2,8 @@ import * as T from '../Resources/three.module.min.js'
 import {Ride} from './ride.js'
 import {view} from './scene.js'
 import {overlay} from './hud.js'
+import {createBindings,createInputRouter} from './controls.js'
+import {createGameMenu,newPractice} from './menu.js'
 const sea=document.getElementById('sea'),hud=document.getElementById('hud')
 if(!globalThis.soraGLB){
  const bytes=new Uint8Array(await (await fetch('Resources/Sora.glb')).arrayBuffer())
@@ -19,8 +21,13 @@ if(typeof Image!=='undefined'){
  globalThis.coastSky=panorama
 }
 const demo=location.hash==='#demo'||document.title.includes('实时演示')
-const mode=location.hash==='#escape'||document.title.includes('无限逃亡')?'escape':'free'
-const game=new Ride(demo?3101:undefined,mode),render=view(T,sea),ui=overlay(hud)
+const mode=location.hash==='#free'?'free':location.hash==='#escape'||document.title.includes('无限逃亡')?'escape':'free'
+let storage;try{storage=demo?null:localStorage}catch{}
+const controls=createBindings(storage)
+const game=new Ride(demo?3101:undefined,mode),render=view(T,sea),ui=overlay(hud,k=>controls.label(k))
+let practiceMode=null,sessionChanged=false
+const direct=demo||/练习|复测|直达|自由滑行/.test(document.title)||['#escape','#free'].includes(location.hash)||!!window.renderTest
+let chosen=direct,menu,router
 let best=0
 const recordKey=()=>game.mode==='escape'?'shiomi.escape.best':'shiomi.endless.best'
 try{best=Number(localStorage.getItem(recordKey()))||0}catch{}
@@ -30,31 +37,47 @@ function resize(){
  hud.width=Math.round(w*scale);hud.height=Math.round(h*scale);render.resize(hud.width,hud.height)
 }
 resize();addEventListener('resize',resize)
-const arrows={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
-for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
- if(ev==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey))return
- const k=/^Key[WASDCQEFR]$/.test(e.code)?e.code.slice(3).toLowerCase():(game.mode==='escape'&&e.key.toLowerCase()==='arrowup'?' ':game.mode==='escape'&&e.key.toLowerCase()==='arrowdown'?'c':arrows[e.key.toLowerCase()]||e.key.toLowerCase())
- if(!['q','e','c','shift','w','s','a','d',' ','escape','backspace','m','f','r'].includes(k))return
- e.preventDefault()
- if(e.repeat)return
+function refreshScore(){best=0;try{best=Number(localStorage.getItem(recordKey()))||0}catch{}}
+function startMode(id){
+ router.clear()
+ sessionChanged=chosen=true;practiceMode=id.startsWith('route:')?id.slice(6):null
+ Object.assign(game,practiceMode?newPractice(practiceMode):new Ride(undefined,id))
+ game.menuOpen=false;game.paused=false
+ refreshScore();if(practiceMode)best=0
+}
+function resetSession(){
+ if(practiceMode){Object.assign(game,newPractice(practiceMode));best=0}
+ else game.press('backspace')
+ game.menuOpen=false;game.paused=false
+}
+function handleAction(k,pressed){
+ if(!pressed){game.release(k);return}
+ if(menu?.opened){if(k==='escape')menu.escape();return}
+ if(k==='escape'&&menu){menu.show('pause');return}
+ if(k==='m'&&menu){menu.show('home');return}
+ if(k==='backspace')router.clear()
  if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode));return}
- if(ev==='keydown'){game.press(k);if(k==='m'){best=0;try{best=Number(localStorage.getItem(recordKey()))||0}catch{}}}else game.release(k)
-})
-for(const ev of ['mousedown','mouseup'])addEventListener(ev,e=>{
- const k=e.button===0?'j':e.button===2?'k':null
- if(!k)return
- if(ev==='mouseup'){game.release(k);return}
- if(e.target!==hud||game.paused||demo||!game.started)return
- e.preventDefault();game.press(k)
-})
+ if(k==='backspace'&&practiceMode){resetSession();return}
+ game.press(k);if(k==='m')refreshScore()
+}
+router=createInputRouter({game,bindings:controls,handle:handleAction,blocked:()=>!!menu?.opened,
+ capture:(code,e)=>menu?.capture(code,e),mouseTarget:e=>e.target===hud&&!demo,
+ onBlur:()=>{game.keys.clear();game.pumpWork=game.charge=game.compression=0;if(game.started&&!window.renderTest){if(menu&&!menu.opened)menu.show('pause');else game.pause()}}})
+for(const ev of ['keydown','keyup','mousedown','mouseup','blur'])addEventListener(ev,e=>router[ev](e))
 addEventListener('contextmenu',e=>{
- if(e.target===hud&&game.started&&!game.paused)e.preventDefault()
+ if(menu?.opened||e.target===hud&&game.started&&!game.paused)e.preventDefault()
 })
-addEventListener('blur',()=>{game.keys.clear();game.pumpWork=game.charge=game.compression=0;if(game.started&&!window.renderTest)game.pause()})
+if(!demo&&!window.renderTest)menu=createGameMenu(document.getElementById('game-menu'),{
+ bindings:controls,onOpen:()=>{router.clear();game.pause();game.menuOpen=true},
+ onResume:()=>{router.clear();game.paused=false;game.menuOpen=false},onStart:startMode,
+ onRestart:()=>{router.clear();handleAction('backspace',true);game.paused=false;game.menuOpen=false},
+ canResume:()=>chosen
+})
+if(menu&&!direct)menu.show('home')
 function paint(time){
  if(game.bank>best){
   best=game.bank
-  if(!window.renderTest&&!demo)try{localStorage.setItem(recordKey(),best)}catch{}
+  if(!window.renderTest&&!demo&&!practiceMode)try{localStorage.setItem(recordKey(),best)}catch{}
  }
  render.draw(game,time);ui(game,time,best)
 }

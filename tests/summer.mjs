@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Ride} from '../src/ride.js'
-import {readFileSync} from 'node:fs'
+import {createBindings,createInputRouter} from '../src/controls.js'
 function tick(g,n){while(n--)g.step(1/120)}
 function start(){const g=new Ride(3101);g.press('w');g.z=40;g.idx=1;g.v=17;return g}
 test('mouse replaces physical J K, release clears, right drag holds slide',()=>{
  const events={},g=start(),hud={}
- const src=readFileSync('src/main.js','utf8')
- new Function('game','hud','window','demo','addEventListener',src.slice(src.indexOf('const arrows='),src.indexOf('function paint')))(g,hud,{},false,(k,f)=>events[k]=f)
+ const router=createInputRouter({game:g,bindings:createBindings(),handle:(k,down)=>down?g.press(k):g.release(k),mouseTarget:e=>e.target===hud,onBlur:()=>{g.keys.clear();g.pause()}})
+ for(const ev of ['keydown','keyup','mousedown','mouseup','blur'])events[ev]=e=>router[ev](e)
  events.keydown({key:'k',code:'KeyK',preventDefault(){}})
  assert.equal(g.slide,0)
  const e={target:hud,button:2,preventDefault(){}}

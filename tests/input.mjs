@@ -1,12 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {Ride} from '../src/ride.js'
-const src=readFileSync('src/main.js','utf8')
+import {createBindings,createInputRouter} from '../src/controls.js'
 function simulate(){
  const events={},g=new Ride()
- new Function('game','addEventListener','window','demo',src.slice(src.indexOf('const arrows='),src.indexOf('function paint')))(
-  g,(ev,fn)=>events[ev]=fn,{},false)
+ const router=createInputRouter({game:g,bindings:createBindings(),handle:(k,down)=>down?g.press(k):g.release(k),onBlur:()=>{g.keys.clear();if(g.started)g.pause()}})
+ for(const ev of ['keydown','keyup','blur'])events[ev]=e=>router[ev](e)
  const key=(key,up=false,ctrlKey=false)=>events[up?'keyup':'keydown']({key,ctrlKey,preventDefault(){}})
  return {g,key,events}
 }

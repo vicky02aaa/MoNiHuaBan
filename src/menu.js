@@ -1,0 +1,70 @@
+import {controlActions,keyName} from './controls.js'
+import {Ride} from './ride.js'
+export const practiceRoutes=[
+ ['train','双线列车','920 m','登上移动列车，练习车顶换乘。'],
+ ['extreme','海底检修捷径','978 m','连续跳跃、下蹲与避让检修车。'],
+ ['park','碗池与半管','517 m','练习压坡、跨壁、换杆和漂移。'],
+ ['street','街头特技','253 m','练习贴墙反跳和空中翻板。'],
+ ['harbor','潮汐货港','1120 m','练习滑杆、雨棚弹跳和渡轮连段。']
+]
+export function newPractice(id){
+ const escape=id==='train'||id==='extreme',g=new Ride(3101,escape?'escape':'free')
+ const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true}}[id]
+ if(!start)throw Error('Unknown practice route')
+ Object.assign(g,start,{distance:start.z,manualLine:true})
+ g.y=g.roof=g.coast?g.route.park(g.z,g.x):0
+ g.stream();g.idx=g.spots.findIndex(s=>s.z>g.z);if(g.idx<0)g.idx=g.spots.length
+ if(escape){g.pursuit.z=g.z-28;g.pursuit.grace=5;g.obstacleStream();g.pickupStream();g.boostStream()}
+ return g
+}
+export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume}){
+ if(!root?.querySelector)return null
+ let panel=null,returnPanel='home',waiting=null,message=''
+ const content=root.querySelector('.menu-content')
+ const button=(id,title,extra='')=>'<button type="button" data-menu="'+id+'" '+extra+'>'+title+'</button>'
+ const footer=()=>'<div class="menu-footer">'+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
+ function render(){
+  root.hidden=!panel
+  if(!panel)return
+  root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
+  if(panel==='home'){
+   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.1</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+    '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>开始逃亡 →</em></button>'+
+    '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
+    '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
+  }else if(panel==='practice'){
+   content.innerHTML='<header class="menu-heading"><h1>专项练习</h1><p>练习成绩不计入正式模式纪录</p></header><div class="practice-list">'+practiceRoutes.map(([id,name,distance,desc])=>'<button data-menu="route:'+id+'"><span><strong>'+name+'</strong><small>'+desc+'</small></span><em>'+distance+' →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
+  }else if(panel==='pause'){
+   content.innerHTML='<header class="menu-heading"><h1>已暂停</h1></header><div class="pause-actions">'+button('resume','继续滑行','class="primary"')+button('settings','自定义按键')+button('restart','重新挑战')+button('home','返回玩法选择')+'</div>'
+  }else{
+   content.innerHTML='<header class="menu-heading"><h1>自定义按键</h1><p>点击键位后按下新键或鼠标按钮。Esc 取消改键。</p></header><div class="binding-list">'+controlActions.map(([a,name])=>'<div class="binding-row"><label>'+name+'</label><button type="button" data-bind="'+(a===' '?'jump':a)+'" class="'+(waiting===a?'listening':'')+'">'+(waiting===a?'等待输入…':bindings.label(a))+'</button></div>').join('')+'<div class="binding-row"><label>暂停 / 取消</label><span>Esc（固定）</span></div></div><p class="binding-message" aria-live="polite">'+message+'</p><div class="menu-footer">'+button('reset','恢复默认')+button('back','完成','class="primary"')+'</div>'
+  }
+ }
+ function show(next){if(next==='settings')returnPanel=panel||'pause';panel=next;waiting=null;message='';onOpen();render()}
+ function close(){panel=null;waiting=null;render();onResume()}
+ root.addEventListener('click',e=>{
+  const bind=e.target.closest('[data-bind]')
+  if(bind){waiting=bind.dataset.bind==='jump'?' ':bind.dataset.bind;message='';render();return}
+  const id=e.target.closest('[data-menu]')?.dataset.menu
+  if(!id)return
+  if(id==='escape'||id==='free'||id.startsWith('route:')){panel=null;render();onStart(id);return}
+  if(id==='resume'){close();return}
+  if(id==='restart'){panel=null;render();onRestart();return}
+  if(id==='reset'){waiting=null;message=bindings.reset()?'已恢复默认并保存。':'已恢复默认（当前会话）。';render();return}
+  if(id==='back'){show(returnPanel);return}
+  show(id)
+ })
+ return {
+  show,close,get opened(){return panel!==null},
+  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='practice')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
+  capture(code,e){
+   if(waiting===null)return false
+   // A button click may select the action, but the next physical key/mouse input is captured.
+   if(code==='Escape'){waiting=null;message='已取消改键。';render();return true}
+   if(e.altKey||e.metaKey||e.ctrlKey){message='不支持系统组合键。';render();return true}
+   const result=bindings.assign(waiting,code)
+   if(result.ok){waiting=null;message=result.saved?'键位已保存。':'键位已应用（当前会话）。'}else message=result.error
+   render();return true
+  }
+ }
+}
