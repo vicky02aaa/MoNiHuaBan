@@ -1,4 +1,4 @@
-import {clamp} from './ride.js'
+import {clamp,pickupSpecs,challengeSpecs} from './ride.js'
 export function overlay(canvas){
  const c=canvas.getContext('2d'),ink='#242541',light='#fffdf5',gold='#ffdd8e',mint='#a5f6e4',red='#f06c87'
  function text(str,x,y,s,col=light,align='left',italic=false,shadow=false){
@@ -38,7 +38,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   7.0',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.0',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -55,7 +55,7 @@ export function overlay(canvas){
   const uSea=g.z%1280
   text(g.loop!=null?'螺旋速降':g.coast&&uSea>=1122&&uSea<1246?'潮汐货港':g.coast&&uSea>=800?(uSea<880?'潮汐商街':uSea<960?'海湾地铁站':uSea<1120?'鲸落隧道':uSea<1190?'海岸铁路':'跨海大桥'):g.coast?(g.route.pavement(g.z).bend?(g.z%1280<480?"内环近道":"观景外环"):g.route.pavement(g.z).shop?"潮见横丁":"湖上支线"):g.route.label(g.z),w-254,110,15,mint)
   text(distance,w-47,110,20,light,'right',true)
-  if(g.pump||g.charge){
+  if((g.pump||g.charge)&&!(g.duck>.1&&g.nextObstacle?.(18)?.kind==='duck')){
    bar(w-208,143,170,29,ink,6)
    text(g.pump?'压坡加速':g.charge>=1?'蓄满   ·   空格起跳':'蓄力  '+Math.round(g.charge*100)+'%',w-123,158,15,g.pump?mint:gold,'center')
    bar(w-208,172,170*g.charge,4,gold,3)
@@ -64,7 +64,59 @@ export function overlay(canvas){
    text('SHIFT   蹬地  × '+g.strokes,w-120,158,15,g.impulse>.1?gold:mint,'center')
    bar(w-208,172,170*g.stroke,4,gold,3)
   }
-  if(!g.started){
+  const p=g.pursuit
+  if(p){
+   const gap=p.nearest??p.gap,team=1+p.wings.length,bx=mid-113,by=34
+   bar(bx,by,226,54,'#182038df',5)
+   text(p.caught?'已被抓捕':p.strikes?'危险 · '+Math.ceil(p.warning)+'秒':'追捕中 · 安全',mid,by+16,20,p.strikes?red:mint,'center',true)
+   text(p.respite>0?'甩开追兵 · '+Math.ceil(p.respite)+'s':p.caught?'追捕结束':('追兵 '+team+' 名 · '+gap.toFixed(1)+' m'),mid,by+42,15,gap<5?red:mint,'center')
+   if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-gap/32,0,1),4,gap<5?red:gold,2)
+   if(g.extreme?.chain>0&&g.extreme.chain<3&&g.coast&&g.z%1280>=984&&g.z%1280<1036)text('检修捷径 '+g.extreme.chain+'/3',mid,by+88,14,gold,'center',true,true)
+   if(g.avoided||g.obstacleHits)text('闪避 '+g.avoided+'    碰撞 '+g.obstacleHits,mid,by+70,14,light,'center',false,true)
+   if(p.time<1.6&&!p.caught&&g.ttl<=0)text('追捕开始 · W 滑行 / ↑ 跳 / ↓ 蹲',mid,h*.24,20,gold,'center',true,true)
+  }
+  if(g.started&&!g.paused&&!p?.caught&&g.mode==='escape'){
+   const b=g.roadBoost
+   if(b.left>0){
+    bar(w-208,182,170,29,'#12394ee6',6);text('疾驰 ×'+b.chain+'  '+b.left.toFixed(1)+'s',w-124,197,15,mint,'center',true)
+    bar(w-208,211,170*b.left/2.8,3,mint,3)
+   }
+   if(g.challenge){
+    const c=g.challenge,s=challengeSpecs[c.kind]
+    bar(w-274,223,237,30,'#182038e4',5);text((c.kind==='stunt'?'1冲刺 + 2特技':s.name)+'  '+Math.floor(c.progress||0)+'/'+c.goal+'  ·  '+Math.ceil(c.left)+'s',w-155,238,15,gold,'center',true)
+    bar(w-274,253,237*clamp(c.left/s.duration,0,1),3,mint,3)
+   }else if(g.challengeResult){const r=g.challengeResult;text(r.name+(r.won?' · 完成奖励':' · 已结束'),w-155,238,15,r.won?mint:light,'center',true,true)}
+  }
+  if(g.started&&!g.paused&&!p?.caught){
+   const s=g.skill,bx=32,by=h-107
+   bar(bx,by,233,76,'#142039e6',5)
+   text('蓄能',bx+12,by+13,15,mint)
+   text(Math.floor(s.energy)+' / 100',bx+220,by+13,16,light,'right',true)
+   bar(bx+11,by+24,211,6,'#34445d',2);bar(bx+11,by+24,211*s.energy/100,6,'#7ce7e2',2)
+   const state=(kind,cost)=>s.active===kind?s.left.toFixed(1)+'s':s.cooldown[kind]>.01?Math.ceil(s.cooldown[kind])+'s':s.active?'等待':s.energy>=cost?'就绪':cost+' 能量'
+   const active=(kind,cost)=>s.active===kind?gold:s.energy>=cost&&!s.active&&s.cooldown[kind]<.01?mint:'#aab5ca'
+   text('F  冲刺',bx+12,by+45,14,active('dash',50));text(state('dash',50),bx+109,by+45,13,active('dash',50),'right')
+   text('R  护盾',bx+12,by+64,14,active('shield',40));text(state('shield',40),bx+109,by+64,13,active('shield',40),'right')
+   if(s.dodgeChain>1)text('闪避 ×'+s.dodgeChain,bx+220,by+57,13,gold,'right',true)
+   const it=g.items,activeItems=Object.entries(it.buff).filter(([k,v])=>v>0)
+   if(g.mode==='escape'){
+    let y=by-28
+    if(it.count)text('道具  '+it.count+(it.riskChain===2?'  ·  琉璃双连':''),bx+8,y+12,14,mint)
+    for(const [key,left] of activeItems){
+     y-=27;const spec=pickupSpecs[key],col='#'+spec.color.toString(16).padStart(6,'0')
+     bar(bx,y,233,23,'#142039d1',5);text(spec.name,bx+10,y+12,13,col);text(left.toFixed(1)+'s',bx+222,y+12,13,light,'right',true);bar(bx,y+21,233*left/spec.duration,2,col)
+    }
+    if(it.fx>0&&it.last){const spec=pickupSpecs[it.last];text(spec.desc,bx+230,by-16,13,gold,'right',false,true)}
+   }
+  }
+  if(p?.caught){
+   bar(0,0,w,h,'#10182aab')
+   bar(mid-215,h*.5-130,430,260,ink,12)
+   text('被追上了',mid,h*.5-77,42,light,'center',true)
+   text('坚持 '+Math.floor(p.time)+' 秒  ·  甩开 '+p.escapes+' 次  ·  '+distance,mid,h*.5-13,18,mint,'center')
+   text('BACKSPACE  再挑战',mid,h*.5+48,23,gold,'center',true)
+   text('M  自由滑行',mid,h*.5+93,18,light,'center')
+  }else if(!g.started){
    const veil=c.createLinearGradient(0,h*.48,0,h)
    veil.addColorStop(0,'#231d4300');veil.addColorStop(1,'#221739bb')
    c.fillStyle=veil;c.fillRect(0,h*.48,w,h*.52)
@@ -84,8 +136,16 @@ export function overlay(canvas){
    text('特技  '+fmt(g.hit)+'     最长连招  '+fmt(g.bestChain)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
    bar(mid-123,h*.5+78,246,42,red,8);text('Backspace   重新挑战',mid,h*.5+99,18,light,'center')
   }else{
+   const hazard=g.nextObstacle?.(36)
+   if(hazard){
+    const gap=Math.max(0,hazard.z-g.z),kind=hazard.kind,ready=gap<Math.max(7,g.v*.42)
+    const label=hazard.event==='pressure'?(kind==='jump'?'↑ / 空格   压力检修跨越':kind==='duck'?'↓ / C   检修低梁':'A / D   避让检修车'):hazard.event==='station'?'A / D   站台检修车':hazard.event==='work'?(kind==='jump'?'↑ / 空格   施工围挡':kind==='duck'?'↓ / C   施工低梁':'A / D   施工避让'):kind==='jump'?'↑ / 空格   跃过围挡':kind==='duck'?'↓ / C   下蹲穿越':hazard.variant==='tram'?'A / D   电车穿越':hazard.variant==='van'?'A / D   车辆封路':'A / D   侧向闪避'
+    bar(mid-160,h-112,320,36,'#182038e9',6);text(label,mid,h-94,19,ready?gold:mint,'center',true)
+    bar(mid-160,h-73,320*clamp(1-gap/36,0,1),4,ready?gold:mint,3)
+    text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)
+   }
    const q=g.prompt()
-   if(q){
+   if(q&&!hazard){
     let x=q.type==='wall'?Math.max(110,mid-365):mid+245,y=h*.43,k=q.key.split('').map(a=>a===' '?'空格':a==='j'?'左键':'右键').join(' + ')
     round(x,y,48,'#0d2547ec')
     c.strokeStyle='#ffffffaa';c.lineWidth=2;c.beginPath();c.arc(x,y,48,0,7);c.stroke()
@@ -107,11 +167,11 @@ export function overlay(canvas){
     bar(mid-91,h-102,182,30,ink,6)
     text((g.noseBalance?'前轮':'后轮')+'平衡   '+g.balanceTime.toFixed(1)+' s',mid,h-87,16,mint,'center')
    }
-   if(g.z<45){
+   if(g.z<45&&!hazard){
     bar(mid-198,h-65,396,34,'#242541d9',7)
     text('左键 / E 后前轮平衡   ·   空中 Q / E 转板   ·   空格收板',mid,h-48,16,light,'center')
    }
-   text('ESC   暂停     /     BACKSPACE   重来',w-30,h-28,13,light,'right',true,true)
+   text('M  切换模式     /     ESC   暂停     /     BACKSPACE   重来',w-30,h-28,13,light,'right',true,true)
   }
  }
 }

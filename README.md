@@ -7,14 +7,34 @@
 从樱花街的坡顶出发，贴着蓝墙反跳，穿过海底隧道，在夜色里落上渡轮。
 
 [![在线试玩](https://img.shields.io/badge/▶_在线试玩-007E75?style=for-the-badge)](https://vicky02aaa.github.io/MoNiHuaBan/)
-[![实机视频](https://img.shields.io/badge/实机视频_·_71_秒-25395D?style=for-the-badge)](https://vicky02aaa.github.io/MoNiHuaBan/watch.html)
-[![下载](https://img.shields.io/badge/下载_v7.0-C34A32?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.0)
+[![实机视频](https://img.shields.io/badge/历史演示_v7.0-25395D?style=for-the-badge)](https://vicky02aaa.github.io/MoNiHuaBan/watch.html)
+[![下载](https://img.shields.io/badge/下载_v8.0-C34A32?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.0)
 
 **[从坡顶开始](https://vicky02aaa.github.io/MoNiHuaBan/)　·　[海港练习](https://vicky02aaa.github.io/MoNiHuaBan/harbor.html)　·　[实时自动演示](https://vicky02aaa.github.io/MoNiHuaBan/demo.html)**
 
 桌面浏览器　/　键盘 + 鼠标　/　WebGL 2　/　无需安装
 
 </div>
+
+## v8.0 · 无限逃亡
+
+开局直接追捕，拥有跳跃、下蹲、横向闪避、随机道具、主动冲刺和护盾。轻擦路肩不计失误；明显碰撞进入 8 秒警告，期间第二次有效失误结束本局。保留无限地图、多路线、双线列车、滑杆、海底检修捷径与自由模式。
+
+**[双线列车练习](https://vicky02aaa.github.io/MoNiHuaBan/train.html) · [极限捷径练习](https://vicky02aaa.github.io/MoNiHuaBan/extreme.html)**
+
+| 新增控制 | 功能 |
+|---|---|
+| C / ↓ | 下蹲避障、压坡 |
+| 空格 / ↑ | 跳跃避障 |
+| F | 琉光冲刺（50 能量） |
+| R | 潮晶护盾（40 能量） |
+| M | 切换逃亡与自由滑行 |
+
+## 版本记录
+
+[v7.1](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.1) · [v7.2](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.2) · [v7.3](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.3) · [v7.4](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.4) · [v7.5](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.5) · [v7.6](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.6) · [v7.7](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.7) · [v7.7.1](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.7.1) · [v7.8](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.8) · [v7.9](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.9) · [v8.0](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.0)
+
+v8.0 已通过 196 项长程回归及独立地铁地面支撑测试；桌面硬件帧率与主观手感仍待实测。
 
 ## 第一趟怎么滑
 
@@ -28,7 +48,7 @@
 | ![海底隧道滑杆](media/tunnel.jpg) | ![沿弧形滑线穿越海港](media/cable.jpg) |
 | 从地铁车顶换落点，进入海底双线滑杆区。 | 从扶手滑上电缆，经外机和雨棚落上渡轮。 |
 
-## 实机演示
+## 历史演示（v7.0）
 
 [![点击播放 71 秒实机视频，画面为樱花街漂移](media/turn.jpg)](https://vicky02aaa.github.io/MoNiHuaBan/watch.html)
 
@@ -65,7 +85,7 @@
 <details>
 <summary><strong>离线游玩与本地开发</strong></summary>
 
-从 [v7.0 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v7.0) 下载 `skate-v7.0.html`，用支持 WebGL 2 的桌面浏览器打开。若画面无法启动，请检查浏览器硬件加速设置。
+从 [v8.0 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.0) 下载 `skate-v8.0.html`，用支持 WebGL 2 的桌面浏览器打开。若画面无法启动，请检查浏览器硬件加速设置。
 
 使用 Node.js 22.8 以上版本，项目已包含 Three.js、角色模型和材质。在仓库根目录执行以下命令。
 

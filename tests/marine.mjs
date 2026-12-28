@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Ride} from '../src/ride.js'
+import {Ride,metroRoof,metroSide} from '../src/ride.js'
 import {readFileSync} from 'node:fs'
 
 test('marine route aligns at both ends, across loops and seeds',()=>{
@@ -29,7 +29,7 @@ test('actual demo controller links stairs, moving roof, both sea lanes and merge
   if(g.z>845&&g.z<1220)assert(g.coast)
   if(g.grind)moves.add(g.grind.name)
   if(g.lastMove)moves.add(g.lastMove)
-  if(g.z>900&&g.z<935&&g.roof===1.02&&!g.air)roof=true
+  if(g.z>900&&g.z<935&&g.roof===metroRoof&&!g.air)roof=true
   if(roof&&g.z<960&&g.y===0&&g.x<1.1)back=true
  }
  for(const name of ['站台扶手','列车冲浪','蓝潮滑杆','深海接杆','穹顶高杆'])assert(moves.has(name),name)
@@ -40,7 +40,7 @@ test('missed train stays outside the carriage, and the platform clears after dep
  Object.assign(g,{z:902,x:3,v:15,coast:true,manualLine:true,arrival:0})
  g.stream();g.idx=g.spots.findIndex(s=>s.z>g.z)
  g.press('w');g.step(1/120)
- assert.equal(g.x,1.13)
+ assert.equal(g.x,metroSide(0))
  g.time=8;g.x=3;g.step(1/120)
  assert.equal(g.x,3);assert.equal(g.roof,0)
 })

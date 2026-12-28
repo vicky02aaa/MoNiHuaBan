@@ -19,9 +19,11 @@ if(typeof Image!=='undefined'){
  globalThis.coastSky=panorama
 }
 const demo=location.hash==='#demo'||document.title.includes('实时演示')
-const game=new Ride(demo?3101:undefined),render=view(T,sea),ui=overlay(hud)
+const mode=location.hash==='#escape'||document.title.includes('无限逃亡')?'escape':'free'
+const game=new Ride(demo?3101:undefined,mode),render=view(T,sea),ui=overlay(hud)
 let best=0
-try{best=Number(localStorage.getItem('shiomi.endless.best'))||0}catch{}
+const recordKey=()=>game.mode==='escape'?'shiomi.escape.best':'shiomi.endless.best'
+try{best=Number(localStorage.getItem(recordKey()))||0}catch{}
 function resize(){
  let w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio,1920/w,1200/h)
  if(window.renderTest){w=window.renderTest.w;h=window.renderTest.h;scale=1}
@@ -31,12 +33,12 @@ resize();addEventListener('resize',resize)
 const arrows={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}
 for(let ev of ['keydown','keyup'])addEventListener(ev,e=>{
  if(ev==='keydown'&&(e.altKey||e.metaKey||e.ctrlKey))return
- const k=/^Key[WASDCQE]$/.test(e.code)?e.code.slice(3).toLowerCase():arrows[e.key.toLowerCase()]||e.key.toLowerCase()
- if(!['q','e','c','shift','w','s','a','d',' ','escape','backspace'].includes(k))return
+ const k=/^Key[WASDCQEFR]$/.test(e.code)?e.code.slice(3).toLowerCase():(game.mode==='escape'&&e.key.toLowerCase()==='arrowup'?' ':game.mode==='escape'&&e.key.toLowerCase()==='arrowdown'?'c':arrows[e.key.toLowerCase()]||e.key.toLowerCase())
+ if(!['q','e','c','shift','w','s','a','d',' ','escape','backspace','m','f','r'].includes(k))return
  e.preventDefault()
  if(e.repeat)return
- if(demo&&k==='backspace'){Object.assign(game,new Ride(3101));return}
- if(ev==='keydown')game.press(k);else game.release(k)
+ if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode));return}
+ if(ev==='keydown'){game.press(k);if(k==='m'){best=0;try{best=Number(localStorage.getItem(recordKey()))||0}catch{}}}else game.release(k)
 })
 for(const ev of ['mousedown','mouseup'])addEventListener(ev,e=>{
  const k=e.button===0?'j':e.button===2?'k':null
@@ -52,7 +54,7 @@ addEventListener('blur',()=>{game.keys.clear();game.pumpWork=game.charge=game.co
 function paint(time){
  if(game.bank>best){
   best=game.bank
-  if(!window.renderTest&&!demo)try{localStorage.setItem('shiomi.endless.best',best)}catch{}
+  if(!window.renderTest&&!demo)try{localStorage.setItem(recordKey(),best)}catch{}
  }
  render.draw(game,time);ui(game,time,best)
 }
@@ -97,8 +99,38 @@ if(demo&&window.MediaRecorder&&hud.captureStream){
 let prev=performance.now(),budget=0,frames=0,fps=0,origin=prev
 
 function playDemo(){
- if(game.paused)return
+ if(game.paused||game.pursuit?.caught)return
  if(!game.keys.has('w'))game.press('w')
+ // In the escape replay, use ordinary controls to negotiate the same warning volumes.
+ const hazard=game.nextObstacle(38)
+ // Deterministic demonstration uses the same keys and energy rules as a player.
+ if(game.mode==='escape'&&!game.skill.active){
+  const s=game.skill,near=hazard&&hazard.z-game.z<22
+  if(s.uses.dash===0&&s.energy>=50&&!near){game.press('f');game.release('f')}
+  else if(s.uses.dash>0&&s.energy>=40&&s.cooldown.shield<=0&&hazard&&(hazard.kind==='duck'&&hazard.z-game.z<17||hazard.kind==='side'&&hazard.z-game.z<10&&Math.abs(game.x-hazard.x)<hazard.w+.6)){game.press('r');game.release('r')}
+  else if(s.energy>=70&&s.cooldown.dash<=0&&!near){game.press('f');game.release('f')}
+ }
+
+ if(game.mode==='escape'&&hazard&&hazard.z-game.z<Math.max(29,game.v*1.15)){
+  const gap=hazard.z-game.z,target=hazard.kind==='side'?-Math.sign(hazard.baseX)*2.65:0
+  const error=target-game.x-game.vx*.13
+  for(const [key,sign] of [['a',-1],['d',1]])if(sign*error>.12)game.press(key);else game.release(key)
+  game.release('shift');game.release('k')
+  if(hazard.kind==='jump'&&gap<game.v*.38+1.2&&gap>0&&!game.air&&!game.grind){game.release(' ');game.press(' ')}
+  if(hazard.kind!=='jump')game.release(' ')
+  if(hazard.kind==='duck'&&gap<Math.max(9,game.v*.44))game.press('c');else game.release('c')
+  return
+ }
+ if(game.mode==='escape'&&!game.air&&!game.grind){
+  const pad=game.boostPads.find(p=>!p.used&&!!p.coast===game.coast&&p.z-game.z<22&&p.z+p.len>game.z)
+  if(pad){
+   game.release('c');game.release(' ');game.release('k');game.release('shift')
+   const error=pad.x-game.x-game.vx*.13
+   for(const [key,sign] of [['a',-1],['d',1]])if(sign*error>.12)game.press(key);else game.release(key)
+   return
+  }
+ }
+ if(game.mode==='escape'&&game.z<110){game.release('c');game.release(' ');game.release('a');game.release('d')}
  const active=game.z>22&&game.z<85||game.z>189&&game.z<233||game.z>311&&game.z<358||game.z>642&&game.z<789
  if(active&&!game.keys.has('shift'))game.press('shift')
  if(!active)game.release('shift')
@@ -151,11 +183,11 @@ function playDemo(){
   if(air&&action.type==='heel'&&action.t>.42){game.press('k');game.release('k')}
  }else if(game.z>=794&&game.z%1280>=794){
   const u=game.z%1280
-  if(u>915&&u<917&&game.onCarriage!=null&&!game.air){game.press(' ');game.release(' ');game.press('q');game.release('q')}
-  const goal=!game.coast&&u<830?3.6:u<884?-1.55:u<905?1.06:u<933?3.1:u<1043?-1.55:u<1110?2.8:u<1246?2.55:0
+  if(u>921&&u<923&&game.onCarriage!=null&&!game.air){game.press(' ');game.release(' ');game.press('q');game.release('q')}
+  const goal=!game.coast&&u<830?3.6:u<884?-1.55:u<905?1.06:u<940?3.1:u<1043?-1.55:u<1110?2.8:u<1246?2.55:0
   const delta=goal-game.x-game.vx*.11
   for(const [k,s] of [['a',-1],['d',1]])if(!game.grind&&s*delta>.11)game.press(k);else game.release(k)
-  for(const start of [858,880,899,932,977,1006,1039,1056,1090]){
+  for(const start of [858,880,899,977,1006,1039,1056,1090]){
    if(u>=start&&u<start+.6&&!game.air&&!game.keys.has(' '))game.press(' ')
    if(u>start+5&&u<start+6)game.release(' ')
   }
