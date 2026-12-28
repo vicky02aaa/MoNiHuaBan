@@ -1,5 +1,5 @@
 import {controlActions,keyName} from './controls.js'
-import {Ride} from './ride.js'
+import {Ride,difficultyProfiles} from './ride.js'
 export const practiceRoutes=[
  ['train','双线列车','920 m','登上移动列车，练习车顶换乘。'],
  ['extreme','海底检修捷径','978 m','连续跳跃、下蹲与避让检修车。'],
@@ -31,10 +31,12 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.3</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
-    '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>开始逃亡 →</em></button>'+
+   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.4</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+    '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
+  }else if(panel==='difficulty'){
+   content.innerHTML='<header class="menu-heading"><h1>选择逃亡难度</h1><p>两次连续失误才会被抓；每档成绩独立统计。技能与自由操控不变。</p></header><div class="mode-grid difficulty-grid">'+Object.entries(difficultyProfiles).map(([id,p],i)=>'<button class="difficulty-card '+id+'" data-menu="difficulty:'+id+'"><span class="difficulty-level">'+['轻松','均衡','挑战'][i]+'</span><strong>'+p.name+'</strong><span>'+p.description+'</span><p>'+p.rules+'</p><em>开始滑行 →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='practice'){
    content.innerHTML='<header class="menu-heading"><h1>专项练习</h1><p>练习成绩不计入正式模式纪录</p></header><div class="practice-list">'+practiceRoutes.map(([id,name,distance,desc])=>'<button data-menu="route:'+id+'"><span><strong>'+name+'</strong><small>'+desc+'</small></span><em>'+distance+' →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='pause'){
@@ -50,7 +52,8 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
   if(bind){waiting=bind.dataset.bind==='jump'?' ':bind.dataset.bind;message='';render();return}
   const id=e.target.closest('[data-menu]')?.dataset.menu
   if(!id)return
-  if(id==='escape'||id==='free'||id.startsWith('route:')){panel=null;render();onStart(id);return}
+  if(id==='escape'){show('difficulty');return}
+  if(id==='free'||id.startsWith('route:')||id.startsWith('difficulty:')){panel=null;render();onStart(id.startsWith('difficulty:')?'escape:'+id.slice(11):id);return}
   if(id==='resume'){close();return}
   if(id==='restart'){panel=null;render();onRestart();return}
   if(id.startsWith('preset:')){waiting=null;bindings.setPreset(id.slice(7));message='快捷键方案已切换。';render();return}
@@ -61,7 +64,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
  })
  return {
   show,close,get opened(){return panel!==null},
-  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='practice')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
+  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='practice'||panel==='difficulty')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
   capture(code,e){
    if(waiting===null)return false
    // A button click may select the action, but the next physical key/mouse input is captured.

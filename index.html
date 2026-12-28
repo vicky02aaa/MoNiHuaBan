@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 8.3</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 8.4</title>
 <style>
 *{margin:0}body{background:#71d0fa;color:white;font:700 18px system-ui;overflow:hidden}canvas{width:100%;height:100%;position:fixed;inset:0}#loading{position:absolute;top:45%;width:100%;text-align:center;white-space:pre-line;text-shadow:0 2px 5px #2863a7}
 #game-menu[hidden]{display:none}
@@ -17,6 +17,10 @@
 .binding-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}.binding-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #46617a55;min-height:46px;font-size:14px}.binding-row label{font-weight:600}.binding-row button{min-width:120px;padding:8px!important;font-size:13px!important}.binding-row span{color:#9cb8c8;font-size:13px}.binding-row .listening{border-color:#f7d68e!important;color:#f7d68e!important}
 .assist-settings{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}.preset-settings{margin:0 0 12px}.assist-settings span{margin-right:auto;font-weight:600}.assist-settings button{padding:7px 13px!important}.assist-settings .selected{border-color:#78e8d4!important;color:#78e8d4!important}.binding-message{min-height:20px;margin-top:16px;color:#f7d68e;font-size:14px}.menu-content:has(.binding-list){max-width:960px}
 @media(max-width:720px){.mode-grid,.binding-list{grid-template-columns:1fr}.mode-grid{gap:8px}#game-menu .mode-card{min-height:115px;padding:14px;gap:4px}.mode-card .mode-icon{display:none}.mode-card strong{font-size:20px}.mode-card em{margin-top:3px}.menu-heading{margin-bottom:16px}.pause-actions{grid-template-columns:1fr}}
+#game-menu .difficulty-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:255px;padding:22px;gap:10px;border-radius:12px;background:linear-gradient(155deg,#245449,#142234)}
+#game-menu .difficulty-card.standard{background:linear-gradient(155deg,#655338,#142234)}#game-menu .difficulty-card.extreme{background:linear-gradient(155deg,#863b59,#142234)}
+.difficulty-card strong{font-size:28px}.difficulty-card .difficulty-level{font-size:12px;letter-spacing:.1em;color:#b6f9dc}.difficulty-card p{font-size:14px;line-height:1.75;color:#d5e3ee;font-weight:500}.difficulty-card em{margin-top:auto;color:#9ef8e2;font-size:13px;font-style:normal}
+@media(max-width:720px){#game-menu .difficulty-card{min-height:0;padding:16px}.difficulty-card strong{font-size:22px}}
 </style>
 <canvas id="sea"></canvas><canvas id="hud"></canvas><div id="game-menu" role="dialog" aria-modal="true" hidden><section class="menu-content"></section></div><div id="loading">潮见坂　·　正在准备赛道</div>
 <script type="module" src="src/main.js"></script></html>

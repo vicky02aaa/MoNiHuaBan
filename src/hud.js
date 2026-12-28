@@ -39,7 +39,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.3',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.4',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -69,7 +69,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   if(p){
    const gap=p.nearest??p.gap,team=1+p.wings.length,bx=mid-113,by=34
    bar(bx,by,226,54,'#182038df',5)
-   text(p.caught?'已被抓捕':p.strikes?'危险 · '+Math.ceil(p.warning)+'秒':'追捕中 · 安全',mid,by+16,20,p.strikes?red:mint,'center',true)
+   text(p.caught?'已被抓捕':p.strikes?'危险 · '+Math.ceil(p.warning)+'秒':'追捕中 · '+g.difficultyProfile.name,mid,by+16,20,p.strikes?red:mint,'center',true)
    text(p.respite>0?'甩开追兵 · '+Math.ceil(p.respite)+'s':p.caught?'追捕结束':('追兵 '+team+' 名 · '+gap.toFixed(1)+' m'),mid,by+42,15,gap<5?red:mint,'center')
    if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-gap/32,0,1),4,gap<5?red:gold,2)
    if(g.extreme?.chain>0&&g.extreme.chain<3&&g.coast&&g.z%1280>=984&&g.z%1280<1036)text('检修捷径 '+g.extreme.chain+'/3',mid,by+88,14,gold,'center',true,true)

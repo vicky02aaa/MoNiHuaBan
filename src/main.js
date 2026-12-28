@@ -29,7 +29,7 @@ let practiceMode=null,sessionChanged=false
 const direct=demo||/练习|复测|直达|自由滑行/.test(document.title)||['#escape','#free'].includes(location.hash)||!!window.renderTest
 let chosen=direct,menu,router
 let best=0
-const recordKey=()=>game.mode==='escape'?'shiomi.escape.best':'shiomi.endless.best'
+const recordKey=()=>game.mode==='escape'?'shiomi.escape.best'+(game.difficulty==='standard'?'':'.'+game.difficulty):'shiomi.endless.best'
 try{best=Number(localStorage.getItem(recordKey()))||0}catch{}
 function resize(){
  let w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio,1920/w,1200/h)
@@ -41,7 +41,8 @@ function refreshScore(){best=0;try{best=Number(localStorage.getItem(recordKey())
 function startMode(id){
  router.clear()
  sessionChanged=chosen=true;practiceMode=id.startsWith('route:')?id.slice(6):null
- Object.assign(game,practiceMode?newPractice(practiceMode):new Ride(undefined,id))
+ const [mode,difficulty]=id.split(':')
+ Object.assign(game,practiceMode?newPractice(practiceMode):new Ride(undefined,mode,difficulty))
  game.menuOpen=false;game.paused=false;game.snapAssist=controls.assist
  refreshScore();if(practiceMode)best=0
 }
@@ -56,9 +57,9 @@ function handleAction(k,pressed){
  if(k==='escape'&&menu){menu.show('pause');return}
  if(k==='m'&&menu){menu.show('home');return}
  if(k==='backspace')router.clear()
- if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode));return}
+ if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode,game.difficulty));return}
  if(k==='backspace'&&practiceMode){resetSession();return}
- game.press(k);if(k==='m')refreshScore()
+ game.press(k);if(k==='backspace')game.snapAssist=controls.assist;if(k==='m')refreshScore()
 }
 router=createInputRouter({game,bindings:controls,handle:handleAction,blocked:()=>!!menu?.opened,
  capture:(code,e)=>menu?.capture(code,e),mouseTarget:e=>e.target===hud&&!demo,
