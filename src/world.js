@@ -1616,7 +1616,7 @@ export function buildWorld(T,scene){
    parked.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()})
    target.add(parked)
   }
-  for(const s of spots){
+  for(const s of [...spots,...route.wallLinks(n)]){
    if(s.len){
     for(let i=0;i<s.len;i++){
      let z=s.z+i+.5

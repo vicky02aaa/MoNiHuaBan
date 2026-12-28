@@ -5,16 +5,19 @@ export const practiceRoutes=[
  ['extreme','海底检修捷径','978 m','连续跳跃、下蹲与避让检修车。'],
  ['park','碗池与半管','517 m','练习压坡、跨壁、换杆和漂移。'],
  ['street','街头特技','253 m','练习特技接滑、蹬墙反跳和空中翻板。'],
- ['harbor','潮汐货港','1120 m','练习滑杆、雨棚弹跳和渡轮连段。']
+ ['harbor','潮汐货港','1120 m','练习滑杆、雨棚弹跳和渡轮连段。'],
+ ['matrix','障碍矩阵','680 m','连续跃过货箱、下蹲避让悬挂牌、闪避横移货箱。'],
+ ['lift','动态升降梁','2762 m','下蹲穿越升降横梁，随后闪避横穿电车。']
 ]
 export function newPractice(id){
- const escape=id==='train'||id==='extreme',g=new Ride(3101,escape?'escape':'free')
- const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true}}[id]
+ const escape=['train','extreme','matrix','lift'].includes(id),g=new Ride(3101,escape?'escape':'free')
+ const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false}}[id]
  if(!start)throw Error('Unknown practice route')
  Object.assign(g,start,{distance:start.z,manualLine:true})
  g.y=g.roof=g.coast?g.route.park(g.z,g.x):0
  g.stream();g.idx=g.spots.findIndex(s=>s.z>g.z);if(g.idx<0)g.idx=g.spots.length
  if(escape){g.pursuit.z=g.z-28;g.pursuit.grace=5;g.obstacleStream();g.pickupStream();g.boostStream()}
+ if(id==='matrix'||id==='lift'){g.started=false;g.practiceNoCapture=true;g.pursuit.grace=100}
  return g
 }
 export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume}){
@@ -28,7 +31,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.2</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.3</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>开始逃亡 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()

@@ -39,7 +39,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.2',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.3',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -137,17 +137,18 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
    text('特技  '+fmt(g.hit)+'     最长连招  '+fmt(g.bestChain)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
    bar(mid-123,h*.5+78,246,42,red,8);text(key('backspace')+'   重新挑战',mid,h*.5+99,18,light,'center')
   }else{
-   const hazard=g.nextObstacle?.(36)
+   const hazard=g.nextObstacle?.(Math.max(36,g.v*1.6+8))
    if(hazard){
     const gap=Math.max(0,hazard.z-g.z),kind=hazard.kind,ready=gap<Math.max(7,g.v*.42)
     const jp=key(' '),dk=key('c'),st=key('a')+' / '+key('d')
-    const label=hazard.event==='pressure'?(kind==='jump'?jp+'   压力检修跨越':kind==='duck'?dk+'   检修低梁':st+'   避让检修车'):hazard.event==='station'?st+'   站台检修车':hazard.event==='work'?(kind==='jump'?jp+'   施工围挡':kind==='duck'?dk+'   施工低梁':st+'   施工避让'):kind==='jump'?jp+'   跃过围挡':kind==='duck'?dk+'   下蹲穿越':hazard.variant==='tram'?st+'   电车穿越':hazard.variant==='van'?st+'   车辆封路':st+'   侧向闪避'
+    const label=hazard.name?(kind==='jump'?jp:kind==='duck'?dk:st)+'   '+hazard.name+(hazard.matrixSize>1?' '+hazard.order+'/'+hazard.matrixSize:''):hazard.event==='pressure'?(kind==='jump'?jp+'   压力检修跨越':kind==='duck'?dk+'   检修低梁':st+'   避让检修车'):hazard.event==='station'?st+'   站台检修车':hazard.event==='work'?(kind==='jump'?jp+'   施工围挡':kind==='duck'?dk+'   施工低梁':st+'   施工避让'):kind==='jump'?jp+'   跃过围挡':kind==='duck'?dk+'   下蹲穿越':hazard.variant==='tram'?st+'   电车穿越':hazard.variant==='van'?st+'   车辆封路':st+'   侧向闪避'
     bar(mid-160,h-112,320,36,'#182038e9',6);text(label,mid,h-94,19,ready?gold:mint,'center',true)
-    bar(mid-160,h-73,320*clamp(1-gap/36,0,1),4,ready?gold:mint,3)
+    bar(mid-160,h-73,320*clamp(1-gap/Math.max(36,g.v*1.6+8),0,1),4,ready?gold:mint,3)
     text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)
    }
    if(g.grind&&!hazard)text('接滑中 · '+g.grind.name,mid,h*.64,16,mint,'center',true,true)
    else if(g.air&&g.keys.has('g')&&g.snapAssist!=='off'&&!hazard)text(key('g')+'  特技接滑 · 寻找设施',mid,h*.64,16,mint,'center',true,true)
+   if(g.matrixFx>.02&&g.matrixChain.count>1)text('连续避障 × '+g.matrixChain.count,mid,h*.57,18,mint,'center',true,true)
    const q=g.prompt()
    if(q&&!hazard){
     let x=q.type==='wall'?Math.max(110,mid-365):mid+245,y=h*.43,k=q.key.split('').map(key).join(' + ')

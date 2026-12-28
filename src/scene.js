@@ -50,6 +50,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  function buildGate(o,route){
   const root=new T.Group();root.name='Obstacle:'+o.id;challengeRoot.add(root)
   const solid=new T.Group();root.add(solid)
+  const movingHead=o.lift?new T.Group():null,headBottom=o.bottom
+  if(movingHead)solid.add(movingHead)
   if(o.variant){
    const w=o.w*2,d=o.depth*2,h=o.h,tram=o.variant==='tram',paint=tram?cyanGate:warningMat
    // A compact fictional crossing shuttle / service van, not a solid full-road wall.
@@ -73,6 +75,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     }
    }
    gateMesh(solid,cyanGate,0,h*.97,0,.36,.075,.29)
+  }else if(o.form==='container'){
+   const w=o.w*2,d=o.depth*2,h=o.h
+   gateMesh(solid,pressureGate,0,h*.5,0,w,h,d)
+   for(let i=0;i<7;i++)for(const side of [-1,1])gateMesh(solid,gateTrim,(i-3)*w/7,h*.5,side*(d*.5-.015),.043,h*.85,.036)
+   for(const side of [-1,1])gateMesh(solid,warningMat,0,h*.16,side*(d*.5-.01),w*.94,.14,.024)
+   for(const x of [-w*.35,w*.35])gateMesh(solid,pressureLamp,x,h-.08,0,.18,.12,.20)
   }else if(o.kind==='side'&&o.event){
    const w=o.w*2,d=o.depth*2,h=o.h
    // Low autonomous maintenance trolley. Entire silhouette remains inside the swept box.
@@ -87,20 +95,22 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
      const hub=new T.Mesh(rim,gateTrim);hub.scale.setScalar(.50);hub.rotation.x=Math.PI/2;hub.position.set(x,.15,side*d*.445);solid.add(hub)
     }
    }
-  }else for(const part of obstacleParts({...o,x:0})){
+  }else for(const [partIndex,part] of obstacleParts({...o,x:0}).entries()){
+   const layer=movingHead&&partIndex===0?movingHead:solid
+   const form=o.form,paint=form==='pipe'||form==='lift'?gateTrim:form==='sign'||form==='canopy'?cyanGate:form==='crate'||form==='curb'?pressureGate:o.event==='pressure'?pressureGate:o.kind==='side'?redGate:warningMat
    const bottom=o.floor&&part.w<.2?Math.min(part.bottom,route.park(o.z,o.x+part.x)-route.park(o.z,o.x)):part.bottom
    const h=part.h-bottom,wide=part.w*2
-   gateMesh(solid,o.event==='pressure'?pressureGate:o.kind==='side'?redGate:warningMat,part.x,(part.h+bottom)/2,0,wide,h,o.depth*2)
+   gateMesh(layer,paint,part.x,(part.h+bottom)/2,0,wide,h,o.depth*2)
    if(part.w>.2){
-    const stripes=Math.max(3,Math.floor(wide/.42))
+    const stripes=form==='pipe'?6:form==='crate'?4:form==='canopy'||form==='sign'?3:Math.max(3,Math.floor(wide/.42))
     for(let i=0;i<stripes;i++){
      const x=part.x-wide/2+(i+.5)*wide/stripes
-     for(const side of [-1,1])gateMesh(solid,i%2?darkGate:o.event==='pressure'?pressureLamp:brightGate,x,(part.h+part.bottom)/2,side*(o.depth+.009),wide/stripes*.88,h*.60,.015)
+     for(const side of [-1,1])gateMesh(layer,i%2?darkGate:o.event==='pressure'?pressureLamp:brightGate,x,(part.h+part.bottom)/2,side*(o.depth+.009),wide/stripes*.88,h*.60,.015)
     }
    }
   }
   if(o.event&&o.kind!=='side'){
-   for(const x of [-o.w*.8,o.w*.8])gateMesh(solid,pressureLamp,x,o.h-.035,0,.14,.07,.16)
+   for(const x of [-o.w*.8,o.w*.8])gateMesh(movingHead??solid,pressureLamp,x,o.h-.035,0,.14,.07,.16)
    if(o.kind==='jump')for(const x of [-o.w*.72,o.w*.72])gateMesh(solid,darkGate,x,.055,0,.32,.11,o.depth*2+.06)
   }
   if(o.kind==='side'&&!o.variant&&!o.event){
@@ -109,7 +119,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const collapsed=gateMesh(root,darkGate,0,.04,0,o.w*2,.08,o.depth*2)
   collapsed.visible=false
-  return {root,solid,collapsed}
+  return {root,solid,collapsed,movingHead,headBottom}
  }
  function drawGates(g){
   if(challengeRoute!==g.route){challengeRoot.clear();challengeNodes.clear();challengeRoute=g.route}
@@ -119,10 +129,12 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    visible.add(o.id)
    let entry=challengeNodes.get(o.id)
    if(!entry){entry=buildGate(o,g.route);challengeNodes.set(o.id,entry)}
-   const {root,solid,collapsed}=entry,pt=g.route.map(o.z,g.route.center(o.z)+(o.coast?g.route.fork(o.z):0)+o.x)
+   const {root,solid,collapsed,movingHead,headBottom}=entry,pt=g.route.map(o.z,g.route.center(o.z)+(o.coast?g.route.fork(o.z):0)+o.x)
    root.position.set(pt.x,g.route.height(o.z,!!o.coast)+(o.floor?g.route.park(o.z,o.x):0),pt.z)
    const slope=Math.atan2(g.route.height(o.z-1,!!o.coast)-g.route.height(o.z+1,!!o.coast),2)
    root.rotation.set(-slope,-pt.angle,0,'YXZ')
+   if(movingHead)movingHead.position.y=o.bottom-headBottom
+   root.userData.bounds={depth:o.depth,w:o.w,h:o.postTop??o.h,z:o.z}
    solid.visible=!o.hit;collapsed.visible=o.hit
   }
   for(const [id,entry] of challengeNodes)if(!visible.has(id)){challengeRoot.remove(entry.root);challengeNodes.delete(id)}
@@ -783,7 +795,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const load=absorb(g.land,g.impact),drive=out*Math.sin(Math.PI*pull)
   const gather=spring('gather',flip?ease(phase/.32)*(1-ease((phase-.64)/.29)):0,58)
   const rail=damp('rail',gr?1:0,gr?17:12)
-  const approach=g.coast&&g.air&&g.vy<0&&g.z%1280>599&&g.z%1280<606?ease((g.z%1280-599)/6)*ease(1-Math.abs(g.x-1.45)):0
+  const approach=g.coast&&g.air&&g.vy<0&&g.z%1280>599&&g.z%1280<606?ease((g.z%1280-599)/6)*ease(1-Math.abs(g.x-1.45)):g.air&&g.keys.has('g')&&g.snapAssist!=='off'?.26:0
   const railLook=spring('railLook',approach*(1-rail),22)
   const wheel=ease((g.balanceTime-.12)/.17)
   const nose=spring('nose',gr?.style==='nose'?1:g.noseBalance?wheel:0,26)
@@ -946,7 +958,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   if(loop)shade.position.set(loop.x,loop.y+.046,-loop.s)
   place(shade)
   sparks.forEach((s,i)=>{
-   s.visible=!loop&&!!(gr||slide>.09||g.land>.08||g.scrape)
+   s.visible=!loop&&!!(gr||slide>.09||g.land>.08||g.scrape||g.matrixFx>0)
    if(!s.visible)return
    s.userData.hot??=s.material
    s.material=gr||g.scrape?s.userData.hot:spray
@@ -973,9 +985,11 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   rig.coast=g.coast
   const lateral=damp('x',g.x-.165*dir-.13*curve,14)
   // The wall is on the left. Blend onto a street-side tracking line before entry.
-  const wall=g.coast?null:g.spots.find(s=>s.type==='wall'&&g.z>s.z-16&&g.z<s.z+s.len+22)
-  const safe=wall?ease((g.z-wall.z+16)/13)*ease((wall.z+wall.len+22-g.z)/13)*ease((-.45-g.x)/2.1):0
-  const orbit=spring('orbit',.12*(gr?.port?1:0)+.16*railLook+.125*wallAir+.15*drift*pivotArc+(grab?.58:spin?.39:tre?.37:flip?.207:.13)*arc*(a?.direction||1)+rail*.305*(1-tilt)+manual*.16-.17*nose+.23*tilt,grab?25:15)
+  const walls=g.coast?[]:[...g.spots,...g.route.wallLinks(Math.floor(g.z/80)),...g.route.wallLinks(Math.max(0,Math.floor(g.z/80)-1))].filter(s=>s.type==='wall'&&g.z>s.z-16&&g.z<s.z+s.len+22)
+  const wall=walls[0]
+  const safe=Math.max(0,...walls.map(w=>ease((g.z-w.z+16)/13)*ease((w.z+w.len+22-g.z)/13)))*ease((-.45-g.x)/2.1)
+  const kickOrbit=spring('wallExit',g.wallKick?.13:0,11)
+  const orbit=spring('orbit',kickOrbit+.12*(gr?.port?1:0)+.16*railLook+.125*wallAir+.15*drift*pivotArc+(grab?.58:spin?.39:tre?.37:flip?.207:.13)*arc*(a?.direction||1)+rail*.305*(1-tilt)+manual*.16-.17*nose+.23*tilt,grab?25:15)
   const preview=clamp((g.route.map(g.z+7+g.v*.31).angle-world.angle)*.42,-.19,.19)*(1-safe)
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
@@ -1104,7 +1118,13 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   sunlight.position.set(aim.x+13,ground+22,aim.z+4)
   // A trailing camera may pass through a gate after a clean duck. Hide only the
   // near-camera solid for that frame; restore it on the next draw, never the collider.
-  for(const entry of challengeNodes.values())if(entry.solid.visible&&camera.position.distanceTo(entry.root.position)<3.15&&entry.root.position.y+1.8>camera.position.y)entry.solid.visible=false
+  for(const entry of challengeNodes.values()){
+   const bounds=entry.root.userData.bounds
+   if(!entry.solid.visible||!bounds||bounds.z>g.z+.5)continue
+   entry.root.updateMatrixWorld(true)
+   const local=entry.root.worldToLocal(camera.position.clone())
+   if(Math.abs(local.x)<bounds.w+.6&&Math.abs(local.z)<bounds.depth+1.05&&local.y<bounds.h+.55&&local.y>-.4)entry.solid.visible=false
+  }
   cameraSigns(g,camera,rider)
   renderer.render(scene,camera)
  }

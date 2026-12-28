@@ -134,6 +134,13 @@ function playDemo(){
   else if(s.energy>=70&&s.cooldown.dash<=0&&!near){game.press('f');game.release('f')}
  }
 
+ // Escape showcase uses the safe gap between independently moving trains.
+ if(game.mode==='escape'&&game.coast&&game.z%1280>=878&&game.z%1280<948){
+  const error=-.85-game.x-game.vx*.13
+  for(const [key,sign] of [['a',-1],['d',1]])if(sign*error>.12)game.press(key);else game.release(key)
+  for(const key of [' ','g','c','shift','k'])game.release(key)
+  return
+ }
  if(game.mode==='escape'&&hazard&&hazard.z-game.z<Math.max(29,game.v*1.15)){
   const gap=hazard.z-game.z,target=hazard.kind==='side'?-Math.sign(hazard.baseX)*2.65:0
   const error=target-game.x-game.vx*.13
