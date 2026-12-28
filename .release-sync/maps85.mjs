@@ -54,3 +54,11 @@ test('real keyboard-style crouch clears maintenance gate without collision',()=>
  const o=g.obstacles.find(o=>o.zoneId==='maintenance')
  assert(g.z>=2352&&o?.resolved&&!o.hit&&!g.obstacleHits,JSON.stringify({z:g.z,x:g.x,hits:g.obstacleHits,o}))
 })
+
+test('mountain rail supports ordinary jump and held assist over a 5 m timing window',()=>{
+ for(const at of [1458,1459,1460,1461,1462,1463]){
+  const g=newPractice('mountain');g.press('w');while(g.z<at)g.step(1/120);g.press(' ');g.release(' ');g.press('g');
+  for(let i=0;i<500&&!g.grind;i++)g.step(1/120);
+  assert.equal(g.grind?.name,'山脊长杆');assert.equal(g.falls,0);assert.equal(g.grind.h,.69)
+ }
+})
