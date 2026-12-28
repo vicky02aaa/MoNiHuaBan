@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 9.0</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾光 · 无限逃亡 9.1</title>
 <style>
 *{margin:0}body{background:#71d0fa;color:white;font:700 18px system-ui;overflow:hidden}canvas{width:100%;height:100%;position:fixed;inset:0}#loading{position:absolute;top:45%;width:100%;text-align:center;white-space:pre-line;text-shadow:0 2px 5px #2863a7}
 #game-menu[hidden]{display:none}
@@ -22,6 +22,9 @@
 .difficulty-card strong{font-size:28px}.difficulty-card .difficulty-level{font-size:12px;letter-spacing:.1em;color:#b6f9dc}.difficulty-card p{font-size:14px;line-height:1.75;color:#d5e3ee;font-weight:500}.difficulty-card em{margin-top:auto;color:#9ef8e2;font-size:13px;font-style:normal}
 @media(max-width:720px){#game-menu .difficulty-card{min-height:0;padding:16px}.difficulty-card strong{font-size:22px}}
 .career-stats,.skin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 24px}.career-stats>div,.career-missions>div{background:#16384c;border:1px solid #6199ad55;border-radius:12px;padding:16px}.career-stats strong,.career-stats small,.skin-grid strong,.skin-grid small{display:block}.career-stats strong{font-size:24px;color:#a4fbe3}.career-stats small,.skin-grid small{font-size:12px;color:#c3dce4;margin-top:5px}.career-missions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}.career-missions span{display:block;color:#acdfe0;font-size:13px;margin-top:5px}.career-missions progress{width:100%;height:9px;accent-color:#85f6dd;margin-top:8px}.menu-content h2{font-size:17px;margin:12px 0}.skin-grid button{padding:12px!important;text-align:left!important}.skin-grid i{display:block;height:16px;border-radius:20px;margin-bottom:9px;transform:skewX(-14deg)}.skin-grid button:disabled{cursor:not-allowed;opacity:.52}.skin-grid button.selected{border-color:#78e8d4!important}.achievement-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}.achievement-list>div{background:#153246;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;font-size:13px}.achievement-list strong{color:#8ee6d5}@media(max-width:720px){.career-stats,.skin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.career-missions,.achievement-list{grid-template-columns:1fr}}
+#game-menu [data-menu="maps"]{background:#126761;border-color:#78ead4;margin-right:auto}
+#game-menu .map-list [data-menu="route:lantern"]{background:linear-gradient(120deg,#923e58,#382742);border-color:#ff99a4}
+@media(min-width:840px){.map-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <canvas id="sea"></canvas><canvas id="hud"></canvas><div id="game-menu" role="dialog" aria-modal="true" hidden><section class="menu-content"></section></div><div id="loading">潮见坂　·　正在准备赛道</div>
 <script type="module">try{const blob=s=>URL.createObjectURL(new Blob([s],{type:"text/javascript"}));
@@ -142,12 +145,15 @@ function curvature(s){
 }
 const switchback=z=>z%period>=320&&z%period<640
 const expansionSpecs=Object.freeze({
+ lantern:Object.freeze({id:'lantern',name:'星灯高街',color:0xff629a}),
  mountain:Object.freeze({id:'mountain',name:'云岭盘山道',color:0xffcf72}),
  construction:Object.freeze({id:'construction',name:'高架施工区',color:0xffa257}),
  roof:Object.freeze({id:'roof',name:'天台捷径',color:0xff83c9}),
  maintenance:Object.freeze({id:'maintenance',name:'地铁检修区',color:0x76f9e8})
 })
+const lanternBlock=z=>z>=0&&z%2560>=160&&z%2560<320
 function expansionAt(z,coast=false){
+ if(coast&&lanternBlock(z))return expansionSpecs.lantern
  if(z<0||Math.floor(z/period)%2!==1)return null
  const u=z%period
  if(u>=160&&u<480)return expansionSpecs.mountain
@@ -243,7 +249,9 @@ function makeRoute(seed){
  // Each pair of links shares two nodes. Stations are in metres along the downhill axis.
  const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
  const market=z=>z>=0&&(z%2560<160||Math.floor(z/160)%16===12)
+ const lanternSeed=z=>mixSeed(seed,Math.floor(z/2560)+917)
  function fork(z){
+  if(lanternBlock(z))return (14+lanternSeed(z)%3)*ease((Math.min(z%160,160-z%160)-6)/21)
   const u=z%period
   if(u>=800)return 27*ease(Math.min(u-804,1280-u)/56)
   const d=z%160
@@ -252,7 +260,7 @@ function makeRoute(seed){
   if(z<640||district(Math.floor(z/blockSize))!==0)return 0
   return 14*Math.sin(Math.PI*clamp((Math.min(d,160-d)-6)/112,0,.5))**2
  }
- const rise=z=>z%period>=800?-6*ease((z%period-836)/44)*ease((1140-z%period)/62):switchback(z)?(z%period<480?-2.4:3.1)*ease((Math.min(z%160,160-z%160)-40)/22):market(z)?3.65*ease((Math.min(z%160-20,156-z%160)-33)/25):0
+ const rise=z=>lanternBlock(z)?(4+(lanternSeed(z)%3)*.65)*ease((Math.min(z%160,160-z%160)-40)/26):z%period>=800?-6*ease((z%period-836)/44)*ease((1140-z%period)/62):switchback(z)?(z%period<480?-2.4:3.1)*ease((Math.min(z%160,160-z%160)-40)/22):market(z)?3.65*ease((Math.min(z%160-20,156-z%160)-33)/25):0
  const height=(z,branch)=>road(z)+(branch?rise(z):0)
  const pavement=z=>{
   const gap=fork(z),shop=market(z),roofZone=expansionAt(z,true)?.id==='roof',branch=roofZone?5.1:z%period>=840&&z%period<960?5.1+3.8*ease((z%period-840)/14)*ease((960-z%period)/6):switchback(z)?3.6:shop?3.25:5.1
@@ -266,7 +274,7 @@ function makeRoute(seed){
    world:s=>({...projectRoad(s,center(s)+(branch?fork(s):0)),y:height(s,branch)}),
    width:branch?pavement(base+80).branch:4.8})
   const links=[link('main',false)]
-  if(shop||fork(base+80)>0)links.push(link(sea?'marine':switchback(z)?(z%period<480?'inside':'panorama'):shop?'market':'lake',true))
+  if(shop||fork(base+80)>0)links.push(link(lanternBlock(z)?'lantern':sea?'marine':switchback(z)?(z%period<480?'inside':'panorama'):shop?'market':'lake',true))
   return {from,to,links}
  }
  const stairs=z=>{
@@ -315,6 +323,10 @@ function makeRoute(seed){
   return 1.12*((u-587)/12)**2*ease((1.35-Math.abs(x-1.45))/.72)
  }
  function street(z){
+  if(lanternBlock(z)){
+   const side=lanternSeed(z)&1?1:-1
+   return [0,1].map(i=>({z:z-z%160+56+i*22,len:19,x:side*(1.85+i*.27),name:i?'星灯续杆':'星灯长杆',type:'rail',h:.78,stair:true,base:640}))
+  }
   const u=z%period
   if(u>=800)return [[866,19,-1.55,'站台扶手'],[984,26,-1.55,'蓝潮滑杆'],[1016,28,-1.55,'深海接杆'],[1050,44,2.8,'穹顶高杆']].map(([s,len,x,name])=>({z:z-u+s,len,x,name,type:'rail',h:.78+park(s,x),stair:true,base:540}))
   if(u>=590&&u<630)return [{z:z-u+605,len:16,x:1.45,name:'出弯滑杆',type:'rail',h:.78,stair:true,base:680}]
@@ -488,8 +500,8 @@ function crisisPlan(route,block,difficulty='standard',gates=makeObstacles(route,
  const id=normalizeDifficulty(difficulty),seed=mixSeed(route.seed,block+8713)
  if(block===0||seed%({relaxed:5,standard:3,extreme:2}[id])!==0)return null
  const region=expansionAt(gates[0].z,false)?.id
- const kind=region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':block>=16&&seed%4===0?'festival':block>=16&&seed%4===1?'detour':'street'
- const spec={work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism'],festival:['商街节庆疏导','score'],detour:['临时道路绕行','magnet']}[kind]
+ const kind=lanternBlock(gates[0].z)?'parade':region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':block>=16&&seed%4===0?'festival':block>=16&&seed%4===1?'detour':'street'
+ const spec={parade:['灯会临时分流','wind'],work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism'],festival:['商街节庆疏导','score'],detour:['临时道路绕行','magnet']}[kind]
  const first=gates[0].z,last=gates.at(-1).z
  return {id:block,kind,name:spec[0],reward:spec[1],first,last,count:gates.length,duration:Math.ceil((last-first+52)/difficultyProfiles[id].speed)+({relaxed:6,standard:4,extreme:2}[id])}
 }
@@ -1486,7 +1498,7 @@ class Ride{
    const chooseLeft=this.coast&&worldX<Math.min(4.64,surface.gap*.5-.18)&&this.x<-.35&&dir<0
    if(chooseRight||chooseLeft){
     this.coast=chooseRight;this.x=worldX-(chooseRight?surface.gap:0)
-    this.say(chooseRight&&station>=800?'海底都市':chooseRight?(surface.bend?(this.z%period<480?'内环近道':'潮汐滑板公园'):surface.shop?'潮见横丁':'湖上支线'):'回到主路','LINE',.75)
+    this.say(chooseRight&&lanternBlock(this.z)?'星灯高街':chooseRight&&station>=800?'海底都市':chooseRight?(surface.bend?(this.z%period<480?'内环近道':'潮汐滑板公园'):surface.shop?'潮见横丁':'湖上支线'):'回到主路','LINE',.75)
    }
   }
   this.trafficStep(dt)
@@ -1598,7 +1610,11 @@ class Ride{
    if(this.x>2.55-avoid)this.x=2.55-avoid
   }
   const fixture=this.coast&&this.route.port(this.z,this.x)
-  const supported=fixture&&this.y>=fixture.h-(this.air?.012:.13)
+  // A rising deck can meet the wheels between two physics steps.
+  const rampCatch=fixture?.name==='装卸斜坡'&&this.air&&this.y>=
+   (this.route.port(old,previousX)?.h??Infinity)-.012&&this.y<=fixture.h
+  if(rampCatch)this.vy=Math.min(0,this.vy)
+  const supported=fixture&&(rampCatch||this.y>=fixture.h-(this.air?.012:.13))
   if(fixture&&!supported&&!this.grind&&this.x>1.18&&this.x<3.92){
    this.x=this.x<2.55||stationZ>=1198?1.16:3.94;this.turn=this.vx=0
   }
@@ -3051,6 +3067,49 @@ function buildWorld(T,scene){
  }
  // Expansion props are entirely outside the playable road envelope; road
  // interactions themselves come from the canonical section/obstacle definitions.
+ // The raised lantern street uses the same longitudinal samples as the riding surface.
+ function lanternStreet(route,z,p){
+  const d=z%160,ink=0x222441,coral=0xee5365,cream=0xffe197
+  if(d===0)sign(center(z)+2.6,road(z)+4.15,z,4.4,.96,'星灯高街  ↗','#a72f53')
+  if(!p.gap)return
+  const cx=center,cy=road
+  center=s=>cx(s)+route.fork(s);road=s=>route.height(s,true)
+  const left=p.joined?Math.max(-p.branch,3-p.gap):-p.branch
+  path((left+p.branch)/2,-.16,z,p.branch-left,.32,2.02,0x783950)
+  for(const side of [-1,1]){
+   if(side<0&&(p.joined||p.gap<10.5))continue
+   const edge=side*5.24
+   path(side*4.8,.02,z,.12,.03,2.01,cream,0,true)
+   path(edge,.74,z,.15,.16,2.03,coral)
+   if(d%4===0)path(edge,.4,z,.18,.85,.18,ink)
+   if(d%8===0&&d>=40&&d<=120){
+    path(edge,2.8,z,.21,5.6,.21,ink)
+    path(edge,5.4,z,1.06,.24,.63,coral)
+    path(edge,4.82,z,.16,.35,.16,cream)
+   }
+   if(side>0&&d>=40&&d<=120&&d%8===0){
+    path(7.6,-1,z,4,8,7.9,ink)
+    path(5.56,1.72,z,.08,1.42,6.7,0xffbb78,0,true)
+    path(6.8,3,z,3.45,.28,8,0x244757)
+    for(let j=-3;j<=3;j++)path(5.48,1.7,z+j,.12,1.6,.11,coral)
+   }
+  }
+  if(d%16===0&&d>=48&&d<=112){
+   path(0,5.72,z,11.8,.27,.31,coral)
+   for(let i=-4;i<=4;i++){
+    const y=5.12+.02*i*i
+    shape(ball,i*1.02,y,z,.59,.78,.59,i%2?cream:coral,0,0,0,true)
+    path(i*1.02,y-.48,z,.09,.26,.09,cream,0,true)
+   }
+  }
+  for(const r of route.street(z)){
+   if(z<r.z||z>=r.z+r.len)continue
+   const len=Math.min(2,r.z+r.len-z)
+   path(r.x,r.h-.05,z+len/2,.16,.1,len,0x79ffed,0,true)
+   if((z-r.z)%4===0)path(r.x,.36,z,.09,.72,.09,cream)
+  }
+  center=cx;road=cy
+ }
  function expansionDetails(route,z){
   const region=route.expansion(z),u=z%1280
   if(region?.id==='mountain'){
@@ -3106,11 +3165,13 @@ function buildWorld(T,scene){
    expansionDetails(route,z)
    path(0,-.046,z,2*pavement.main,.092,2.01,tunnel?0x323f55:0x536680)
    const local=z-start
-   const split=ocean||bends||(pavement.shop?z%160>=20:bridge&&z>=640)
+   const lantern=route.expansion(z,true)?.id==='lantern'
+   const split=lantern||ocean||bends||(pavement.shop?z%160>=20:bridge&&z>=640)
    if(ocean){
     if(area===2&&z%10===0)house(-1,z,Math.abs(z/10))
     if(z%1280>=804)marina(z,route)
    }
+   else if(lantern)lanternStreet(route,z,pavement)
    else if(bends)passRoad(z,pavement,route)
    else if(split&&pavement.shop&&route.expansion(z,true)?.id!=='roof')arcade(graph.links[1],z,pavement,route)
    else if(split){
@@ -3254,7 +3315,7 @@ function buildWorld(T,scene){
      path(0,8.86,z,11.7,.62,1.04,0xf8583f)
     }
    }
-   if(slalom&&z%6===0){
+   if(slalom&&z%6===0&&(!lantern||route.curvature(z+3)>0)){
     const r=route.curvature(z+3)>0?-1:1
     if(!(r<0&&z%1280>=264&&z%1280<298)){
      path(r*4.95,1.16,z,.94,.86,.15,0x173047)
@@ -3365,7 +3426,7 @@ function buildWorld(T,scene){
     }
     if(area!==0&&!mountain)house(-1,z,Math.abs(z/10))
     else tree(center(z)-7.1,road(z),z,z%40===0)
-    if(area===2||area===1&&!mountain&&z%30!==0)house(1,z,z/10)
+    if(!lantern&&(area===2||area===1&&!mountain&&z%30!==0))house(1,z,z/10)
     if(z%20===0)tree(center(z)-5.9,road(z),z,z%60===0)
     if(!split&&z%40===0&&z>0)tree(center(z)+5.87,road(z),z,z%80===0)
    }
@@ -4712,6 +4773,13 @@ function view(T,canvas,actorData=globalThis.soraGLB){
     camera.position.y=Math.max(camera.position.y,y+.78+(under+.48-y-.78)/f)
    }
   }
+  // Keep harbor bypass shots on the same side of the cargo lane as the rider.
+  if(port){
+   const rearZ=-camera.position.z
+   if(g.x<=1.18)camera.position.x=Math.min(camera.position.x,center(rearZ)+.70)
+   else if(g.x>=3.92)camera.position.x=Math.max(camera.position.x,center(rearZ)+4.34)
+   else camera.position.y=Math.max(camera.position.y,y+1.85)
+  }
   // Keep the whole camera boom, not just the eye, outside the moving train.
   // On the platform move the eye to the open left lane; on the roof lift the boom.
   if(trainNear){
@@ -4735,7 +4803,7 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   sightline(g,x,camera.position.x,Math.max(.1,g.z+camera.position.z))
   const aim=g.route.map(g.z,center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe+preview*.85+.18*railLook)
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
-  if(outerTrack||g.coast&&g.route.pavement(g.z).bend){
+  if(outerTrack||port||g.coast&&(g.route.pavement(g.z).bend||g.route.expansion(g.z,true)?.id==='lantern')){
    // On tight separated bends project the rear station itself, instead of extending
    // the current tangent through the inside guardrail.
    const rearFrame=g.route.map(-boom.z,boom.x)
@@ -4967,11 +5035,12 @@ const practiceRoutes=[
  ['roof','天台捷径','2032 m','跨越屋顶连桥，接雨棚后回到街道。'],
  ['crisis','动态危机','660 m','限时连续上跳、下蹲和侧闪，赢取稀有道具。'],
  ['motion','极限动势','258 m','高速贴墙接滑、蹬墙反跳与落地恢复。'],
- ['line','极限连线','258 m','交替完成贴墙、空中特技和地面平衡，保持连线。']
+ ['line','极限连线','258 m','交替完成贴墙、空中特技和地面平衡，保持连线。'],
+ ['lantern','星灯高街','200 m','穿过灯廊，沿薄荷色滑杆连续接滑。']
 ]
 function newPractice(id){
  const escape=['train','extreme','matrix','lift','construction','maintenance','crisis'].includes(id),g=new Ride(3101,escape?'escape':'free')
- const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},motion:{z:258,v:24,x:-3.65,coast:false},line:{z:258,v:24,x:-3.65,coast:false},crisis:{z:660,v:18,x:0,coast:false},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
+ const start={lantern:{z:200,v:17,x:1.85,coast:true},train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},motion:{z:258,v:24,x:-3.65,coast:false},line:{z:258,v:24,x:-3.65,coast:false},crisis:{z:660,v:18,x:0,coast:false},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
  if(!start)throw Error('Unknown practice route')
  Object.assign(g,start,{distance:start.z,manualLine:true})
  g.y=g.roof=g.coast?Math.max(g.route.park(g.z,g.x),g.route.roof(g.z,g.x)):0
@@ -4985,18 +5054,24 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
  let panel=null,returnPanel='home',waiting=null,message=''
  const content=root.querySelector('.menu-content')
  const button=(id,title,extra='')=>'<button type="button" data-menu="'+id+'" '+extra+'>'+title+'</button>'
- const footer=()=>'<div class="menu-footer">'+(career?button('career','生涯与涂装 · Lv.'+career.level):'')+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
+ const footer=()=>'<div class="menu-footer">'+button('maps','地图直达')+(career?button('career','生涯与涂装 · Lv.'+career.level):'')+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
  function render(){
   root.hidden=!panel
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>9.0</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+   content.innerHTML='<header class="menu-heading"><h1>疾光<span>9.1</span></h1><p>千变街区 · 首轮 166 米向右，进入星灯高街</p></header><div class="mode-grid">'+
     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
   }else if(panel==='difficulty'){
    content.innerHTML='<header class="menu-heading"><h1>选择逃亡难度</h1><p>两次连续失误才会被抓；每档成绩独立统计。技能与自由操控不变。</p></header><div class="mode-grid difficulty-grid">'+Object.entries(difficultyProfiles).map(([id,p],i)=>'<button class="difficulty-card '+id+'" data-menu="difficulty:'+id+'"><span class="difficulty-level">'+['轻松','均衡','挑战'][i]+'</span><strong>'+p.name+'</strong><span>'+p.description+'</span><p>'+p.rules+'</p><em>开始滑行 →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
+  }else if(panel==='maps'){
+   const maps=['lantern','mountain','construction','roof','maintenance','harbor','park','train']
+   content.innerHTML='<header class="menu-heading"><h1>地图直达</h1><p>选择起点进入练习，不影响生涯。自由滑行每 1280 米一轮，云岭等区域从第二轮开始出现。</p></header><div class="practice-list map-list">'+maps.map(id=>{
+    const [,name,distance,desc]=practiceRoutes.find(r=>r[0]===id)
+    return '<button data-menu="route:'+id+'"><span><strong>'+name+'</strong><small>'+desc+'</small></span><em>'+distance+' →</em></button>'
+   }).join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='practice'){
    content.innerHTML='<header class="menu-heading"><h1>专项练习</h1><p>练习成绩不计入正式模式纪录</p></header><div class="practice-list">'+practiceRoutes.map(([id,name,distance,desc])=>'<button data-menu="route:'+id+'"><span><strong>'+name+'</strong><small>'+desc+'</small></span><em>'+distance+' →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='career'&&career){
@@ -5028,7 +5103,7 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
  })
  return {
   show,close,get opened(){return panel!==null},
-  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
+  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='maps'||panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
   capture(code,e){
    if(waiting===null)return false
    // A button click may select the action, but the next physical key/mouse input is captured.
@@ -5082,7 +5157,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   9.0',91,43,16,light,'left',true,true)
+  text('疾 光   /   9.1',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
