@@ -1,0 +1,119 @@
+name: v8.7 verified publication
+on:
+  push:
+    branches: [release-sync-v87]
+    paths: ['.github/workflows/release-sync-v87.yml']
+permissions:
+  contents: write
+  pages: write
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_SHA: 10f7643
+      SITE: https://vicky02aaa.github.io/MoNiHuaBan
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Rebuild and run full regression
+        run: |
+          cp .release-sync/v87-* "$RUNNER_TEMP/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c v87 "$BASE_SHA"
+          git apply "$RUNNER_TEMP/v87-changes.patch"
+          cp "$RUNNER_TEMP/v87-crisis.mjs" tests/crisis87.mjs
+          cp "$RUNNER_TEMP/v87-browser.mjs" tests/browser/browser87.mjs
+          sed -i 's/2762,1452,1962,2340,2032]/2762,1452,1962,2340,2032,660]/;s/0,1,5,6,8,9]/0,1,5,6,8,9,11]/' tests/controls81.mjs
+          git diff --check
+          node build.mjs
+          node --experimental-test-isolation=none --test tests/*.mjs
+      - name: Real Chromium keyboard acceptance
+        run: |
+          mkdir -p "$RUNNER_TEMP/site-test" "$RUNNER_TEMP/browser-tests" "$RUNNER_TEMP/screenshots" "$RUNNER_TEMP/old"
+          git archive "$BASE_SHA" | tar -x -C "$RUNNER_TEMP/old"
+          (cd "$RUNNER_TEMP/old"; node build.mjs)
+          python3 - <<'PY'
+          import os,pathlib
+          t=pathlib.Path(os.environ['RUNNER_TEMP'])
+          probe="globalThis.qaRead=()=>({z:game.z,x:game.x,y:game.y,v:game.v,duck:game.duck,hits:game.obstacleHits,wins:game.crisisWins,crisis:game.crisis,result:game.crisisResult});"
+          for src,dst in [(t/'old/dist/疾速滑行-v8.6-障碍矩阵练习.html','old.html'),(pathlib.Path('dist/疾速滑行-v8.7-动态危机练习.html'),'crisis.html')]:
+           (t/'site-test'/dst).write_text(src.read_text().replace('function loop(now){',probe+'function loop(now){',1))
+          PY
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          fc-cache -f
+          cp tests/browser/browser87.mjs "$RUNNER_TEMP/browser-tests/browser87.mjs"
+          npm install --prefix "$RUNNER_TEMP/browser-tests" --no-audit --no-fund --ignore-scripts playwright@1.55.0
+          "$RUNNER_TEMP/browser-tests/node_modules/.bin/playwright" install ffmpeg
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site-test" > "$RUNNER_TEMP/http.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/crisis.html -o /dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/browser-tests/browser87.mjs" http://127.0.0.1:8765/ "$RUNNER_TEMP/screenshots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v87-browser-evidence
+          path: |
+            ${{ runner.temp }}/screenshots/*.png
+            ${{ runner.temp }}/screenshots/*.webm
+      - name: Commit and merge verified v8.7 preserving history
+        run: |
+          printf '\n2026-12-28 v8.7 动态危机：种子事件、有限时奖励、三档频率、专项练习，完整回归与 Chromium 实机测试通过。\n' >> MEMORY/事实.md
+          mkdir -p media/v8.7 docs
+          cp "$RUNNER_TEMP/screenshots/"*.png media/v8.7/
+          git show "$BASE_SHA":README.md > docs/v8.6-readme.md
+          git add src tests index.html package.json build.mjs README.md MEMORY media/v8.7 docs/v8.6-readme.md
+          git commit -m 'v8.7 动态危机：可选限时事件、稀有道具奖励与专项练习'
+          git rev-parse HEAD > "$RUNNER_TEMP/version-sha"
+          git fetch origin main
+          git switch -c sync-main origin/main
+          test "$(git rev-parse --short=7 HEAD)" = "$BASE_SHA"
+          git merge --no-ff v87 -m 'Merge v8.7 verified dynamic crises'
+          git push --atomic origin refs/heads/v87:refs/heads/v87 HEAD:refs/heads/main
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+      - name: Publish verified v8.7 Release
+        run: |
+          out="$RUNNER_TEMP/downloads"; mkdir -p "$out"
+          git archive --format=zip --prefix=MoNiHuaBan-8.7/ -o "$out/source-v8.7.zip" v87
+          cp 'dist/疾速滑行.html' "$out/skate-v8.7.html"
+          for pair in 'train:双线列车练习' 'extreme:极限捷径练习' 'harbor:海港练习' 'transfer:接滑练习' 'matrix:障碍矩阵练习' 'lift:动态升降梁练习' 'roof:天台练习' 'maintenance:检修练习' 'construction:施工练习' 'mountain:云岭练习' 'crisis:动态危机练习'; do
+            cp "dist/疾速滑行-v8.7-${pair#*:}.html" "$out/${pair%%:*}-v8.7.html"
+          done
+          cp "$RUNNER_TEMP/screenshots/"*.png "$RUNNER_TEMP/screenshots/"*.webm "$out/"
+          (cd "$out"; sha256sum *.html *.zip *.png *.webm > SHA256SUMS.txt)
+          sha=$(cat "$RUNNER_TEMP/version-sha")
+          gh release create v8.7 --target "$sha" --title '疾速滑行 v8.7 · 动态危机' --notes '随机限时街区事件，连段奖励、不同事件道具、三档频率、专项训练与真实验收。保留无限地图与旧版本。' --latest "$out"/*
+          test "$(git ls-remote origin refs/tags/v8.7 | cut -f1)" = "$sha"
+          gh release view v8.7 --json tagName,url,isDraft,isPrerelease,assets
+      - name: Update and verify Pages
+        run: |
+          git fetch origin gh-pages
+          mkdir -p "$RUNNER_TEMP/public"
+          git archive origin/gh-pages | tar -x -C "$RUNNER_TEMP/public"
+          cp 'dist/疾速滑行.html' "$RUNNER_TEMP/public/index.html"
+          for pair in 'train:双线列车练习' 'extreme:极限捷径练习' 'harbor:海港练习' 'transfer:接滑练习' 'matrix:障碍矩阵练习' 'lift:动态升降梁练习' 'roof:天台练习' 'maintenance:检修练习' 'construction:施工练习' 'mountain:云岭练习' 'crisis:动态危机练习' 'demo:实时演示'; do
+            cp "dist/疾速滑行-v8.7-${pair#*:}.html" "$RUNNER_TEMP/public/${pair%%:*}.html"
+          done
+          tree=$(cd "$RUNNER_TEMP/public" && export GIT_INDEX_FILE="$RUNNER_TEMP/pages.index" GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD" && git add -f -A . && git write-tree)
+          site=$(git commit-tree "$tree" -p origin/gh-pages -m 'Publish v8.7 dynamic crises')
+          git push origin "$site:refs/heads/gh-pages"
+          echo "PAGES_COMMIT=$site"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
+          for i in {1..24}; do
+            if curl -fsSL "$SITE/?verify=$site" -o "$RUNNER_TEMP/online.html" && cmp -s "$RUNNER_TEMP/online.html" "$RUNNER_TEMP/public/index.html"; then
+              for page in train extreme harbor demo transfer matrix lift mountain construction maintenance roof crisis; do curl -fsSL "$SITE/$page.html?verify=$site" -o "$RUNNER_TEMP/$page.html"; cmp "$RUNNER_TEMP/$page.html" "$RUNNER_TEMP/public/$page.html"; done
+              echo "PASS: published HTML and 12 focused routes match tested v8.7"
+              exit 0
+            fi
+            sleep 8
+          done
+          echo "Pages propagation not yet verified"
+          exit 1
