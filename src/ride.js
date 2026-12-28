@@ -293,13 +293,25 @@ export function visualWeather(route,z,coast){
  const covered=coast&&z%1280>=836&&z%1280<1120||route.landmark(z)==='tunnel'
  return {rain:covered?0:wet,tunnel:covered}
 }
-export function cameraCorridor(route,z,x,coast,grind,back,desired){
+// Shared motion envelopes: fixed bounds, no velocity injection or input buffering.
+export function transferEnvelope(speed,enhanced=false,transfer=false){
+ const fast=transfer?clamp((speed-18)/12,0,1):0
+ return {reach:(enhanced?1.48:1.12)+.18*fast,high:(enhanced?.72:.5)+.08*fast,settle:transfer?8+2*fast:8}
+}
+export function wallExitAngle(speed){return Math.min(.36,Math.asin(clamp(6.5/Math.max(1,speed),0,1)))}
+export function landingDynamics(turn,verticalSpeed,speed){
+ const slip=Math.sin(turn),hard=Math.max(0,-verticalSpeed-8.5)
+ const loss=clamp(.28*slip*slip+hard*.005,0,.1)
+ return {retention:1-loss,loss,impact:clamp(.12-verticalSpeed*.019,.17,.32),recovery:clamp(.16+hard*.008+Math.abs(slip)*.12+clamp((speed-18)/14,0,1)*.045,.16,.36)}
+}
+export function cameraCorridor(route,z,x,coast,grind,back,desired,speed=0){
  const rear=z-back,mid=route.center(rear)+(coast?route.fork(rear):0)
  const p=route.pavement(rear),width=coast?p.branch:p.main
  const edge=clamp((Math.abs(x)-2.05)/1.5,0,1)
  const inward=grind?Math.max(.55,edge):edge*.72
+ const fast=clamp((speed-18)/14,0,1),margin=.65+.16*fast
  const lane=desired-mid
- const safe=clamp(lane*(1-inward*.68),-width+.65,width-.65)
+ const safe=clamp(lane*(1-inward*(.68+.11*fast)),-width+margin,width-margin)
  return {x:mid+safe,lane:safe,back,clearance:width-Math.abs(safe)}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
@@ -532,7 +544,7 @@ export class Ride{
   this.difficulty=mode==='escape'?normalizeDifficulty(difficulty):'standard';this.difficultyProfile=difficultyProfiles[this.difficulty]
   this.route=makeRoute(seed)
   this.metroBoostLap=-1;this.metroBoostUsed=new Set();this.metroContacts=0;this.metroContactTime=0;this.lastPortAward=-1;this.loop=this.carJump=this.portName=this.departed=this.onCarriage=null
-  this.charge=0;this.pump=0;this.pumpWork=0;this.compression=0;this.pumpLock=0;this.landingLoss=0;this.expressAt=null;this.arrival=null;this.snapAssist='standard';this.fromRail=null;this.fromWall=false;this.practiceNoCapture=false;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
+  this.charge=0;this.pump=0;this.pumpWork=0;this.compression=0;this.pumpLock=0;this.landingLoss=0;this.recovery=0;this.recoveryDuration=0;this.expressAt=null;this.arrival=null;this.snapAssist='standard';this.fromRail=null;this.fromWall=false;this.practiceNoCapture=false;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
   this.noseBalance=false;this.wallKick=0;this.balanceTime=0;this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
@@ -987,7 +999,7 @@ export class Ride{
     return
    }
    if(g.type==='wall'){
-    this.wallKick=.54;this.turn=.36
+    this.wallKick=.54;this.turn=wallExitAngle(this.v)
     if(this.z-(g.entry??g.z)>2)this.pending.push(['蹬墙反跳',320])
    }
    this.launch('jump',5.65,{...g,base:g.base*(.36+.64*meters),grade:meters>.92?'Perfect':'Clean'});this.fromRail=g.z;this.fromWall=g.type==='wall'
@@ -1113,7 +1125,7 @@ export class Ride{
   this.leap=this.coast&&this.roof>=5&&vy>0
   this.toAwning=this.coast&&this.roof===3.5&&vy>0
   this.charge=this.compression=0;this.fromRail=null;this.fromWall=false
-  this.balanceTime=0;this.land=0;this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
+  this.balanceTime=0;this.land=0;this.recovery=0;this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
  tryAssistSnap(){
@@ -1123,14 +1135,16 @@ export class Ride{
   const u=this.z%period
   const candidates=this.coast?this.route.street(this.z):[...this.spots.filter(r=>r.len),...this.route.wallLinks(Math.floor(this.z/blockSize))]
   if(this.coast&&u>=1156&&u<1197)candidates.push({type:'rail',port:true,stair:true,z:this.z-u+1156,x:2.55,len:42,h:this.route.lineHeight(this.z),base:750,name:u<1172?'自动扶梯扶手':'海港滑线'})
-  const limit=enhanced?1.48:1.12
+  const envelope=transferEnvelope(this.v,enhanced,this.fromRail!=null),limit=envelope.reach
   const direction=Number(this.keys.has('d'))-Number(this.keys.has('a'))
   const eligible=candidates.filter(r=>{
    if(r.z===this.fromRail||this.z<r.z||this.z>r.z+r.len-Math.max(1,this.v*.12))return false
    const x=this.route.railX(r,this.z),dx=x-this.x,wall=r.type==='wall',h=wall?1.38:r.h??.78
    if(Math.abs(dx)>limit||direction*dx<-.28)return false
    if(wall)return (!this.wallKick||this.fromWall&&r.linked&&this.wallKick<.32)&&this.x>=x-.15&&this.y>=.52&&this.y<=h+.95
-   if(this.vy>0||this.y<h-.29||this.y>h+(enhanced?.72:.5))return false
+   if(this.vy>0||this.y<h-.29||this.y>h+envelope.high)return false
+    // At high speed a transfer must have enough physical rail ahead to align.
+    if(this.fromRail!=null&&this.v>18&&r.z+r.len-this.z<Math.max(1,this.v*(Math.abs(dx)/envelope.settle+.07)))return false
    if(this.y<h-.025&&Math.abs(dx)<(r.type==='ledge'?.74:.49))return false
    // A nearby rail is eligible only on the current surface and within clear reach.
    if(this.coast){for(let t=0;t<=1;t+=.25){const at=this.x+dx*t;if(Math.max(this.route.park(this.z,at),this.route.roof(this.z,at))>h+.05)return false}}
@@ -1140,7 +1154,7 @@ export class Ride{
   const swap=this.fromRail!=null,wall=r.type==='wall'
   this.storeMove()
   if(this.spots[this.idx]===r)this.idx++
-  this.enterRail({...r,h:r.h??.78,entry:this.z,assisted:true,sideCatch:!wall&&this.y<(r.h??.78)-.025,grade:'Clean',name:wall?(swap&&this.fromWall?'空中换墙':'贴墙滑行'):swap&&r.name.includes('阶梯')?'空中换杆':r.name,base:r.base+(swap&&!wall?260:0)})
+  this.enterRail({...r,h:r.h??.78,entry:this.z,assisted:true,settleRate:envelope.settle,sideCatch:!wall&&this.y<(r.h??.78)-.025,grade:'Clean',name:wall?(swap&&this.fromWall?'空中换墙':'贴墙滑行'):swap&&r.name.includes('阶梯')?'空中换杆':r.name,base:r.base+(swap&&!wall?260:0)})
   this.air=false;this.action=null;this.wallKick=0;this.vy=this.lift=this.turn=this.vx=this.slide=0
   this.say(this.grind.name,'辅助吸附',.65)
   return true
@@ -1243,7 +1257,7 @@ export class Ride{
   const region=this.route.expansion(this.z,this.coast)
   this.regionFx=Math.max(0,this.regionFx-dt)
   if((region?.id??null)!==this.regionId){this.regionId=region?.id??null;this.regionFx=region?.id ? .9:0}
-  this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt);this.comboFX=Math.max(0,this.comboFX-dt);this.comboWindow=Math.max(0,this.comboWindow-dt);if(!this.comboWindow)this.fxChain=0
+  this.time+=dt;this.recovery=Math.max(0,this.recovery-dt);this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt);this.comboFX=Math.max(0,this.comboFX-dt);this.comboWindow=Math.max(0,this.comboWindow-dt);if(!this.comboWindow)this.fxChain=0
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
   this.protected=Math.max(0,this.protected-dt)
   this.pivotTime=Math.max(0,this.pivotTime-dt)
@@ -1345,7 +1359,7 @@ export class Ride{
   const slip=clamp(bend*this.v*.265,-.149,.149)
   const angle=carving?dir*.154-slip:dir*(.58-.009*this.v+clamp((this.steerTime-.16)*.56,0,.32))*(this.slide?1.32:1)
   if(this.wallKick)this.wallKick=this.air?Math.max(0,this.wallKick-dt):0
-  const carry=this.wallKick?.36*clamp(this.wallKick/.27,0,1):this.crossWall&&this.air?-this.crossWall*clamp(5.65/this.v,.22,.46):this.pivotTime?this.side*.345*clamp(this.pivotTime/.105,0,1):0
+  const carry=this.wallKick?wallExitAngle(this.v)*clamp(this.wallKick/.27,0,1):this.crossWall&&this.air?-this.crossWall*clamp(5.65/this.v,.22,.46):this.pivotTime?this.side*.345*clamp(this.pivotTime/.105,0,1):0
   const desired=this.grind?0:this.wallKick>.39?carry:dir?angle:carry||Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
   const pull=this.coast&&!this.air&&!dir&&station>517&&station<587?this.route.park(old,this.x+.1)-this.route.park(old,this.x-.1):0
   // In a slide the deck yaws before the direction of travel catches up.
@@ -1358,7 +1372,7 @@ export class Ride{
    const r=this.grind
    // A low catch first lifts clear of the rail, then moves across the cap.
    if(!r.sideCatch||this.y>=(r.h??.78)-.04)
-    {const eased=smooth(this.x+target-this.route.railX(r,old),target,r.sideCatch?21:19);this.x=r.assisted?this.x+clamp(eased-this.x,-8*dt,8*dt):eased}
+    {const eased=smooth(this.x+target-this.route.railX(r,old),target,r.sideCatch?21:19);this.x=r.assisted?this.x+clamp(eased-this.x,-(r.settleRate??8)*dt,(r.settleRate??8)*dt):eased}
   }
   // Keep the board on the street side even during an early dismount.
   if(!this.coast&&[...this.spots,...this.route.wallLinks(Math.floor(this.z/blockSize))].some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
@@ -1546,10 +1560,10 @@ export class Ride{
     const awning=surfaceY===2.85&&this.toAwning
     this.toAwning=false
     this.leap=false
-    this.impact=this.land=clamp(.12-this.vy*.019,.17,.32)
-    // A straight landing preserves horizontal speed. Scrub only lateral slip and hard drops.
-    this.landingLoss=clamp(.28*Math.sin(this.turn)**2+Math.max(0,-this.vy-8.5)*.005,0,.1)
-    this.v*=1-this.landingLoss
+    const landing=landingDynamics(this.turn,this.vy,this.v)
+    this.impact=this.land=landing.impact
+    this.recovery=this.recoveryDuration=landing.recovery
+    this.landingLoss=landing.loss;this.v*=landing.retention
     this.y=surfaceY;this.vy=0;this.air=false
     const crossed=this.crossWall*this.x<-.4
     this.crossWall=0

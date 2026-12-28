@@ -854,7 +854,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const slide=spring('slidePose',g.skid,g.air?33:39)
   const preload=spring('preload',g.compression,29)
-  const load=absorb(g.land,g.impact),drive=out*Math.sin(Math.PI*pull)
+  const load=absorb(g.land,g.impact),recovery=g.air||gr?0:absorb(g.recovery,g.recoveryDuration),drive=out*Math.sin(Math.PI*pull)
   const gather=spring('gather',flip?ease(phase/.32)*(1-ease((phase-.64)/.29)):0,58)
   const rail=damp('rail',gr?1:0,gr?17:12)
   const approach=g.coast&&g.air&&g.vy<0&&g.z%1280>599&&g.z%1280<606?ease((g.z%1280-599)/6)*ease(1-Math.abs(g.x-1.45)):g.air&&g.keys.has('g')&&g.snapAssist!=='off'?.26:0
@@ -876,7 +876,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const suspension=spring('absorption',load,34)
   const duck=spring('duckPose',g.duck||0,45)
   const rush=spring('rush',g.skill.active==='dash'?1:g.roadBoost.left>0?.75:g.items.buff.wind>0?.44:0,14)
-  const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1+.25*duck+.055*rush,0,.73+.035*duck),55)
+  const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+recovery*.115+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1+.25*duck+.055*rush,0,.73+.035*duck),55)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
   const tilt=spring('wallLean',gr?.type==='wall'?1:0,26)
   const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
@@ -942,7 +942,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const gripSide=a?.direction||-1
   const pivot=.279*Math.sin(.205*manual+.194*nose)
   deck.position.y=.106+.067*grip+pivot
-  body.position.set(-.035+dir*.172-.114*out+.195*slide*drift,.993-bend*.603-.034*slide-.047*preload+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.165*out-.085*preload+.076*pull*out+.077*tuck-.035*hang+.106*slide+.085*load)
+  body.position.set(-.035+dir*.172-.114*out+.195*slide*drift,.993-bend*.603-.034*slide-.047*preload+.014*Math.sin(t*4)-Math.abs(push)*.046,.023+g.brake*.115-.165*out-.085*preload+.076*pull*out+recovery*.065+.077*tuck-.035*hang+.106*slide+.085*load)
   body.rotation.set(-.102-bend*1.02-.126*tuck-.157*drive-.126*slide,-.77+.37*tuck+.28*out+.32*out*(pull-.5)+(a?.turns===.5?.6*arc:0)-drift*slide*.85-.65*rail+.76*tilt,-.052-dir*.42-drift*slide*.36+balance)
   body.position.y=Math.max(body.position.y-.035*duck,.53*duck)
   body.position.z+=.144*manual-.17*nose
@@ -1056,14 +1056,14 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
   const stationBoom=g.coast?2.1*ease((g.z%1280-848)/12)*(1-ease((g.z%1280-948)/12)):0
-  const desiredBack=stationBoom+.55*rush+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-(g.pursuit.nearest??g.pursuit.gap))/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const desiredBack=stationBoom+.55*rush+.42*clamp((g.v-22)/10,0,1)+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-(g.pursuit.nearest??g.pursuit.gap))/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
   const back=spring('boomLength',desiredBack,12)
   const nearby=g.coast?g.trainConsists().filter(c=>g.z>=c.tail-16&&g.z<c.tail+c.length+16):[],trainNear=nearby.length>0
   const high=port||trainNear&&g.y>1.6||g.coast&&g.z%1280>=675&&g.z%1280<794
   const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
   const base=road(g.z)+spring('h',high?g.y*.88-.34*hang:g.y*(park?.68:.31),high?16:17)
   const rooftop=high?ease((g.z%1280-697)/10)*(1-ease((g.z%1280-776)/14))*ease((g.y-1.65)/2)*(.67+.29*dropLook):0
-  const shock=-spring('impact',load,21)*(high?.24:.56)-preload*.105
+  const shock=-spring('impact',load,21)*(high?.24:.49)-preload*.105-.035*recovery
   camera.position.set(center(g.z)-Math.sin(yawCam)*back+lateral+.108,base+2.1-.16*duck+1.32*rooftop-speed*.46-.42*flight+.115*extend+(-slope+rampPitch*.48-.115)*back+shock-.26*slide-.12*pivotArc-.09*rail-.12*manual-.16*nose,-g.z+Math.cos(yawCam)*back)
   if(safe){
    const follow=center(g.z-back)+g.x+1.38
@@ -1078,9 +1078,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    if(ceiling>2.4)camera.position.y=Math.min(camera.position.y,road(z)+ceiling-.51)
    if(z%1280>=677&&z%1280<701&&g.x< -1.84)camera.position.x=Math.min(camera.position.x,center(z)-2.11)
   }
-  const outerTrack=(!g.coast&&(g.x<-2.1||g.grind?.type==='wall'))||g.coast&&g.route.expansion(g.z,true)?.id==='roof'&&g.y>1.4
+  const outerTrack=(!g.coast&&(Math.abs(g.x)>2.1||g.grind?.type==='wall'))||g.coast&&g.route.expansion(g.z,true)?.id==='roof'&&g.y>1.4
   if(outerTrack){
-   const rearDistance=Math.max(1.5,g.z+camera.position.z),line=cameraCorridor(g.route,g.z,g.x,g.coast,!!gr,rearDistance,camera.position.x)
+   const rearDistance=Math.max(1.5,g.z+camera.position.z),line=cameraCorridor(g.route,g.z,g.x,g.coast,!!gr,rearDistance,camera.position.x,g.v)
    camera.position.x=line.x
    if(g.coast&&g.y>1.4)camera.position.y=Math.max(camera.position.y,y+2.2)
   }
@@ -1147,7 +1147,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   const bank=damp('bank',dir,13)
   camera.rotateZ(spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
-  camera.aspect=aspect;camera.fov=spring('zoom',49+(trainNear?7:0)+speed*14.3+3.1*rush+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
+  camera.aspect=aspect;camera.fov=spring('zoom',49+(trainNear?7:0)+Math.min(1.55,speed)*14.3+3.1*rush+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
   wheelLight(g,dt,Math.max(light.dusk,weather.tunnel?.85:0,weather.rain*.72))
   cinematicFX(g,t,weather,road,center,dt)
   const skill=g.skill,aura=skill.active==='shield'
