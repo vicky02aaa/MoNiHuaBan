@@ -1,0 +1,116 @@
+name: v8.2 verified publication
+on:
+  push:
+    branches: [release-sync-v82]
+    paths: ['.github/workflows/release-sync-v82.yml']
+permissions:
+  contents: write
+  pages: write
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION_SHA: d31c017a47a7f32e5be91f060c24ad8cec302134
+      BASE_SHA: cc16c879351a57a97972c3a84c6c30811dfaef20
+      SITE: https://vicky02aaa.github.io/MoNiHuaBan
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify and import exact original commit
+        run: |
+          base64 -d .release-sync/v82.bundle.b64 > "$RUNNER_TEMP/v82.bundle"
+          echo "c6d075c44d580c05913d84b1f1b61cf378b00617bc49e251ecb03ccaa0281571  $RUNNER_TEMP/v82.bundle" | sha256sum -c -
+          git bundle verify "$RUNNER_TEMP/v82.bundle"
+          git fetch "$RUNNER_TEMP/v82.bundle" refs/heads/v82:refs/heads/v82
+          test "$(git rev-parse v82)" = "$VERSION_SHA"
+          git merge-base --is-ancestor deee47d150883b4fbcd3cc194c82c829fa1b7448 v82
+          git switch --detach v82
+          node build.mjs
+          node --experimental-test-isolation=none --test tests/*.mjs
+      - name: Real Chromium keyboard and mouse acceptance
+        run: |
+          mkdir -p "$RUNNER_TEMP/site-test" "$RUNNER_TEMP/browser-tests" "$RUNNER_TEMP/screenshots"
+          cp 'dist/疾速滑行.html' "$RUNNER_TEMP/site-test/index.html"
+          cp 'dist/疾速滑行-v8.2-接滑练习.html' "$RUNNER_TEMP/site-test/transfer.html"
+          cp tests/browser/browser82.mjs "$RUNNER_TEMP/browser-tests/browser82.mjs"
+          npm install --prefix "$RUNNER_TEMP/browser-tests" --no-audit --no-fund --ignore-scripts playwright@1.55.0
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site-test" > "$RUNNER_TEMP/http.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/index.html -o /dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/browser-tests/browser82.mjs" http://127.0.0.1:8765/ "$RUNNER_TEMP/screenshots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v82-browser-screenshots
+          path: ${{ runner.temp }}/screenshots
+      - name: Merge without rewriting historical commits
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main
+          git switch -c sync-main origin/main
+          if ! git merge-base --is-ancestor v82 HEAD; then
+            test "$(git rev-parse HEAD)" = "$BASE_SHA"
+            git merge --no-ff --no-commit v82 || {
+              test "$(git diff --name-only --diff-filter=U)" = README.md
+              git restore --source=v82 --staged --worktree README.md
+            }
+            mkdir -p docs media/v8.2
+            git show origin/main:README.md > docs/v8.1-readme.md
+            cp "$RUNNER_TEMP/screenshots/"*.png media/v8.2/
+            git add README.md docs/v8.1-readme.md media/v8.2
+            git commit -m 'Merge v8.2 and publish verified play screenshots'
+          fi
+          git push --atomic origin refs/heads/v82:refs/heads/v82 HEAD:refs/heads/main
+          test "$(git ls-remote origin refs/heads/v82 | cut -f1)" = "$VERSION_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+      - name: Publish v8.2 Release with verified assets
+        run: |
+          out="$RUNNER_TEMP/downloads"
+          mkdir -p "$out"
+          git archive --format=zip --prefix=MoNiHuaBan-8.2/ -o "$out/source-v8.2.zip" v82
+          cp 'dist/疾速滑行.html' "$out/skate-v8.2.html"
+          cp 'dist/疾速滑行-v8.2-双线列车练习.html' "$out/train-v8.2.html"
+          cp 'dist/疾速滑行-v8.2-极限捷径练习.html' "$out/extreme-v8.2.html"
+          cp 'dist/疾速滑行-v8.2-海港练习.html' "$out/harbor-v8.2.html"
+          cp 'dist/疾速滑行-v8.2-接滑练习.html' "$out/transfer-v8.2.html"
+          cp "$RUNNER_TEMP/screenshots/"*.png "$out/"
+          (cd "$out"; sha256sum *.html *.zip *.png > SHA256SUMS.txt)
+          if ! gh release view v8.2 >/dev/null 2>&1; then
+            gh release create v8.2 --target "$VERSION_SHA" --title "疾速滑行 v8.2 · 流畅接滑" --notes "新增独立特技接滑、长按辅助吸附、连续换杆和贴墙反跳。WASD 方案 F 接滑；ESDF 方案 G 接滑，Q/E 右移至 W/R；两套方案技能均为 1/2。211 项回归与真实 Chromium 键鼠验收通过。保留全部旧版历史，下载 skate-v8.2.html 离线试玩。" --latest "$out"/*
+          fi
+          test "$(git ls-remote origin refs/tags/v8.2 | cut -f1)" = "$VERSION_SHA"
+          gh release view v8.2 --json tagName,url,isDraft,isPrerelease,assets
+      - name: Update Pages while preserving old content
+        run: |
+          git fetch origin gh-pages
+          mkdir -p "$RUNNER_TEMP/public"
+          git archive origin/gh-pages | tar -x -C "$RUNNER_TEMP/public"
+          cp 'dist/疾速滑行.html' "$RUNNER_TEMP/public/index.html"
+          cp 'dist/疾速滑行-v8.2-双线列车练习.html' "$RUNNER_TEMP/public/train.html"
+          cp 'dist/疾速滑行-v8.2-极限捷径练习.html' "$RUNNER_TEMP/public/extreme.html"
+          cp 'dist/疾速滑行-v8.2-海港练习.html' "$RUNNER_TEMP/public/harbor.html"
+          cp 'dist/疾速滑行-v8.2-接滑练习.html' "$RUNNER_TEMP/public/transfer.html"
+          cp 'dist/疾速滑行-v8.2-实时演示.html' "$RUNNER_TEMP/public/demo.html"
+          tree=$(cd "$RUNNER_TEMP/public" && export GIT_INDEX_FILE="$RUNNER_TEMP/pages.index" GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD" && git add -f -A . && git write-tree)
+          site=$(git commit-tree "$tree" -p origin/gh-pages -m 'Publish v8.2 trick connection and key presets')
+          git push origin "$site:refs/heads/gh-pages"
+          echo "PAGES_COMMIT=$site"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
+          for i in {1..24}; do
+            if curl -fsSL "$SITE/?verify=$site" -o "$RUNNER_TEMP/online.html" && cmp -s "$RUNNER_TEMP/online.html" "$RUNNER_TEMP/public/index.html"; then
+              for page in train extreme harbor demo transfer; do curl -fsSL "$SITE/$page.html?verify=$site" -o "$RUNNER_TEMP/$page.html"; cmp "$RUNNER_TEMP/$page.html" "$RUNNER_TEMP/public/$page.html"; done
+              echo "PASS: published HTML and 5 focused routes exactly match tested v8.2"
+              exit 0
+            fi
+            sleep 8
+          done
+          echo "Pages propagation not yet verified"
+          exit 1
