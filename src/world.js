@@ -73,7 +73,7 @@ export function buildWorld(T,scene){
  const sun=new T.Vector3(.53,.77,.36).normalize()
  const skyline=new T.Group()
  scene.add(skyline)
- let parkSurface=null,paving=[],pos=[],cols=[],target=skyline,center,road
+ let parkSurface=null,widthWarp=null,paving=[],pos=[],cols=[],target=skyline,center,road
  // Atlas surfaces share one indexed draw per street batch.
  const atlas=new T.Texture(globalThis.detailAtlas)
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;atlas.needsUpdate=true
@@ -148,7 +148,7 @@ export function buildWorld(T,scene){
    const b=idx?idx.getX(i):i
    v.fromBufferAttribute(position,b).applyMatrix4(m)
    if(clipLeft)v.x=Math.max(v.x,clipLeft(-v.z))
-   if(warp){if(parkSurface)v.y+=parkSurface(-v.z,v.x);v.x+=center(-v.z);v.y+=road(-v.z)}
+   if(warp){if(widthWarp)v.x*=widthWarp(-v.z);if(parkSurface)v.y+=parkSurface(-v.z,v.x);v.x+=center(-v.z);v.y+=road(-v.z)}
    if(warp&&c===0x536680&&normal.getY(b)>.9){
     paving.push(v.x,v.y-target.position.y,v.z-target.position.z);continue
    }
@@ -1069,7 +1069,9 @@ export function buildWorld(T,scene){
    }
   }else{
    const extra=inside?route.pavement(z).branch-5.1:0
-   path(0,-.45,z,10.2+extra*2,.89,2.04,inside?0x536886:0x455b71)
+   if(inside)widthWarp=s=>route.pavement(s).branch/5.1
+   path(0,-.45,z,10.2,.89,2.04,inside?0x536886:0x455b71)
+   widthWarp=null
    if(inside){
     const shop=u<880
     path(0,7.36,z,16+extra*2,.46,2.04,navy)

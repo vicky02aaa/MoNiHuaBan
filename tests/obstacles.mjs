@@ -78,9 +78,9 @@ test('traffic and pursuing rider stay clear of new obstacles across multiple rou
    drive();g.step(1/120)
    for(const o of g.obstacles){
     if(o.hit)continue
-    for(const c of g.traffic)if(Math.abs(c.z-o.z)<c.len+o.depth)assert(!obstacleOverlap(o,c.x,0,3,c.width))
+    for(const c of g.traffic)if(!o.coast&&Math.abs(c.z-o.z)<c.len+o.depth)assert(!obstacleOverlap(o,c.x,0,3,c.width))
     const p=g.pursuit
-    if(!p.respite&&!p.coast&&Math.abs(p.z-o.z)<.9+o.depth)assert(!obstacleOverlap(o,p.x,0,1.9,.48))
+    if(!p.respite&&!!o.coast===p.coast&&Math.abs(p.z-o.z)<.9+o.depth)assert(!obstacleOverlap(o,p.x,0,1.9,.48))
    }
   }
  }

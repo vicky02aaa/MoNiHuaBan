@@ -451,6 +451,8 @@ export class Ride{
   if(source==='dodge'){
    s.dodgeChain=s.chainTime>0?s.dodgeChain+1:1;s.chainTime=5
    gain=16+4*Math.min(3,s.dodgeChain-1)
+  }else if(source==='bypass'){
+   gain=5
   }else{
    if(this.time-(s.last[name]??-100)<1.5)return
    s.last[name]=this.time
@@ -641,6 +643,7 @@ export class Ride{
       else{
        this.obstacleHits++;this.v*=.62;this.scrape=.46;this.protected=Math.max(this.protected,.45)
        this.mistake('路障',true)
+       if(this.pursuit?.caught)return
        this.say(o.variant?'封路擦碰 · 速度下降':'碰到软质路障 · 速度下降','BRAKE',.85)
       }
       break
@@ -659,7 +662,7 @@ export class Ride{
     }
     if(o.optional&&!o.near||!o.coast&&before.coast&&this.coast&&!o.near||o.coast&&!o.optional&&!o.near&&this.x<-2.55&&this.z%1280>=979&&this.z%1280<1085)continue
     this.avoided++
-    this.award(o.kind==='jump'&&o.near?'跃过围挡':o.kind==='duck'&&o.near?'低姿穿越':o.variant==='tram'?'电车穿越':o.variant==='van'?'封路突破':'侧向闪避',o.variant?320:220,'Clean',false,'dodge')
+    this.award(o.kind==='jump'&&o.near?'跃过围挡':o.kind==='duck'&&o.near?'低姿穿越':o.variant==='tram'?'电车穿越':o.variant==='van'?'封路突破':'侧向闪避',o.variant?320:220,'Clean',false,o.near||o.kind==='side'?'dodge':'bypass')
     if(o.extreme===2&&this.extreme.chain===3)this.say('极限捷径 · +1200','Perfect',1.5)
     if(this.pursuit)this.pursuit.evade=Math.max(this.pursuit.evade,.32)
    }
@@ -736,7 +739,7 @@ export class Ride{
    if(!this.air&&!this.protected&&gap<=0&&dx<c.width+.43){
     if(this.absorbShield('车辆')){this.scrape=.12;this.protected=.7}
     else{this.v=onPass?this.v*(.75+.15*clamp(dx/(c.width+.26),0,1)):Math.min(this.v*.78,Math.max(4,c.v))
-     this.scrape=.32;this.protected=.7;this.say('车辆擦碰','BRAKE',.6)}
+     this.scrape=.32;this.protected=.7;if(dx<c.width+.18&&Math.abs(this.v-c.dir*c.v)>5)this.mistake('车辆');if(!this.pursuit?.caught)this.say('车辆擦碰','BRAKE',.6)}
 
    }
   }
@@ -979,15 +982,17 @@ export class Ride{
  step(dt){
   if(this.paused||!this.started||this.pursuit?.caught)return
   this.skillStep(dt)
-  const scrape=this.scrape,before={z:this.z,x:this.x,y:this.y,coast:this.coast,duck:this.duck,loop:this.loop,air:this.air,grind:this.grind,carriage:this.onCarriage,train:this.train(),trains:this.trainConsists()}
+  const before={z:this.z,x:this.x,y:this.y,coast:this.coast,duck:this.duck,loop:this.loop,air:this.air,grind:this.grind,carriage:this.onCarriage,train:this.train(),trains:this.trainConsists()}
   this.advance(dt)
+  if(this.pursuit?.caught)return
   this.obstacleStep(dt,before)
+  if(this.pursuit?.caught)return
   this.itemStep(dt,before)
   this.boostStep(dt,before)
-  if(this.pursuit)this.chase(dt,scrape)
+  if(this.pursuit)this.chase(dt)
   this.challengeStep(dt)
  }
- chase(dt,oldScrape){
+ chase(dt){
   const p=this.pursuit
   p.time+=dt;p.hitGuard=Math.max(0,p.hitGuard-dt)
   p.warning=Math.max(0,p.warning-dt);if(!p.warning)p.strikes=0
@@ -1001,7 +1006,6 @@ export class Ride{
    }
    return
   }
-  if(this.scrape>.25&&oldScrape<=.25)this.mistake('碰撞')
   p.pending=Math.max(0,p.pending-dt)
   const bend=Math.min(1,Math.abs(this.route.curvature(Math.max(0,p.z)))*12)
   const target=16.05+.06*this.v+3.2*(p.strikes>0)-2*bend-4.5*(p.evade>0)+1.4*(p.pending>0)
@@ -1164,7 +1168,7 @@ export class Ride{
   const desired=this.grind?0:this.wallKick>.39?carry:dir?angle:carry||Math.asin(clamp(assist/Math.max(9,this.v),-.54,.54))
   const pull=this.coast&&!this.air&&!dir&&station>517&&station<587?this.route.park(old,this.x+.1)-this.route.park(old,this.x-.1):0
   // In a slide the deck yaws before the direction of travel catches up.
-  const grip=this.slide?(dir*this.turn<0?17:dir?10.6:6.1-.09*this.v):dir?12.8:8.7
+  const grip=this.slide?(dir*this.turn<0?17:dir?10.6:6.1-.09*this.v):dir?(dir*this.turn<0?15.8:13.8):9.2
   this.turn=smooth(this.turn,desired-.78*pull,this.air?9.8:grip)
   this.vx=this.v*Math.sin(this.turn)
   const previousX=this.x,previousRoof=this.roof
@@ -1397,8 +1401,9 @@ export class Ride{
     const away=this.x<lo?1:-1
     // Remove only the incoming normal component. No spring impulse back into traffic.
     this.x=clamp(this.x,lo+.001,hi-.001)
-    const guarded=!this.scrape&&this.absorbShield('路肩')
-    if(!this.scrape&&!guarded)this.v*=Math.max(.72,.96*Math.cos(this.turn))
+    const fresh=!this.scrape,hard=Math.abs(this.vx)>4.2
+    const guarded=fresh&&hard&&this.absorbShield('路肩')
+    if(fresh&&!guarded){this.v*=hard?Math.max(.72,.96*Math.cos(this.turn)):.985;if(hard)this.mistake('路肩')}
     if(away*this.turn<0){this.turn=0;this.vx=0}
     this.scrape=guarded?.12:.32
    }
@@ -1423,7 +1428,7 @@ export class Ride{
      this.x=clamp(c.x+side*1.37,lo+.05,hi-.05)
      if(side*this.turn<0){this.turn=0;this.vx=0}
      const guarded=!this.scrape&&this.absorbShield('车辆')
-     if(!this.scrape&&!guarded)this.v*=.86
+     if(!this.scrape&&!guarded){this.v*=.86;if(dx<1.17)this.mistake('车辆')}
      this.scrape=guarded?.12:.38
     }
     if(old<c.z&&this.z>=c.z&&dx>=1.37&&dx<1.72&&this.y<1)this.award('贴身掠过',160,'Clean')

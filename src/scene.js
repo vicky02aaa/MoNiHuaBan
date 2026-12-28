@@ -768,7 +768,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const sample=i=>from[i]+(to[i]-from[i])*ease((u-from[0])/(to[0]-from[0]))
   const pull=sample(1)
   const forward=Math.sin(u*Math.PI)
-  const rig=cameraRig,dt=rig.route!==g.route||Math.abs(rig.z-g.z)>6?2:Math.max(0,Math.min(.1,g.time-rig.time))
+  const rig=cameraRig,dt=rig.route!==g.route||Math.abs(rig.z-g.z)>6||g.time<rig.time?2:Math.max(0,Math.min(.1,g.time-rig.time))
   const damp=(field,value,hz)=>rig[field]+=(value-rig[field])*(1-Math.exp(-hz*dt))
   // Exact critically damped response. No camera kick on pause or respawn.
   function spring(key,target,hz){
@@ -800,7 +800,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const extend=spring('extension',Math.max(catchBoard,g.air?ease((-g.vy-.9)/3.35):0)*(1-grip),36)
   const tuck=ease((speed-.43)/.62)*(1-out)*(1-rail)*(1-arc)*(1-hang)*(1-manual)
   const suspension=spring('absorption',load,34)
-  const duck=g.duck||0
+  const duck=spring('duckPose',g.duck||0,45)
   const rush=spring('rush',g.skill.active==='dash'?1:g.roadBoost.left>0?.75:g.items.buff.wind>0?.44:0,14)
   const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1+.25*duck+.055*rush,0,.73+.035*duck),55)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
@@ -979,7 +979,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const preview=clamp((g.route.map(g.z+7+g.v*.31).angle-world.angle)*.42,-.19,.19)*(1-safe)
   const anticipate=spring('anticipate',gr?.arc?(g.route.railX(gr,g.z+4)-g.x)*.24:0,14)
   const yawCam=anticipate+spring('yaw',turn+g.turn*.32+curve*.082+preview,15)+orbit
-  const back=(g.coast&&g.z%1280>=860&&g.z%1280<958?2.1:0)+.55*rush+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-(g.pursuit.nearest??g.pursuit.gap))/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const stationBoom=g.coast?2.1*ease((g.z%1280-848)/12)*(1-ease((g.z%1280-948)/12)):0
+  const desiredBack=stationBoom+.55*rush+(g.pursuit&&!g.pursuit.respite?3.7*ease((8-(g.pursuit.nearest??g.pursuit.gap))/5):0)+5.64-1.607*ease(speed/1.15)+.94*flight+.48*Math.abs(dir)+.44*slide+.19*rail+.32*Math.abs(orbit)+Math.max(0,1.46-aspect)*1.95
+  const back=spring('boomLength',desiredBack,12)
   const nearby=g.coast?g.trainConsists().filter(c=>g.z>=c.tail-16&&g.z<c.tail+c.length+16):[],trainNear=nearby.length>0
   const high=port||trainNear&&g.y>1.6||g.coast&&g.z%1280>=675&&g.z%1280<794
   const dropLook=high&&g.air?ease((-g.vy+.6)/5):0
