@@ -1110,6 +1110,13 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     camera.position.y=Math.max(camera.position.y,y+.78+(under+.48-y-.78)/f)
    }
   }
+  // Keep harbor bypass shots on the same side of the cargo lane as the rider.
+  if(port){
+   const rearZ=-camera.position.z
+   if(g.x<=1.18)camera.position.x=Math.min(camera.position.x,center(rearZ)+.70)
+   else if(g.x>=3.92)camera.position.x=Math.max(camera.position.x,center(rearZ)+4.34)
+   else camera.position.y=Math.max(camera.position.y,y+1.85)
+  }
   // Keep the whole camera boom, not just the eye, outside the moving train.
   // On the platform move the eye to the open left lane; on the roof lift the boom.
   if(trainNear){
@@ -1133,7 +1140,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   sightline(g,x,camera.position.x,Math.max(.1,g.z+camera.position.z))
   const aim=g.route.map(g.z,center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe+preview*.85+.18*railLook)
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
-  if(outerTrack||g.coast&&g.route.pavement(g.z).bend){
+  if(outerTrack||port||g.coast&&(g.route.pavement(g.z).bend||g.route.expansion(g.z,true)?.id==='lantern')){
    // On tight separated bends project the rear station itself, instead of extending
    // the current tangent through the inside guardrail.
    const rearFrame=g.route.map(-boom.z,boom.x)

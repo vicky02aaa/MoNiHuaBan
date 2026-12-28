@@ -1315,6 +1315,49 @@ export function buildWorld(T,scene){
  }
  // Expansion props are entirely outside the playable road envelope; road
  // interactions themselves come from the canonical section/obstacle definitions.
+ // The raised lantern street uses the same longitudinal samples as the riding surface.
+ function lanternStreet(route,z,p){
+  const d=z%160,ink=0x222441,coral=0xee5365,cream=0xffe197
+  if(d===0)sign(center(z)+2.6,road(z)+4.15,z,4.4,.96,'星灯高街  ↗','#a72f53')
+  if(!p.gap)return
+  const cx=center,cy=road
+  center=s=>cx(s)+route.fork(s);road=s=>route.height(s,true)
+  const left=p.joined?Math.max(-p.branch,3-p.gap):-p.branch
+  path((left+p.branch)/2,-.16,z,p.branch-left,.32,2.02,0x783950)
+  for(const side of [-1,1]){
+   if(side<0&&(p.joined||p.gap<10.5))continue
+   const edge=side*5.24
+   path(side*4.8,.02,z,.12,.03,2.01,cream,0,true)
+   path(edge,.74,z,.15,.16,2.03,coral)
+   if(d%4===0)path(edge,.4,z,.18,.85,.18,ink)
+   if(d%8===0&&d>=40&&d<=120){
+    path(edge,2.8,z,.21,5.6,.21,ink)
+    path(edge,5.4,z,1.06,.24,.63,coral)
+    path(edge,4.82,z,.16,.35,.16,cream)
+   }
+   if(side>0&&d>=40&&d<=120&&d%8===0){
+    path(7.6,-1,z,4,8,7.9,ink)
+    path(5.56,1.72,z,.08,1.42,6.7,0xffbb78,0,true)
+    path(6.8,3,z,3.45,.28,8,0x244757)
+    for(let j=-3;j<=3;j++)path(5.48,1.7,z+j,.12,1.6,.11,coral)
+   }
+  }
+  if(d%16===0&&d>=48&&d<=112){
+   path(0,5.72,z,11.8,.27,.31,coral)
+   for(let i=-4;i<=4;i++){
+    const y=5.12+.02*i*i
+    shape(ball,i*1.02,y,z,.59,.78,.59,i%2?cream:coral,0,0,0,true)
+    path(i*1.02,y-.48,z,.09,.26,.09,cream,0,true)
+   }
+  }
+  for(const r of route.street(z)){
+   if(z<r.z||z>=r.z+r.len)continue
+   const len=Math.min(2,r.z+r.len-z)
+   path(r.x,r.h-.05,z+len/2,.16,.1,len,0x79ffed,0,true)
+   if((z-r.z)%4===0)path(r.x,.36,z,.09,.72,.09,cream)
+  }
+  center=cx;road=cy
+ }
  function expansionDetails(route,z){
   const region=route.expansion(z),u=z%1280
   if(region?.id==='mountain'){
@@ -1370,11 +1413,13 @@ export function buildWorld(T,scene){
    expansionDetails(route,z)
    path(0,-.046,z,2*pavement.main,.092,2.01,tunnel?0x323f55:0x536680)
    const local=z-start
-   const split=ocean||bends||(pavement.shop?z%160>=20:bridge&&z>=640)
+   const lantern=route.expansion(z,true)?.id==='lantern'
+   const split=lantern||ocean||bends||(pavement.shop?z%160>=20:bridge&&z>=640)
    if(ocean){
     if(area===2&&z%10===0)house(-1,z,Math.abs(z/10))
     if(z%1280>=804)marina(z,route)
    }
+   else if(lantern)lanternStreet(route,z,pavement)
    else if(bends)passRoad(z,pavement,route)
    else if(split&&pavement.shop&&route.expansion(z,true)?.id!=='roof')arcade(graph.links[1],z,pavement,route)
    else if(split){
@@ -1518,7 +1563,7 @@ export function buildWorld(T,scene){
      path(0,8.86,z,11.7,.62,1.04,0xf8583f)
     }
    }
-   if(slalom&&z%6===0){
+   if(slalom&&z%6===0&&(!lantern||route.curvature(z+3)>0)){
     const r=route.curvature(z+3)>0?-1:1
     if(!(r<0&&z%1280>=264&&z%1280<298)){
      path(r*4.95,1.16,z,.94,.86,.15,0x173047)
@@ -1629,7 +1674,7 @@ export function buildWorld(T,scene){
     }
     if(area!==0&&!mountain)house(-1,z,Math.abs(z/10))
     else tree(center(z)-7.1,road(z),z,z%40===0)
-    if(area===2||area===1&&!mountain&&z%30!==0)house(1,z,z/10)
+    if(!lantern&&(area===2||area===1&&!mountain&&z%30!==0))house(1,z,z/10)
     if(z%20===0)tree(center(z)-5.9,road(z),z,z%60===0)
     if(!split&&z%40===0&&z>0)tree(center(z)+5.87,road(z),z,z%80===0)
    }

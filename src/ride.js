@@ -77,12 +77,15 @@ function curvature(s){
 }
 const switchback=z=>z%period>=320&&z%period<640
 export const expansionSpecs=Object.freeze({
+ lantern:Object.freeze({id:'lantern',name:'星灯高街',color:0xff629a}),
  mountain:Object.freeze({id:'mountain',name:'云岭盘山道',color:0xffcf72}),
  construction:Object.freeze({id:'construction',name:'高架施工区',color:0xffa257}),
  roof:Object.freeze({id:'roof',name:'天台捷径',color:0xff83c9}),
  maintenance:Object.freeze({id:'maintenance',name:'地铁检修区',color:0x76f9e8})
 })
+const lanternBlock=z=>z>=0&&z%2560>=160&&z%2560<320
 export function expansionAt(z,coast=false){
+ if(coast&&lanternBlock(z))return expansionSpecs.lantern
  if(z<0||Math.floor(z/period)%2!==1)return null
  const u=z%period
  if(u>=160&&u<480)return expansionSpecs.mountain
@@ -178,7 +181,9 @@ export function makeRoute(seed){
  // Each pair of links shares two nodes. Stations are in metres along the downhill axis.
  const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
  const market=z=>z>=0&&(z%2560<160||Math.floor(z/160)%16===12)
+ const lanternSeed=z=>mixSeed(seed,Math.floor(z/2560)+917)
  function fork(z){
+  if(lanternBlock(z))return (14+lanternSeed(z)%3)*ease((Math.min(z%160,160-z%160)-6)/21)
   const u=z%period
   if(u>=800)return 27*ease(Math.min(u-804,1280-u)/56)
   const d=z%160
@@ -187,7 +192,7 @@ export function makeRoute(seed){
   if(z<640||district(Math.floor(z/blockSize))!==0)return 0
   return 14*Math.sin(Math.PI*clamp((Math.min(d,160-d)-6)/112,0,.5))**2
  }
- const rise=z=>z%period>=800?-6*ease((z%period-836)/44)*ease((1140-z%period)/62):switchback(z)?(z%period<480?-2.4:3.1)*ease((Math.min(z%160,160-z%160)-40)/22):market(z)?3.65*ease((Math.min(z%160-20,156-z%160)-33)/25):0
+ const rise=z=>lanternBlock(z)?(4+(lanternSeed(z)%3)*.65)*ease((Math.min(z%160,160-z%160)-40)/26):z%period>=800?-6*ease((z%period-836)/44)*ease((1140-z%period)/62):switchback(z)?(z%period<480?-2.4:3.1)*ease((Math.min(z%160,160-z%160)-40)/22):market(z)?3.65*ease((Math.min(z%160-20,156-z%160)-33)/25):0
  const height=(z,branch)=>road(z)+(branch?rise(z):0)
  const pavement=z=>{
   const gap=fork(z),shop=market(z),roofZone=expansionAt(z,true)?.id==='roof',branch=roofZone?5.1:z%period>=840&&z%period<960?5.1+3.8*ease((z%period-840)/14)*ease((960-z%period)/6):switchback(z)?3.6:shop?3.25:5.1
@@ -201,7 +206,7 @@ export function makeRoute(seed){
    world:s=>({...projectRoad(s,center(s)+(branch?fork(s):0)),y:height(s,branch)}),
    width:branch?pavement(base+80).branch:4.8})
   const links=[link('main',false)]
-  if(shop||fork(base+80)>0)links.push(link(sea?'marine':switchback(z)?(z%period<480?'inside':'panorama'):shop?'market':'lake',true))
+  if(shop||fork(base+80)>0)links.push(link(lanternBlock(z)?'lantern':sea?'marine':switchback(z)?(z%period<480?'inside':'panorama'):shop?'market':'lake',true))
   return {from,to,links}
  }
  const stairs=z=>{
@@ -250,6 +255,10 @@ export function makeRoute(seed){
   return 1.12*((u-587)/12)**2*ease((1.35-Math.abs(x-1.45))/.72)
  }
  function street(z){
+  if(lanternBlock(z)){
+   const side=lanternSeed(z)&1?1:-1
+   return [0,1].map(i=>({z:z-z%160+56+i*22,len:19,x:side*(1.85+i*.27),name:i?'星灯续杆':'星灯长杆',type:'rail',h:.78,stair:true,base:640}))
+  }
   const u=z%period
   if(u>=800)return [[866,19,-1.55,'站台扶手'],[984,26,-1.55,'蓝潮滑杆'],[1016,28,-1.55,'深海接杆'],[1050,44,2.8,'穹顶高杆']].map(([s,len,x,name])=>({z:z-u+s,len,x,name,type:'rail',h:.78+park(s,x),stair:true,base:540}))
   if(u>=590&&u<630)return [{z:z-u+605,len:16,x:1.45,name:'出弯滑杆',type:'rail',h:.78,stair:true,base:680}]
@@ -423,8 +432,8 @@ export function crisisPlan(route,block,difficulty='standard',gates=makeObstacles
  const id=normalizeDifficulty(difficulty),seed=mixSeed(route.seed,block+8713)
  if(block===0||seed%({relaxed:5,standard:3,extreme:2}[id])!==0)return null
  const region=expansionAt(gates[0].z,false)?.id
- const kind=region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':block>=16&&seed%4===0?'festival':block>=16&&seed%4===1?'detour':'street'
- const spec={work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism'],festival:['商街节庆疏导','score'],detour:['临时道路绕行','magnet']}[kind]
+ const kind=lanternBlock(gates[0].z)?'parade':region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':block>=16&&seed%4===0?'festival':block>=16&&seed%4===1?'detour':'street'
+ const spec={parade:['灯会临时分流','wind'],work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism'],festival:['商街节庆疏导','score'],detour:['临时道路绕行','magnet']}[kind]
  const first=gates[0].z,last=gates.at(-1).z
  return {id:block,kind,name:spec[0],reward:spec[1],first,last,count:gates.length,duration:Math.ceil((last-first+52)/difficultyProfiles[id].speed)+({relaxed:6,standard:4,extreme:2}[id])}
 }
@@ -1421,7 +1430,7 @@ export class Ride{
    const chooseLeft=this.coast&&worldX<Math.min(4.64,surface.gap*.5-.18)&&this.x<-.35&&dir<0
    if(chooseRight||chooseLeft){
     this.coast=chooseRight;this.x=worldX-(chooseRight?surface.gap:0)
-    this.say(chooseRight&&station>=800?'海底都市':chooseRight?(surface.bend?(this.z%period<480?'内环近道':'潮汐滑板公园'):surface.shop?'潮见横丁':'湖上支线'):'回到主路','LINE',.75)
+    this.say(chooseRight&&lanternBlock(this.z)?'星灯高街':chooseRight&&station>=800?'海底都市':chooseRight?(surface.bend?(this.z%period<480?'内环近道':'潮汐滑板公园'):surface.shop?'潮见横丁':'湖上支线'):'回到主路','LINE',.75)
    }
   }
   this.trafficStep(dt)
@@ -1533,7 +1542,11 @@ export class Ride{
    if(this.x>2.55-avoid)this.x=2.55-avoid
   }
   const fixture=this.coast&&this.route.port(this.z,this.x)
-  const supported=fixture&&this.y>=fixture.h-(this.air?.012:.13)
+  // A rising deck can meet the wheels between two physics steps.
+  const rampCatch=fixture?.name==='装卸斜坡'&&this.air&&this.y>=
+   (this.route.port(old,previousX)?.h??Infinity)-.012&&this.y<=fixture.h
+  if(rampCatch)this.vy=Math.min(0,this.vy)
+  const supported=fixture&&(rampCatch||this.y>=fixture.h-(this.air?.012:.13))
   if(fixture&&!supported&&!this.grind&&this.x>1.18&&this.x<3.92){
    this.x=this.x<2.55||stationZ>=1198?1.16:3.94;this.turn=this.vx=0
   }

@@ -112,6 +112,6 @@ test('rendered surfaces coincide with both lines through each reversal',()=>{
     count++
    }
   }
-  assert.equal(count,400)
+  assert.equal(count,480) // 80 additional samples on the lantern deck
  }finally{globalThis.document=previous}
 })

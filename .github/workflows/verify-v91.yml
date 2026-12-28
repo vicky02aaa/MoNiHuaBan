@@ -1,0 +1,68 @@
+name: Validate and publish skate v9.1
+on:
+  push:
+    branches: [release/v9.1]
+    paths: ['.github/workflows/verify-v91.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: skate-v91-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/release/v9.1' && github.repository == 'vicky02aaa/MoNiHuaBan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build and full regression
+        run: |
+          node build.mjs
+          node --experimental-test-isolation=none --test tests/*.mjs
+      - name: Real Chromium map and harbor acceptance
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg
+          fc-match 'sans-serif:lang=zh-cn' | grep -i noto
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+          mkdir qa evidence
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs'
+          const s=fs.readFileSync('dist/疾光.html','utf8'),needle='else requestAnimationFrame(loop)'
+          if(!s.includes(needle))throw Error('Missing game loop')
+          fs.writeFileSync('qa/index.html',s.replace(needle,`else {
+            window.qaRead=()=>({z:game.z,x:game.x,y:game.y,rail:game.grind?.name,action:game.action?.type,falls:game.falls})
+            window.qaFrame=()=>{for(let n=0;n<6;n++)game.step(1/120);paint(game.time);return window.qaRead()}
+          }`))
+          NODE
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory qa >/tmp/skate-http.log 2>&1 &
+          node tests/browser/browser91.mjs
+      - name: Check gameplay frames
+        if: always()
+        run: |
+          for name in harbor lantern; do
+            if [ ! -f "$name/000.png" ]; then continue; fi
+            ffmpeg -v error -framerate 20 -i "$name/%03d.png" -vf "select='not(mod(n,4))',scale=240:135,tile=4x6" -frames:v 1 -q:v 4 -y sheet.jpg
+            echo "SHEET $name"
+            base64 -w 800 sheet.jpg
+            echo ENDSHEET
+          done
+          for name in home maps harbor lantern; do
+            if [ ! -f "evidence/$name.png" ]; then continue; fi
+            ffmpeg -v error -i "evidence/$name.png" -vf scale=720:405 -q:v 3 -y shot.jpg
+            echo "SHOT $name"
+            base64 -w 800 shot.jpg
+            echo ENDSHOT
+          done
+          ffmpeg -v error -framerate 20 -i lantern/%03d.png -framerate 20 -i harbor/%03d.png -filter_complex "[0:v][1:v]concat=n=2:v=1:a=0[v]" -map "[v]" -c:v libvpx-vp9 -b:v 4M -speed 4 evidence/v9.1-actual-play.webm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence-v9.1
+          path: evidence/
+          if-no-files-found: error

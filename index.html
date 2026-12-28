@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 9.0</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾光 · 无限逃亡 9.1</title>
 <style>
 *{margin:0}body{background:#71d0fa;color:white;font:700 18px system-ui;overflow:hidden}canvas{width:100%;height:100%;position:fixed;inset:0}#loading{position:absolute;top:45%;width:100%;text-align:center;white-space:pre-line;text-shadow:0 2px 5px #2863a7}
 #game-menu[hidden]{display:none}
@@ -22,6 +22,9 @@
 .difficulty-card strong{font-size:28px}.difficulty-card .difficulty-level{font-size:12px;letter-spacing:.1em;color:#b6f9dc}.difficulty-card p{font-size:14px;line-height:1.75;color:#d5e3ee;font-weight:500}.difficulty-card em{margin-top:auto;color:#9ef8e2;font-size:13px;font-style:normal}
 @media(max-width:720px){#game-menu .difficulty-card{min-height:0;padding:16px}.difficulty-card strong{font-size:22px}}
 .career-stats,.skin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 24px}.career-stats>div,.career-missions>div{background:#16384c;border:1px solid #6199ad55;border-radius:12px;padding:16px}.career-stats strong,.career-stats small,.skin-grid strong,.skin-grid small{display:block}.career-stats strong{font-size:24px;color:#a4fbe3}.career-stats small,.skin-grid small{font-size:12px;color:#c3dce4;margin-top:5px}.career-missions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}.career-missions span{display:block;color:#acdfe0;font-size:13px;margin-top:5px}.career-missions progress{width:100%;height:9px;accent-color:#85f6dd;margin-top:8px}.menu-content h2{font-size:17px;margin:12px 0}.skin-grid button{padding:12px!important;text-align:left!important}.skin-grid i{display:block;height:16px;border-radius:20px;margin-bottom:9px;transform:skewX(-14deg)}.skin-grid button:disabled{cursor:not-allowed;opacity:.52}.skin-grid button.selected{border-color:#78e8d4!important}.achievement-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}.achievement-list>div{background:#153246;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;font-size:13px}.achievement-list strong{color:#8ee6d5}@media(max-width:720px){.career-stats,.skin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.career-missions,.achievement-list{grid-template-columns:1fr}}
+#game-menu [data-menu="maps"]{background:#126761;border-color:#78ead4;margin-right:auto}
+#game-menu .map-list [data-menu="route:lantern"]{background:linear-gradient(120deg,#923e58,#382742);border-color:#ff99a4}
+@media(min-width:840px){.map-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <canvas id="sea"></canvas><canvas id="hud"></canvas><div id="game-menu" role="dialog" aria-modal="true" hidden><section class="menu-content"></section></div><div id="loading">潮见坂　·　正在准备赛道</div>
 <script type="module" src="src/main.js"></script></html>

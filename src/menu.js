@@ -15,11 +15,12 @@ export const practiceRoutes=[
  ['roof','天台捷径','2032 m','跨越屋顶连桥，接雨棚后回到街道。'],
  ['crisis','动态危机','660 m','限时连续上跳、下蹲和侧闪，赢取稀有道具。'],
  ['motion','极限动势','258 m','高速贴墙接滑、蹬墙反跳与落地恢复。'],
- ['line','极限连线','258 m','交替完成贴墙、空中特技和地面平衡，保持连线。']
+ ['line','极限连线','258 m','交替完成贴墙、空中特技和地面平衡，保持连线。'],
+ ['lantern','星灯高街','200 m','穿过灯廊，沿薄荷色滑杆连续接滑。']
 ]
 export function newPractice(id){
  const escape=['train','extreme','matrix','lift','construction','maintenance','crisis'].includes(id),g=new Ride(3101,escape?'escape':'free')
- const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},motion:{z:258,v:24,x:-3.65,coast:false},line:{z:258,v:24,x:-3.65,coast:false},crisis:{z:660,v:18,x:0,coast:false},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
+ const start={lantern:{z:200,v:17,x:1.85,coast:true},train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},motion:{z:258,v:24,x:-3.65,coast:false},line:{z:258,v:24,x:-3.65,coast:false},crisis:{z:660,v:18,x:0,coast:false},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
  if(!start)throw Error('Unknown practice route')
  Object.assign(g,start,{distance:start.z,manualLine:true})
  g.y=g.roof=g.coast?Math.max(g.route.park(g.z,g.x),g.route.roof(g.z,g.x)):0
@@ -33,18 +34,24 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
  let panel=null,returnPanel='home',waiting=null,message=''
  const content=root.querySelector('.menu-content')
  const button=(id,title,extra='')=>'<button type="button" data-menu="'+id+'" '+extra+'>'+title+'</button>'
- const footer=()=>'<div class="menu-footer">'+(career?button('career','生涯与涂装 · Lv.'+career.level):'')+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
+ const footer=()=>'<div class="menu-footer">'+button('maps','地图直达')+(career?button('career','生涯与涂装 · Lv.'+career.level):'')+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
  function render(){
   root.hidden=!panel
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>9.0</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+   content.innerHTML='<header class="menu-heading"><h1>疾光<span>9.1</span></h1><p>千变街区 · 首轮 166 米向右，进入星灯高街</p></header><div class="mode-grid">'+
     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
   }else if(panel==='difficulty'){
    content.innerHTML='<header class="menu-heading"><h1>选择逃亡难度</h1><p>两次连续失误才会被抓；每档成绩独立统计。技能与自由操控不变。</p></header><div class="mode-grid difficulty-grid">'+Object.entries(difficultyProfiles).map(([id,p],i)=>'<button class="difficulty-card '+id+'" data-menu="difficulty:'+id+'"><span class="difficulty-level">'+['轻松','均衡','挑战'][i]+'</span><strong>'+p.name+'</strong><span>'+p.description+'</span><p>'+p.rules+'</p><em>开始滑行 →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
+  }else if(panel==='maps'){
+   const maps=['lantern','mountain','construction','roof','maintenance','harbor','park','train']
+   content.innerHTML='<header class="menu-heading"><h1>地图直达</h1><p>选择起点进入练习，不影响生涯。自由滑行每 1280 米一轮，云岭等区域从第二轮开始出现。</p></header><div class="practice-list map-list">'+maps.map(id=>{
+    const [,name,distance,desc]=practiceRoutes.find(r=>r[0]===id)
+    return '<button data-menu="route:'+id+'"><span><strong>'+name+'</strong><small>'+desc+'</small></span><em>'+distance+' →</em></button>'
+   }).join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='practice'){
    content.innerHTML='<header class="menu-heading"><h1>专项练习</h1><p>练习成绩不计入正式模式纪录</p></header><div class="practice-list">'+practiceRoutes.map(([id,name,distance,desc])=>'<button data-menu="route:'+id+'"><span><strong>'+name+'</strong><small>'+desc+'</small></span><em>'+distance+' →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='career'&&career){
@@ -76,7 +83,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
  })
  return {
   show,close,get opened(){return panel!==null},
-  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
+  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='maps'||panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
   capture(code,e){
    if(waiting===null)return false
    // A button click may select the action, but the next physical key/mouse input is captured.

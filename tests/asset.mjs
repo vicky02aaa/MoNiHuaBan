@@ -23,6 +23,6 @@ test('GLB actor contains bound jacket, limbs, board, head and four wheels',async
  for(let i=0;i<w.count;i++)assert(Math.abs(w.getX(i)+w.getY(i)-1)<1e-5)}
  })
  assert(joints===18&&weighted===5)
- const html=readFileSync('dist/疾速滑行.html','utf8')
+ const html=readFileSync('dist/疾光.html','utf8')
  assert(html.includes(bytes.toString('base64')))
 })
