@@ -129,3 +129,5 @@ jobs:
 # Verify corrected pursuer respawn against all regressions.
 
 # Browser keyboard timing is frozen only for evidence checkpoints.
+
+# Verify using the first HUD distance, not the obstacle cue.
