@@ -27,7 +27,7 @@ export function expansionAt(z,coast=false){
   +(expansionAt(z)?.id==='mountain'?1.8*Math.sin(Math.PI*(z%period-160)/320)**2:0)"""),
 ("if(n<8)return {spots:spots.filter(s=>s.z>=start&&s.z<end),cars:cars.filter(c=>c.z>=start&&c.z<end),area,label}","""if(n<8)return {spots:spots.filter(s=>s.z>=start&&s.z<end),cars:cars.filter(c=>c.z>=start&&c.z<end),area,label}
   const zone=expansionAt(start+2)
-  if(zone?.id==='mountain'&&n%16===2)return {spots:[{z:start+24,x:-3.45,name:'山脊长杆',type:'rail',key:'g',base:1100,len:28}],cars:[{z:start+65,x:3.6}],area,label:zone.name}
+  if(zone?.id==='mountain'&&n%16===2)return {spots:[{z:start+24,x:-3.45,name:'山脊长杆',type:'rail',key:'g',base:1100,len:28,h:.69}],cars:[{z:start+65,x:3.6}],area,label:zone.name}
   if(zone?.id==='construction'){
    const second=n%16===9
    return {spots:[{z:start+(second?52:18),x:-3.45,name:second?'钢架滑杆':'施工滑台',type:second?'rail':'ledge',key:'g',base:850,len:second?16:18}],cars:[{z:start+74,x:3.65}],area,label:zone.name}
@@ -91,6 +91,8 @@ patch('src/world.js',[
   }
  }
  function* buildBlock(route,n){"""),
+("path(s.x,.4,z,.14,.79,.15,ink)","path(s.x,(s.h??.81)*.5,z,.14,(s.h??.81)-.02,.15,ink)"),
+("path(s.x,.75,z,s.type==='rail'?.17:.92,.12,1.03,0xffac25)","path(s.x,(s.h??.81)-.06,z,s.type==='rail'?.17:.92,.12,1.03,0xffac25)"),
 ("const pavement=route.pavement(z)\n   path(0,-.046,z,2*pavement.main","const pavement=route.pavement(z)\n   expansionDetails(route,z)\n   path(0,-.046,z,2*pavement.main"),
 ("const walk=id==='walk',awning=id==='awning',terrace=id==='terrace'","const roofLink=id==='roofLink',walk=id==='walk',awning=id==='awning',terrace=id==='terrace'"),
 ("const color=awning?pink:walk||terrace?mint:orange","const color=roofLink?0xff87cc:awning?pink:walk||terrace?mint:orange"),
