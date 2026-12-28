@@ -5,19 +5,19 @@ import {createBindings,controlDefaults,controlPresets,createInputRouter} from '.
 const tap=(g,k)=>{g.press(k);g.release(k)}
 const step=(g,check,n=700)=>{for(let i=0;i<n;i++){if(check())return true;g.step(1/120)}return false}
 function start(z,x,coast=false,v=15){const g=Object.assign(new Ride(3101),{z,distance:z,x,v,coast,manualLine:true});g.stream();g.idx=g.spots.findIndex(s=>s.z>z);g.press('w');return g}
-test('physical F attaches, G is dash, right mouse does not attach',()=>{
- const b=createBindings();assert.equal(b.resolve('KeyF','free'),'g');assert.equal(b.resolve('KeyG','free'),'f');assert.equal(b.resolve('Mouse2','free'),'k')
+test('physical F attaches, 1 is dash, right mouse does not attach',()=>{
+ const b=createBindings();assert.equal(b.resolve('KeyF','free'),'g');assert.equal(b.resolve('Digit1','free'),'f');assert.equal(b.resolve('Mouse2','free'),'k')
  const g=start(165,2.45);tap(g,'k');assert(!g.grind&&g.slide)
  tap(g,'g');assert.equal(g.grind?.type,'rail')
 })
 test('v8.1 settings migrate without losing custom keys, including F and G conflicts',()=>{
- const old={...controlDefaults,f:'KeyF',w:'KeyT',j:'Mouse1'};delete old.g
+ const old={...controlDefaults,f:'KeyF',r:'KeyR',w:'KeyT',j:'Mouse1'};delete old.g
  const store=new Map([['shiomi.controls.v1',JSON.stringify(old)]])
  const storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}
- let b=createBindings(storage);assert.equal(b.resolve('KeyT','free'),'w');assert.equal(b.resolve('Mouse1','free'),'j');assert.equal(b.resolve('KeyF','free'),'g');assert.equal(b.resolve('KeyG','free'),'f')
+ let b=createBindings(storage);assert.equal(b.resolve('KeyT','free'),'w');assert.equal(b.resolve('Mouse1','free'),'j');assert.equal(b.resolve('KeyF','free'),'g');assert.equal(b.resolve('Digit1','free'),'f')
  b.setAssist('enhanced');assert.equal(createBindings(storage).assist,'enhanced')
- old.w='KeyG';store.set('shiomi.controls.v1',JSON.stringify(old))
- b=createBindings(storage);assert.equal(b.resolve('KeyG','free'),'w');assert.equal(b.values.f,'KeyF');assert.notEqual(b.values.g,'KeyF');assert.equal(new Set(Object.values(b.values)).size,16)
+ old.w='Digit1';store.set('shiomi.controls.v1',JSON.stringify(old))
+ b=createBindings(storage);assert.equal(b.resolve('Digit1','free'),'w');assert.equal(b.values.f,'KeyF');assert.notEqual(b.values.g,'KeyF');assert.equal(new Set(Object.values(b.values)).size,16)
 })
 test('early held F catches descending rail with bounded correction and no speed jump',()=>{
  const g=start(153,1.58);tap(g,' ');g.press('g')
@@ -60,7 +60,7 @@ test('hold F across adjacent broken rails and steer into next contact without a 
 test('ESDF preset keeps actions distinct, persists independently and resets only its own keys',()=>{
  const map=new Map(),store={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)}
  const b=createBindings(store);b.assign('w','KeyT');b.setPreset('two')
- for(const [key,action] of [['KeyE','w'],['KeyS','a'],['KeyD','s'],['KeyF','d'],['KeyV','c'],['KeyR','g'],['KeyW','e'],['Digit1','f'],['Digit2','r']])assert.equal(b.resolve(key,'free'),action)
+ for(const [key,action] of [['KeyE','w'],['KeyS','a'],['KeyD','s'],['KeyF','d'],['KeyV','c'],['KeyG','g'],['KeyW','q'],['KeyR','e'],['Digit1','f'],['Digit2','r']])assert.equal(b.resolve(key,'free'),action)
  assert.equal(new Set(Object.values(b.values)).size,Object.keys(controlDefaults).length)
  b.assign('w','KeyY');b.setPreset('one');assert.equal(b.values.w,'KeyT')
  b.setPreset('two');assert.equal(b.values.w,'KeyY')

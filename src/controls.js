@@ -2,10 +2,10 @@ export const controlActions=[
  ['w','滑行 / 加速','KeyW'],['s','刹车','KeyS'],['a','向左转向','KeyA'],['d','向右转向','KeyD'],
  ['shift','蹬地加速','Shift'],['c','下蹲 / 压坡蓄力','KeyC'],[' ','跳跃 / 收板','Space'],
  ['j','翻板 / 后轮平衡','Mouse0'],['k','漂移 / 抓板','Mouse2'],['g','特技接滑（滑杆 / 贴墙）','KeyF'],['q','水平转板','KeyQ'],['e','转板翻 / 前轮平衡','KeyE'],
- ['f','琉光冲刺','KeyG'],['r','潮晶护盾','KeyR'],['backspace','重新挑战','Backspace'],['m','玩法选择','KeyM']
+ ['f','琉光冲刺','Digit1'],['r','潮晶护盾','Digit2'],['backspace','重新挑战','Backspace'],['m','玩法选择','KeyM']
 ]
 export const controlDefaults=Object.freeze(Object.fromEntries(controlActions.map(([a,,code])=>[a,code])))
-export const controlPresets=Object.freeze({one:controlDefaults,two:Object.freeze({...controlDefaults,w:'KeyE',a:'KeyS',s:'KeyD',d:'KeyF',c:'KeyV',g:'KeyR',e:'KeyW',f:'Digit1',r:'Digit2'})})
+export const controlPresets=Object.freeze({one:controlDefaults,two:Object.freeze({...controlDefaults,w:'KeyE',a:'KeyS',s:'KeyD',d:'KeyF',c:'KeyV',g:'KeyG',q:'KeyW',e:'KeyR'})})
 const presetStore='shiomi.controls.preset',controlStore='shiomi.controls.v2',legacyStore='shiomi.controls.v1',assistStore='shiomi.snapAssist.v1'
 const reservedKeys=new Set(['Escape','Tab','Meta','Control','Alt','CapsLock','Pause','PrintScreen','ScrollLock','ContextMenu','Unidentified'])
 const validControl=code=>typeof code==='string'&&!reservedKeys.has(code)&&/^(Key[A-Z]|Digit[0-9]|Arrow(Left|Right|Up|Down)|Space|Shift|Backspace|Enter|Delete|Home|End|PageUp|PageDown|Insert|Numpad[0-9]|Numpad(Add|Subtract|Multiply|Divide|Decimal|Enter)|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Backquote|Mouse[0-4])$/.test(code)
@@ -27,7 +27,8 @@ export function createBindings(storage){
   const old=controlActions.filter(([a])=>a!=='g'),codes=old.map(([a])=>legacy[a])
   if(codes.every(validControl)&&new Set(codes).size===codes.length){
    bindings=Object.fromEntries(old.map(([a])=>[a,legacy[a]]))
-   if(bindings.f==='KeyF'&&!Object.values(bindings).includes('KeyG'))bindings.f='KeyG'
+   if(bindings.f==='KeyF'&&!Object.values(bindings).includes('Digit1'))bindings.f='Digit1'
+   if(bindings.r==='KeyR'&&!Object.values(bindings).includes('Digit2'))bindings.r='Digit2'
    bindings.g=['KeyF','KeyG','KeyH',...Array.from('TUVXYZBILNOP',k=>'Key'+k),'Mouse3','Mouse4'].find(code=>!Object.values(bindings).includes(code))
   }
  }
