@@ -85,7 +85,7 @@ jobs:
           mkdir -p docs media/v8.5
           git show origin/main:README.md > docs/v8.4-readme.md
           cp "$RUNNER_TEMP/screenshots/"*.png media/v8.5/
-          git add README.md docs/v8.2-readme.md media/v8.5
+          git add README.md docs/v8.4-readme.md media/v8.5
           git commit -m 'Merge v8.5 and verified browser screenshots'
           git push --atomic origin refs/heads/v85:refs/heads/v85 HEAD:refs/heads/main
           test "$(git ls-remote origin refs/heads/v85 | cut -f1)" = "$(cat "$RUNNER_TEMP/version-sha")"
@@ -94,7 +94,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/downloads"
           mkdir -p "$out"
-          git archive --format=zip --prefix=MoNiHuaBan-8.3/ -o "$out/source-v8.5.zip" v85
+          git archive --format=zip --prefix=MoNiHuaBan-8.5/ -o "$out/source-v8.5.zip" v85
           cp 'dist/疾速滑行.html' "$out/skate-v8.5.html"
           cp 'dist/疾速滑行-v8.5-双线列车练习.html' "$out/train-v8.5.html"
           cp 'dist/疾速滑行-v8.5-极限捷径练习.html' "$out/extreme-v8.5.html"
@@ -150,3 +150,5 @@ jobs:
 # Browser keyboard timing is frozen only for evidence checkpoints.
 
 # Verify using the first HUD distance, not the obstacle cue.
+
+# Correct browser jump timing and release archive paths.
