@@ -1,0 +1,91 @@
+name: Inspect night runs
+on:
+  push:
+    branches: [docs/night-clips-v90]
+    paths: ['.github/workflows/inspect-night.yml']
+permissions:
+  contents: write
+jobs:
+  film:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg
+          fc-match 'sans-serif:lang=zh-cn' | grep -i noto
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+          node build.mjs
+          mkdir qa media/afterdark
+          cp dist/疾速滑行-v9.0-海底直达.html qa/trail.html
+          cp dist/疾速滑行-v9.0-海底逃亡练习.html qa/boost.html
+          sed 's/z:798,distance:798,v:19,x:3,manualLine:true/z:805,distance:805,v:19,x:0,manualLine:true/' qa/trail.html >qa/neon.html
+          sed 's/z:798,distance:798,v:19,x:3,manualLine:true/z:1190,distance:1190,v:19,x:0,manualLine:true/' qa/trail.html >qa/city.html
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory qa >/tmp/http.log 2>&1 &
+          cat > night.mjs <<'NODE'
+          import {chromium} from 'playwright'
+          import assert from 'node:assert/strict'
+          import fs from 'node:fs'
+          const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--no-sandbox']})
+          try{
+            for(const name of ['neon','trail','boost','city']){
+              const p=await b.newPage({locale:'zh-CN',viewport:{width:960,height:540}})
+              const errors=[]
+              p.on('pageerror',e=>errors.push(e.message))
+              await p.addInitScript(()=>{
+                window.renderTest={w:960,h:540,start({game:g,paint,hud}){
+                  hud.style.visibility='hidden'
+                  g.press('w');g.press('shift')
+                  window.nextFrame=()=>{
+                    for(let j=0;j<8;j++)g.step(1/120)
+                    paint(g.time)
+                    return [g.z,g.v,g.roadBoost.left,g.falls,g.route.light(g.z).night,g.coast]
+                  }
+                }}
+              })
+              await p.goto('http://127.0.0.1:8765/'+name+'.html')
+              await p.waitForFunction(()=>!!window.nextFrame,null,{timeout:90000})
+              assert.equal(await p.evaluate(()=>{
+                const c=document.createElement('canvas'),x=c.getContext('2d')
+                x.font='36px "Microsoft YaHei",sans-serif'
+                return new Set(Array.from('疾光夜景商街海港').map(ch=>{x.clearRect(0,0,300,150);x.fillText(ch,5,54);return c.toDataURL()})).size
+              }),8)
+              fs.mkdirSync(name)
+              const states=[]
+              for(let i=0;i<40;i++){
+                const s=await p.evaluate(()=>window.nextFrame())
+                if(i<4)continue
+                states.push(s)
+                await p.screenshot({path:name+'/'+String(i-4).padStart(3,'0')+'.png'})
+              }
+              console.log('STATS',name,JSON.stringify([states[0],states[12],states[24],states.at(-1)]))
+              assert.deepEqual(errors,[])
+              assert(states.every(s=>!s[3]&&s[4]>.95))
+              if(name==='boost')assert(states.some(s=>s[2]>0&&s[1]>26))
+              await p.close()
+            }
+          }finally{await b.close()}
+          NODE
+          node night.mjs
+      - run: |
+          for name in neon trail boost city; do
+            out=media/afterdark/$name.gif
+            ffmpeg -v error -framerate 15 -i "$name/%03d.png" -filter_complex "scale=608:342:flags=lanczos,split[a][b];[a]palettegen=max_colors=224[p];[b][p]paletteuse=dither=bayer:bayer_scale=3" -loop 0 -y "$out"
+            test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$out")" -eq 36
+            ffmpeg -v error -i "$out" -vf 'scale=192:108,tile=6x6' -frames:v 1 -q:v 5 -y sheet.jpg
+            echo "SHEET $name"
+            base64 -w 800 sheet.jpg
+            echo ENDSHEET
+            ffmpeg -v error -i "$out" -vf 'select=eq(n\,18)' -frames:v 1 -q:v 2 -y frame.jpg
+            echo "FRAME $name"
+            base64 -w 800 frame.jpg
+            echo ENDFRAME
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add media/afterdark
+          git commit -m 'Capture night runs with Noto CJK and no overlays'
+          git push origin HEAD:docs/night-clips-v90
