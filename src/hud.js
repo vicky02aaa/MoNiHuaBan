@@ -1,5 +1,6 @@
 import {clamp,pickupSpecs,challengeSpecs} from './ride.js'
-export function overlay(canvas){
+export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Esc',backspace:'Backspace'}[k]||k.toUpperCase())){
+ const key=k=>label(k).replace('鼠标','')
  const c=canvas.getContext('2d'),ink='#242541',light='#fffdf5',gold='#ffdd8e',mint='#a5f6e4',red='#f06c87'
  function text(str,x,y,s,col=light,align='left',italic=false,shadow=false){
   c.save();c.fillStyle=col;c.textAlign=align;c.textBaseline='middle'
@@ -17,7 +18,7 @@ export function overlay(canvas){
  }
  return function(g,t,best){
   const W=canvas.width,H=canvas.height
-  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H)
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);if(g.menuOpen)return
   const scale=Math.min(W/1060,H/720),w=W/scale,h=H/scale,mid=w*.5
   c.scale(scale,scale)
   const sun=c.createRadialGradient(w*.78,h*.09,0,w*.78,h*.09,w*.55)
@@ -38,7 +39,7 @@ export function overlay(canvas){
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.0',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.1',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -57,11 +58,11 @@ export function overlay(canvas){
   text(distance,w-47,110,20,light,'right',true)
   if((g.pump||g.charge)&&!(g.duck>.1&&g.nextObstacle?.(18)?.kind==='duck')){
    bar(w-208,143,170,29,ink,6)
-   text(g.pump?'压坡加速':g.charge>=1?'蓄满   ·   空格起跳':'蓄力  '+Math.round(g.charge*100)+'%',w-123,158,15,g.pump?mint:gold,'center')
+   text(g.pump?'压坡加速':g.charge>=1?'蓄满   ·   '+key(' ')+' 起跳':'蓄力  '+Math.round(g.charge*100)+'%',w-123,158,15,g.pump?mint:gold,'center')
    bar(w-208,172,170*g.charge,4,gold,3)
   }else if(g.stroke){
    bar(w-208,143,170,29,ink,6)
-   text('SHIFT   蹬地  × '+g.strokes,w-120,158,15,g.impulse>.1?gold:mint,'center')
+   text(key('shift')+'   蹬地  × '+g.strokes,w-120,158,15,g.impulse>.1?gold:mint,'center')
    bar(w-208,172,170*g.stroke,4,gold,3)
   }
   const p=g.pursuit
@@ -73,7 +74,7 @@ export function overlay(canvas){
    if(!p.respite&&!p.caught)bar(bx,by+55,226*clamp(1-gap/32,0,1),4,gap<5?red:gold,2)
    if(g.extreme?.chain>0&&g.extreme.chain<3&&g.coast&&g.z%1280>=984&&g.z%1280<1036)text('检修捷径 '+g.extreme.chain+'/3',mid,by+88,14,gold,'center',true,true)
    if(g.avoided||g.obstacleHits)text('闪避 '+g.avoided+'    碰撞 '+g.obstacleHits,mid,by+70,14,light,'center',false,true)
-   if(p.time<1.6&&!p.caught&&g.ttl<=0)text('追捕开始 · W 滑行 / ↑ 跳 / ↓ 蹲',mid,h*.24,20,gold,'center',true,true)
+   if(p.time<1.6&&!p.caught&&g.ttl<=0)text('追捕开始 · '+key('w')+' 滑行 / '+key(' ')+' 跳 / '+key('c')+' 蹲',mid,h*.24,20,gold,'center',true,true)
   }
   if(g.started&&!g.paused&&!p?.caught&&g.mode==='escape'){
    const b=g.roadBoost
@@ -95,8 +96,8 @@ export function overlay(canvas){
    bar(bx+11,by+24,211,6,'#34445d',2);bar(bx+11,by+24,211*s.energy/100,6,'#7ce7e2',2)
    const state=(kind,cost)=>s.active===kind?s.left.toFixed(1)+'s':s.cooldown[kind]>.01?Math.ceil(s.cooldown[kind])+'s':s.active?'等待':s.energy>=cost?'就绪':cost+' 能量'
    const active=(kind,cost)=>s.active===kind?gold:s.energy>=cost&&!s.active&&s.cooldown[kind]<.01?mint:'#aab5ca'
-   text('F  冲刺',bx+12,by+45,14,active('dash',50));text(state('dash',50),bx+109,by+45,13,active('dash',50),'right')
-   text('R  护盾',bx+12,by+64,14,active('shield',40));text(state('shield',40),bx+109,by+64,13,active('shield',40),'right')
+   text(key('f')+'  冲刺',bx+12,by+45,14,active('dash',50));text(state('dash',50),bx+109,by+45,13,active('dash',50),'right')
+   text(key('r')+'  护盾',bx+12,by+64,14,active('shield',40));text(state('shield',40),bx+109,by+64,13,active('shield',40),'right')
    if(s.dodgeChain>1)text('闪避 ×'+s.dodgeChain,bx+220,by+57,13,gold,'right',true)
    const it=g.items,activeItems=Object.entries(it.buff).filter(([k,v])=>v>0)
    if(g.mode==='escape'){
@@ -114,8 +115,8 @@ export function overlay(canvas){
    bar(mid-215,h*.5-130,430,260,ink,12)
    text('被追上了',mid,h*.5-77,42,light,'center',true)
    text('坚持 '+Math.floor(p.time)+' 秒  ·  甩开 '+p.escapes+' 次  ·  '+distance,mid,h*.5-13,18,mint,'center')
-   text('BACKSPACE  再挑战',mid,h*.5+48,23,gold,'center',true)
-   text('M  自由滑行',mid,h*.5+93,18,light,'center')
+   text(key('backspace')+'  再挑战',mid,h*.5+48,23,gold,'center',true)
+   text(key('m')+'  玩法选择',mid,h*.5+93,18,light,'center')
   }else if(!g.started){
    const veil=c.createLinearGradient(0,h*.48,0,h)
    veil.addColorStop(0,'#231d4300');veil.addColorStop(1,'#221739bb')
@@ -124,29 +125,30 @@ export function overlay(canvas){
    text('S A K U R A    /    C O A S T',49,h-136,15,'#ffe3cb','left',false,true)
    let x=mid,y=h-138
    bar(x-144,y,288,55,ink,12);bar(x-144,y,9,55,mint,12)
-   chip('W',x-109,y+12,41);text('按住滑行出发',x-47,y+28,22)
+   chip(key('w'),x-109,y+12,41);text('按住滑行出发',x-47,y+28,22)
    text('››',x+103+Math.sin(t*5)*3,y+26,28,gold,'center',true)
    bar(x-453,h-61,906,42,'#242541e8',9)
-   text('Shift   蹬地加速      A / D   转向      S   刹车      C   压坡 / 蓄力    空格   跳跃      左键   翻板      右键   横滑 / 抓板      双键   转体',x,h-39,16,light,'center')
+   text(key('shift')+' 蹬地    '+key('a')+' / '+key('d')+' 转向    '+key('s')+' 刹车    '+key('c')+' 压坡    '+key(' ')+' 跳跃    '+key('j')+' 翻板    '+key('k')+' 漂移',x,h-39,16,light,'center')
   }else if(g.paused){
    bar(0,0,w,h,'#061b36a0')
    bar(mid-234,h*.5-162,468,324,ink,23);bar(mid-213,h*.5-162,462,7,mint,1)
    text('已暂停',mid,h*.5-95,40,light,'center',true)
-   text('ESC   继续滑行',mid,h*.5-24,25,gold,'center',true)
+   text(key('escape')+'   继续滑行',mid,h*.5-24,25,gold,'center',true)
    text('特技  '+fmt(g.hit)+'     最长连招  '+fmt(g.bestChain)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
-   bar(mid-123,h*.5+78,246,42,red,8);text('Backspace   重新挑战',mid,h*.5+99,18,light,'center')
+   bar(mid-123,h*.5+78,246,42,red,8);text(key('backspace')+'   重新挑战',mid,h*.5+99,18,light,'center')
   }else{
    const hazard=g.nextObstacle?.(36)
    if(hazard){
     const gap=Math.max(0,hazard.z-g.z),kind=hazard.kind,ready=gap<Math.max(7,g.v*.42)
-    const label=hazard.event==='pressure'?(kind==='jump'?'↑ / 空格   压力检修跨越':kind==='duck'?'↓ / C   检修低梁':'A / D   避让检修车'):hazard.event==='station'?'A / D   站台检修车':hazard.event==='work'?(kind==='jump'?'↑ / 空格   施工围挡':kind==='duck'?'↓ / C   施工低梁':'A / D   施工避让'):kind==='jump'?'↑ / 空格   跃过围挡':kind==='duck'?'↓ / C   下蹲穿越':hazard.variant==='tram'?'A / D   电车穿越':hazard.variant==='van'?'A / D   车辆封路':'A / D   侧向闪避'
+    const jp=key(' '),dk=key('c'),st=key('a')+' / '+key('d')
+    const label=hazard.event==='pressure'?(kind==='jump'?jp+'   压力检修跨越':kind==='duck'?dk+'   检修低梁':st+'   避让检修车'):hazard.event==='station'?st+'   站台检修车':hazard.event==='work'?(kind==='jump'?jp+'   施工围挡':kind==='duck'?dk+'   施工低梁':st+'   施工避让'):kind==='jump'?jp+'   跃过围挡':kind==='duck'?dk+'   下蹲穿越':hazard.variant==='tram'?st+'   电车穿越':hazard.variant==='van'?st+'   车辆封路':st+'   侧向闪避'
     bar(mid-160,h-112,320,36,'#182038e9',6);text(label,mid,h-94,19,ready?gold:mint,'center',true)
     bar(mid-160,h-73,320*clamp(1-gap/36,0,1),4,ready?gold:mint,3)
     text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)
    }
    const q=g.prompt()
    if(q&&!hazard){
-    let x=q.type==='wall'?Math.max(110,mid-365):mid+245,y=h*.43,k=q.key.split('').map(a=>a===' '?'空格':a==='j'?'左键':'右键').join(' + ')
+    let x=q.type==='wall'?Math.max(110,mid-365):mid+245,y=h*.43,k=q.key.split('').map(key).join(' + ')
     round(x,y,48,'#0d2547ec')
     c.strokeStyle='#ffffffaa';c.lineWidth=2;c.beginPath();c.arc(x,y,48,0,7);c.stroke()
     c.strokeStyle=q.delta<.3?gold:mint;c.lineWidth=5;c.beginPath();c.arc(x,y,48+q.delta*24,0,7);c.stroke()
@@ -161,7 +163,7 @@ export function overlay(canvas){
    }
    if(g.coast&&uSea>1146&&uSea<1172&&g.x>1&&!g.grind){
     bar(mid-110,h-65,220,34,ink,6)
-    text('右键   扶手接滑线',mid,h-48,16,mint,'center')
+    text(key('k')+'   扶手接滑线',mid,h-48,16,mint,'center')
    }
    if(g.balanceTime>.16){
     bar(mid-91,h-102,182,30,ink,6)
@@ -169,9 +171,9 @@ export function overlay(canvas){
    }
    if(g.z<45&&!hazard){
     bar(mid-198,h-65,396,34,'#242541d9',7)
-    text('左键 / E 后前轮平衡   ·   空中 Q / E 转板   ·   空格收板',mid,h-48,16,light,'center')
+    text(key('j')+' / '+key('e')+' 后前轮平衡   ·   空中 '+key('q')+' / '+key('e')+' 转板   ·   '+key(' ')+' 收板',mid,h-48,16,light,'center')
    }
-   text('M  切换模式     /     ESC   暂停     /     BACKSPACE   重来',w-30,h-28,13,light,'right',true,true)
+   text(key('m')+'  玩法选择     /     '+key('escape')+'   暂停     /     '+key('backspace')+'   重来',w-30,h-28,13,light,'right',true,true)
   }
  }
 }

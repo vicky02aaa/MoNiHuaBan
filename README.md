@@ -1,4 +1,79 @@
-# 疾速滑行 · 极限逃亡 v8.0
+<div align="center">
+
+# 疾速滑行 · 樱海来风
+
+**v8.1 · 自由操控**
+
+从樱花坡顶一路疾驰，在都市、列车、海底隧道和海港间自由选路。
+无限下坡 × 极限逃亡 × 街头特技 · 原创日漫风格 3D 滑板游戏
+
+[![在线试玩](https://img.shields.io/badge/在线试玩-立即开始-087C79?style=for-the-badge)](https://vicky02aaa.github.io/MoNiHuaBan/)
+[![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?style=for-the-badge&color=DD7059)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
+[![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
+
+[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.1) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+
+![v8.1 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.1/menu.png)
+
+</div>
+
+## 选择你的玩法
+
+| 极限逃亡 | 自由滑行 | 专项练习 |
+| --- | --- | --- |
+| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 五处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港。 |
+
+| 城市特技 | 海底线路 |
+| --- | --- |
+| ![城市滑板](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/wall.jpg) | ![海底隧道](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/tunnel.jpg) |
+
+[双线列车练习](https://vicky02aaa.github.io/MoNiHuaBan/train.html) · [海底捷径练习](https://vicky02aaa.github.io/MoNiHuaBan/extreme.html) · [海港练习](https://vicky02aaa.github.io/MoNiHuaBan/harbor.html)
+
+## 键位设置
+
+![v8.1 自定义键位](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.1/settings.png)
+
+开场选择 **自定义按键**，或滑行时按 **Esc** 打开暂停菜单。点击动作键位后按下新键或鼠标按钮；冲突会提示，不会覆盖其他动作。修改即时生效，并保存到当前浏览器；恢复默认会清除自定义映射。Esc 固定保留用于暂停和取消改键。浏览器系统保留键无法绑定。
+
+| 默认按键 | 动作 |
+| --- | --- |
+| W / S | 滑行 / 刹车 |
+| A / D | 左右转向、自由选路 |
+| Shift | 蹬地加速 |
+| C / 空格 | 下蹲压坡蓄力 / 跳跃、收板 |
+| 鼠标左键 / 右键 | 翻板、后轮平衡 / 漂移、抓板、滑杆 |
+| Q / E | 水平转板 / 转板翻、前轮平衡 |
+| F / R | 冲刺（50 能量） / 护盾（40 能量） |
+| M / Esc / Backspace | 玩法选择 / 暂停 / 重新挑战 |
+
+默认键位下，方向键支持辅助操控；明确绑定的方向键优先。快捷键与鼠标动作可在设置中使用同一逻辑映射。专项练习的成绩不会写入正式模式纪录。
+
+## 下载与开发
+
+从 [v8.1 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.1) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
+
+使用 Node.js 22：
+
+```bash
+node build.mjs
+node --experimental-test-isolation=none --test tests/*.mjs
+```
+
+构建结果位于 `dist/疾速滑行.html`。项目内置 Three.js 及模型、材质；[MIT 许可证](https://github.com/vicky02aaa/MoNiHuaBan/blob/main/LICENSE) · [Three.js 许可](Resources/LICENSE) · [反馈问题](https://github.com/vicky02aaa/MoNiHuaBan/issues)。
+
+## v8.1 自由操控
+
+- 加载后弹出三种模式选择，暂停菜单可继续、重开、改键或返回玩法选择。
+- 15 个动作支持键盘和鼠标映射，冲突、恢复默认、持久化、阻止菜单误操作及释放按键检测。
+- HUD 中跳跃、下蹲、方向、特技、技能和快捷键提示跟随当前配置。
+- 五个专项练习使用现有地图和独立起点，同局重开回到该起点，不污染正式成绩。
+- 保留 v8.0 所有物理、追捕及地图机制。
+
+---
+
+## 版本历史
+
+[完整 Releases](https://github.com/vicky02aaa/MoNiHuaBan/releases) · [旧版 71 秒演示](https://vicky02aaa.github.io/MoNiHuaBan/watch.html)
 
 用支持 WebGL 2 的桌面浏览器打开单文件游戏。逃亡模式立即出发，自由滑行按 W 出发，A/D 或左右方向键转向，S 刹车，Shift 点按蹬一次、按住连续蹬地。Esc 暂停，Backspace 重新挑战。实时演示使用固定种子和自动按键，左下角显示当前帧率。
 

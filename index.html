@@ -1,7 +1,22 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 8.0</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>疾速滑行 · 无限逃亡 8.1</title>
 <style>
 *{margin:0}body{background:#71d0fa;color:white;font:700 18px system-ui;overflow:hidden}canvas{width:100%;height:100%;position:fixed;inset:0}#loading{position:absolute;top:45%;width:100%;text-align:center;white-space:pre-line;text-shadow:0 2px 5px #2863a7}
+#game-menu[hidden]{display:none}
+#game-menu{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:clamp(16px,4vw,56px);background:linear-gradient(110deg,#081b2bec,#102d42bd 51%,#10162bcc);overflow:auto;box-sizing:border-box;color:#f7fbff;font-family:system-ui,"Microsoft YaHei",sans-serif}
+.menu-content{width:min(100%,1000px);box-sizing:border-box;padding:clamp(22px,4vw,44px);border:1px solid #95f7e331;background:#0c2234d9;box-shadow:0 28px 80px #0007;border-radius:20px;backdrop-filter:blur(12px);max-height:100%;overflow:auto}
+.menu-heading{margin-bottom:26px}.menu-heading h1{font-size:clamp(30px,5vw,56px);font-weight:950;letter-spacing:-.04em;line-height:1.13}.menu-heading h1 span{display:inline-block;margin-left:14px;font-size:17px;letter-spacing:0;color:#81f5d7;vertical-align:middle}.menu-heading p{color:#b8d4df;font-size:14px;margin-top:8px;font-weight:500}
+#game-menu button{color:inherit;border:1px solid #759cb54d;background:#17374c;border-radius:10px;cursor:pointer;font:700 15px system-ui,"Microsoft YaHei";text-align:center;padding:12px 20px;transition:background .15s,border .15s,transform .15s}
+#game-menu button:hover{background:#234d62;border-color:#9af6df;transform:translateY(-1px)}#game-menu button:focus-visible{outline:3px solid #9af6df;outline-offset:3px}
+.mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+#game-menu .mode-card{min-height:218px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;text-align:left;padding:20px;position:relative;overflow:hidden;gap:8px;background:linear-gradient(150deg,#20485b,#0c2031)}
+#game-menu .mode-card.chase{background:linear-gradient(145deg,#a43d62,#372845 53%,#142234)}#game-menu .mode-card.free{background:linear-gradient(145deg,#167d7b,#24445c 58%,#142234)}#game-menu .mode-card.training{background:linear-gradient(145deg,#966935,#3f3850 58%,#142234)}
+.mode-card .mode-icon{font-size:64px;line-height:1;color:#ffffffb0;margin:auto 0}.mode-card strong{font-size:24px}.mode-card span:not(.mode-icon){font-size:13px;color:#dce8ef}.mode-card em{font-style:normal;font-size:13px;margin-top:14px;color:#9ef8e2}
+.menu-footer{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;margin-top:20px}.pause-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;max-width:600px}.practice-list{display:grid;gap:9px}.practice-list button{display:flex;align-items:center;justify-content:space-between;text-align:left!important;gap:12px}.practice-list strong,.practice-list small{display:block}.practice-list small{color:#b7d4df;font-weight:400;font-size:13px;margin-top:4px}.practice-list em{font-size:13px;font-style:normal;color:#9ef8e2;white-space:nowrap}
+#game-menu .primary{background:#8bf5da;color:#092536;border-color:#8bf5da}
+.binding-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}.binding-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #46617a55;min-height:46px;font-size:14px}.binding-row label{font-weight:600}.binding-row button{min-width:120px;padding:8px!important;font-size:13px!important}.binding-row span{color:#9cb8c8;font-size:13px}.binding-row .listening{border-color:#f7d68e!important;color:#f7d68e!important}
+.binding-message{min-height:20px;margin-top:16px;color:#f7d68e;font-size:14px}.menu-content:has(.binding-list){max-width:960px}
+@media(max-width:720px){.mode-grid,.binding-list{grid-template-columns:1fr}.mode-grid{gap:8px}#game-menu .mode-card{min-height:115px;padding:14px;gap:4px}.mode-card .mode-icon{display:none}.mode-card strong{font-size:20px}.mode-card em{margin-top:3px}.menu-heading{margin-bottom:16px}.pause-actions{grid-template-columns:1fr}}
 </style>
-<canvas id="sea"></canvas><canvas id="hud"></canvas><div id="loading">潮见坂　·　正在准备赛道</div>
+<canvas id="sea"></canvas><canvas id="hud"></canvas><div id="game-menu" role="dialog" aria-modal="true" hidden><section class="menu-content"></section></div><div id="loading">潮见坂　·　正在准备赛道</div>
 <script type="module" src="src/main.js"></script></html>
