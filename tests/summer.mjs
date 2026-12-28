@@ -27,8 +27,8 @@ test('manual line stays put, no forced steering towards a prompt',()=>{
  const g=start();g.press('d');tick(g,28);g.release('d');tick(g,85);const x=g.x;tick(g,65);assert(Math.abs(x-g.x)<.04)
 })
 test('mid rail catch, immediate ollie and directional spin',()=>{
- const g=start();g.idx=4;g.z=166;g.x=2.45;g.launch('jump',1);g.y=.96;g.vy=-1;g.press('k')
- assert.equal(g.grind?.type,'rail');g.release('k');g.press(' ');assert(g.air&&!g.grind)
+ const g=start();g.idx=4;g.z=166;g.x=2.45;g.launch('jump',1);g.y=.96;g.vy=-1;g.press('g')
+ assert.equal(g.grind?.type,'rail');g.release('g');g.press(' ');assert(g.air&&!g.grind)
  g.press('a');g.press('j');g.press('k');assert.equal(g.action.turns,-1)
 })
 
@@ -36,7 +36,7 @@ test('slide, flip, grab, rail, exit and spin form one continuous run',()=>{
  const g=start();g.release('w');g.idx=3;g.z=146;g.x=2.45;g.manualLine=true
  g.press('k');g.release('k');g.press(' ');tick(g,25);g.release(' ')
  g.press('j');g.release('j');tick(g,48);g.press('k');g.release('k');assert.equal(g.action.type,'grab');tick(g,31)
- g.press('k');g.release('k');assert.equal(g.grind?.type,'rail')
+ g.press('g');g.release('g');assert.equal(g.grind?.type,'rail')
  tick(g,45);g.press(' ');g.release(' ');g.press('j');g.press('k');tick(g,124)
  assert.equal(g.falls,0);assert(g.bestChain>=5);assert(g.bank>0)
 })

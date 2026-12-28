@@ -2,7 +2,7 @@
 
 # 疾速滑行 · 樱海来风
 
-**v8.1 · 自由操控**
+**v8.2 · 流畅接滑**
 
 从樱花坡顶一路疾驰，在都市、列车、海底隧道和海港间自由选路。
 无限下坡 × 极限逃亡 × 街头特技 · 原创日漫风格 3D 滑板游戏
@@ -11,9 +11,9 @@
 [![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?style=for-the-badge&color=DD7059)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
 [![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
 
-[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.1) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.2) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
 
-![v8.1 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.1/menu.png)
+![v8.2 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/menu.png)
 
 </div>
 
@@ -31,7 +31,7 @@
 
 ## 键位设置
 
-![v8.1 自定义键位](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.1/settings.png)
+![v8.2 自定义键位](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/settings.png)
 
 开场选择 **自定义按键**，或滑行时按 **Esc** 打开暂停菜单。点击动作键位后按下新键或鼠标按钮；冲突会提示，不会覆盖其他动作。修改即时生效，并保存到当前浏览器；恢复默认会清除自定义映射。Esc 固定保留用于暂停和取消改键。浏览器系统保留键无法绑定。
 
@@ -41,16 +41,30 @@
 | A / D | 左右转向、自由选路 |
 | Shift | 蹬地加速 |
 | C / 空格 | 下蹲压坡蓄力 / 跳跃、收板 |
-| 鼠标左键 / 右键 | 翻板、后轮平衡 / 漂移、抓板、滑杆 |
+| 鼠标左键 / 右键 | 翻板、后轮平衡 / 漂移、抓板 |
 | Q / E | 水平转板 / 转板翻、前轮平衡 |
-| F / R | 冲刺（50 能量） / 护盾（40 能量） |
+| F | 特技接滑（按住辅助吸附） |
+| G / R | 冲刺（50 能量） / 护盾（40 能量） |
 | M / Esc / Backspace | 玩法选择 / 暂停 / 重新挑战 |
+
+可在设置中切换两套快捷键方案，分别保留自定义映射。
+
+| 动作 | 方案一 · WASD | 方案二 · ESDF |
+| --- | --- | --- |
+| 滑行 / 刹车 | W / S | E / D |
+| 左右转向 | A / D | S / F |
+| 下蹲蓄力 | C | V |
+| 特技接滑 | F | R |
+| 转板翻 / 前轮平衡 | E | W |
+| 冲刺 / 护盾 | G / R | 1 / 2 |
+
+其他键位保持不变。随机道具保持自动拾取，目前主动技能只有两项，因此数字 3 及之后留给未来扩展。
 
 默认键位下，方向键支持辅助操控；明确绑定的方向键优先。快捷键与鼠标动作可在设置中使用同一逻辑映射。专项练习的成绩不会写入正式模式纪录。
 
 ## 下载与开发
 
-从 [v8.1 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.1) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
+从 [v8.1 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.2) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
 
 使用 Node.js 22：
 
@@ -60,6 +74,17 @@ node --experimental-test-isolation=none --test tests/*.mjs
 ```
 
 构建结果位于 `dist/疾速滑行.html`。项目内置 Three.js 及模型、材质；[MIT 许可证](https://github.com/vicky02aaa/MoNiHuaBan/blob/main/LICENSE) · [Three.js 许可](Resources/LICENSE) · [反馈问题](https://github.com/vicky02aaa/MoNiHuaBan/issues)。
+
+## v8.2 流畅接滑
+- F 专用于滑杆、贴墙滑行；右键仅用于漂移、空中抓板。原冲刺移至 G。
+- 跳起后按住 F，靠近同一线路内可接滑设施，在合适高度与方向自动接滑；离杆/离墙按空格。
+- 接滑辅助三档：关闭（精准手动接滑）、标准（默认）、增强（扩大可接触范围）。不隔着场景吸附，同一设施离开后不立即吸回。
+- 自定义键位支持从 v8.1 迁移；若 F 或 G 已被自定义动作占用，则保留该动作并选择未占用的接滑键。
+- 正式动作名称：特技接滑、辅助吸附、贴墙滑行、空中换杆、蹬墙反跳、板腹滑杆、双桥滑杆、前桥滑杆。
+
+[接滑连段直达练习](https://vicky02aaa.github.io/MoNiHuaBan/transfer.html) · 从花坛滑台出发，连续连接弧形杆和断杆。
+
+![贴墙滑行实机](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/wall.png)
 
 ## v8.1 自由操控
 

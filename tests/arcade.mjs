@@ -20,7 +20,7 @@ for(const speed of [14,16,19])test('planter, curve, broken rail and flip '+speed
  for(const [z,name] of [[51,'花坛滑台'],[69,'弧形杆'],[93,'断杆续接']]){
   until(g,()=>g.z>=z);tap(g,' ');if(z>51)tap(g,'j')
   until(g,()=>g.vy<0&&g.y<1.11)
-  tap(g,'k')
+  tap(g,'g')
   assert.equal(g.grind?.name,name,g.z+' '+g.x)
   if(z===69){
    until(g,()=>g.z>86)
@@ -33,7 +33,7 @@ for(const speed of [14,16,19])test('planter, curve, broken rail and flip '+speed
 })
 test('bench ride and middle bypass',()=>{
  const a=alley(-1.92)
- until(a,()=>a.z>=51);tap(a,' ');until(a,()=>a.vy<0&&a.y<1.08);tap(a,'k')
+ until(a,()=>a.z>=51);tap(a,' ');until(a,()=>a.vy<0&&a.y<1.08);tap(a,'g')
  assert.equal(a.grind?.name,'木椅滑台')
  const g=alley(0)
  until(g,()=>g.z>130)

@@ -22,12 +22,12 @@ function run(g,end,drive=()=>{}){
  return names
 }
 test('port practice HTML and the same freight line on later laps',()=>{
- const page=readFileSync('dist/疾速滑行-v8.1-海港练习.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v8.2-海港练习.html','utf8')
  assert(page.includes('z:1120,distance:1120,v:16,x:2.55,coast:true'))
  for(const lap of [0,1280,2560]){
   const g=setup(1120+lap,2.55,16)
   const moves=run(g,1248+lap,g=>{
-   if(g.z-lap>1158&&g.z-lap<1164&&!g.grind)tap(g,'k')
+   if(g.z-lap>1158&&g.z-lap<1164&&!g.grind)tap(g,'g')
    if(g.air&&g.action.type==='jump'&&g.z-lap>1208)tap(g,'e')
   })
   for(const name of ['货车车厢','巴士车顶','自动扶梯扶手','海港滑线','空调外机','雨棚弹跳','渡轮甲板'])

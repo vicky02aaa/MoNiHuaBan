@@ -10,14 +10,14 @@ function start(){
  return g
 }
 test('rail changes need time on metal, pay once, never switch on a wall',()=>{
- const g=start();tap(g,'k');assert.equal(g.grind.style,'board')
+ const g=start();tap(g,'g');assert.equal(g.grind.style,'board')
  tap(g,'j');assert.equal(g.grind.style,'fifty')
  tick(g,32);tap(g,'j');assert.equal(g.grind.style,'nose')
  tick(g,32);tap(g,'j');tick(g,32);tap(g,'j');tick(g,28)
  assert.equal(g.pending.length,3)
  tap(g,' ');tick(g,130);assert.ok(g.total>500&&g.pending.length===0)
  const w=Object.assign(start(),{z:270,x:-3.65,idx:5})
- tap(w,'k');tap(w,'j');assert.equal(w.grind.type,'wall');assert.ok(!w.grind.style)
+ tap(w,'g');tap(w,'j');assert.equal(w.grind.type,'wall');assert.ok(!w.grind.style)
 })
 test('tre flip from either button order, regular spin preserved',()=>{
  for(const keys of ['jk','kj'])for(const shift of [true,false]){

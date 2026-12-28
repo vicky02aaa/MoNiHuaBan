@@ -24,7 +24,7 @@ test('drift off ramp, catch exit rail and pop out',()=>{
  g.press('w');g.press('k')
  const advance=z=>{while(g.z<z&&g.time<10)g.step(1/120);assert(g.z>=z)}
  advance(599.3);assert(g.air);assert.equal(g.slide,0)
- g.release('k');advance(607);g.press('k')
+ g.release('k');advance(607);g.press('g')
  assert.equal(g.grind?.name,'出弯滑杆')
  advance(616);g.press(' ');assert(g.air&&!g.grind)
  advance(650);assert(!g.falls&&!g.scrape&&!g.air)
@@ -40,7 +40,7 @@ test('practice start supports a short right tap, including a missed rail',()=>{
   for(let i=0;i<19;i++)g.step(1/120)
   g.release('d');until(586);g.press('k');until(599);g.release('k')
   until(605.6);assert(g.air&&g.vy<0)
-  if(catchRail)g.press('k')
+  if(catchRail)g.press('g')
   until(611)
   if(catchRail)assert.equal(g.grind?.name,'出弯滑杆')
   else assert(Math.abs(g.x-1.45)>=.459&&!g.grind)
@@ -80,7 +80,7 @@ for(const side of [-1,1])for(const z of [528,556]){
 test('late park rail catch eases up from the side and never teleports the board',()=>{
  const g=new Ride(3101)
  Object.assign(g,{z:607,x:.99,y:.49,v:19,vy:-5,coast:true,idx:9,manualLine:true,air:true,action:{type:'jump',t:.56,duration:.42}})
- g.press('w');g.press('k')
+ g.press('w');g.press('g')
  assert(g.grind&&g.land>0&&g.y===.49)
  for(let i=0;i<36;i++){
   const [x,y]=[g.x,g.y]

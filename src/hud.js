@@ -39,7 +39,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.1',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.2',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -128,7 +128,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
    chip(key('w'),x-109,y+12,41);text('按住滑行出发',x-47,y+28,22)
    text('››',x+103+Math.sin(t*5)*3,y+26,28,gold,'center',true)
    bar(x-453,h-61,906,42,'#242541e8',9)
-   text(key('shift')+' 蹬地    '+key('a')+' / '+key('d')+' 转向    '+key('s')+' 刹车    '+key('c')+' 压坡    '+key(' ')+' 跳跃    '+key('j')+' 翻板    '+key('k')+' 漂移',x,h-39,16,light,'center')
+   text(key('shift')+' 蹬地    '+key('a')+' / '+key('d')+' 转向    '+key('s')+' 刹车    '+key('c')+' 压坡    '+key(' ')+' 跳跃    '+key('j')+' 翻板    '+key('k')+' 漂移    '+key('g')+' 接滑',x,h-39,14,light,'center')
   }else if(g.paused){
    bar(0,0,w,h,'#061b36a0')
    bar(mid-234,h*.5-162,468,324,ink,23);bar(mid-213,h*.5-162,462,7,mint,1)
@@ -146,6 +146,8 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
     bar(mid-160,h-73,320*clamp(1-gap/36,0,1),4,ready?gold:mint,3)
     text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)
    }
+   if(g.grind&&!hazard)text('接滑中 · '+g.grind.name,mid,h*.64,16,mint,'center',true,true)
+   else if(g.air&&g.keys.has('g')&&g.snapAssist!=='off'&&!hazard)text(key('g')+'  特技接滑 · 寻找设施',mid,h*.64,16,mint,'center',true,true)
    const q=g.prompt()
    if(q&&!hazard){
     let x=q.type==='wall'?Math.max(110,mid-365):mid+245,y=h*.43,k=q.key.split('').map(key).join(' + ')
@@ -163,7 +165,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
    }
    if(g.coast&&uSea>1146&&uSea<1172&&g.x>1&&!g.grind){
     bar(mid-110,h-65,220,34,ink,6)
-    text(key('k')+'   扶手接滑线',mid,h-48,16,mint,'center')
+    text(key('g')+'   扶手接滑线',mid,h-48,16,mint,'center')
    }
    if(g.balanceTime>.16){
     bar(mid-91,h-102,182,30,ink,6)
