@@ -2,7 +2,7 @@
 
 # 疾速滑行 · 樱海来风
 
-**v8.7 · 动态危机**
+**v8.8 · 极限动势**
 
 从樱花坡顶一路疾驰，在都市、列车、海底隧道和海港间自由选路。
 无限下坡 × 极限逃亡 × 街头特技 · 原创日漫风格 3D 滑板游戏
@@ -11,11 +11,19 @@
 [![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?style=for-the-badge&color=DD7059)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
 [![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
 
-[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.7) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.8) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
 
 ![v8.2 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/menu.png)
 
 </div>
+
+## v8.8 · 极限动势
+- 高速换杆的吸附边界随速度平滑调整，接续设施必须保有实际对齐距离。
+- 蹬墙反跳限制高速侧向冲量，保留自由转向；落地速度按斜向滑移和硬着地计算，并增加独立的骨骼恢复过渡。
+- 双侧道路边缘镜头避障，高速视角更稳定，冲刺时略增加跟拍距离。
+- [极限动势专项练习](https://vicky02aaa.github.io/MoNiHuaBan/motion.html)
+
+本版完整自动化回归已通过；Chromium 实机录屏正在补验，尚未确认。
 
 ## v8.7 · 动态危机
 - 极限逃亡中按地图种子随机触发限时街区事件：街区封路、施工应急通道、山道避险、车辆警报。
@@ -31,7 +39,7 @@
 
 | 极限逃亡 | 自由滑行 | 专项练习 |
 | --- | --- | --- |
-| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 十二处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港、障碍矩阵、动态升降梁。 |
+| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 十三处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港、障碍矩阵、动态升降梁。 |
 
 | 城市特技 | 海底线路 |
 | --- | --- |
