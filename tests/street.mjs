@@ -49,7 +49,7 @@ test('rising wall catch cannot instantly recapture the wall after kick',()=>{
 
 import {readFileSync} from 'node:fs'
 test('practice build reaches the wall and resets via live input listeners',()=>{
- const page=readFileSync('dist/疾速滑行-v8.6-街头练习.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v8.7-街头练习.html','utf8')
  assert(page.includes('<title>街头练习'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0

@@ -117,9 +117,15 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    for(const x of [-o.w*.7,o.w*.7])for(const z of [-o.depth*.62,o.depth*.62])gateMesh(solid,darkGate,x,.09,z,.28,.18,.27)
    for(const x of [-o.w*.7,o.w*.7])gateMesh(solid,cyanGate,x,o.h-.08,o.depth+.015,.22,.11,.025)
   }
+  // Physical marker posts remain inside the existing obstacle silhouette; pulse is visual only.
+  const beacons=[]
+  if(o.crisis!=null)for(const x of [-o.w*.6,o.w*.6]){
+   const lamp=new T.Mesh(new T.SphereGeometry(.07,8,6),new T.MeshBasicMaterial({color:0xffbc55,transparent:true,opacity:.9}))
+   lamp.position.set(x,o.h-.08,o.depth+.018);solid.add(lamp);beacons.push(lamp)
+  }
   const collapsed=gateMesh(root,darkGate,0,.04,0,o.w*2,.08,o.depth*2)
   collapsed.visible=false
-  return {root,solid,collapsed,movingHead,headBottom}
+  return {root,solid,collapsed,movingHead,headBottom,beacons}
  }
  function drawGates(g){
   if(challengeRoute!==g.route){challengeRoot.clear();challengeNodes.clear();challengeRoute=g.route}
@@ -136,6 +142,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    if(movingHead)movingHead.position.y=o.bottom-headBottom
    root.userData.bounds={depth:o.depth,w:o.w,h:o.postTop??o.h,z:o.z}
    solid.visible=!o.hit;collapsed.visible=o.hit
+   for(const lamp of entry.beacons)lamp.material.opacity=.35+.65*(.5+.5*Math.sin(g.time*9))
   }
   for(const [id,entry] of challengeNodes)if(!visible.has(id)){challengeRoot.remove(entry.root);challengeNodes.delete(id)}
  }

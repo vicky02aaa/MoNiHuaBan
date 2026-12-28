@@ -39,7 +39,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.6',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.7',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -82,7 +82,13 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
     bar(w-208,182,170,29,'#12394ee6',6);text('疾驰 ×'+b.chain+'  '+b.left.toFixed(1)+'s',w-124,197,15,mint,'center',true)
     bar(w-208,211,170*b.left/2.8,3,mint,3)
    }
-   if(g.challenge){
+   if(g.crisis){
+    const e=g.crisis;bar(w-287,223,250,51,'#30243de9',5)
+    text(e.name+'  '+e.progress+'/'+e.count+'  ·  '+Math.ceil(e.left)+'s',w-162,238,15,gold,'center',true)
+    text('无碰撞连续通过 · '+pickupSpecs[e.reward].name,w-162,258,13,mint,'center')
+    bar(w-287,274,250*clamp(e.left/e.duration,0,1),3,gold,3)
+   }else if(g.crisisResult){const e=g.crisisResult;text(e.name+(e.won?' · 奖励已领取':' · 已错过'),w-155,238,15,e.won?mint:light,'center',true,true)}
+   else if(g.challenge){
     const c=g.challenge,s=challengeSpecs[c.kind]
     bar(w-274,223,237,30,'#182038e4',5);text((c.kind==='stunt'?'1冲刺 + 2特技':s.name)+'  '+Math.floor(c.progress||0)+'/'+c.goal+'  ·  '+Math.ceil(c.left)+'s',w-155,238,15,gold,'center',true)
     bar(w-274,253,237*clamp(c.left/s.duration,0,1),3,mint,3)
