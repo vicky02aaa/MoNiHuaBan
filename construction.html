@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>施工练习 · 疾速滑行 · 自由滑行 8.5</title>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>施工练习 · 疾速滑行 · 自由滑行 8.6</title>
 <style>
 *{margin:0}body{background:#71d0fa;color:white;font:700 18px system-ui;overflow:hidden}canvas{width:100%;height:100%;position:fixed;inset:0}#loading{position:absolute;top:45%;width:100%;text-align:center;white-space:pre-line;text-shadow:0 2px 5px #2863a7}
 #game-menu[hidden]{display:none}
@@ -236,7 +236,7 @@ function makeRoute(seed){
  const names={slalom:'山樱连弯',cliff:'日落回头弯',cape:'灯塔岬',bridge:'晴海大桥',mountain:'山樱坡道',tunnel:'白石隧道',crossing:'电车道口'}
  // Each pair of links shares two nodes. Stations are in metres along the downhill axis.
  const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
- const market=z=>z>=0&&(z<160||Math.floor(z/160)%16===12)
+ const market=z=>z>=0&&(z%2560<160||Math.floor(z/160)%16===12)
  function fork(z){
   const u=z%period
   if(u>=800)return 27*ease(Math.min(u-804,1280-u)/56)
@@ -249,7 +249,7 @@ function makeRoute(seed){
  const rise=z=>z%period>=800?-6*ease((z%period-836)/44)*ease((1140-z%period)/62):switchback(z)?(z%period<480?-2.4:3.1)*ease((Math.min(z%160,160-z%160)-40)/22):market(z)?3.65*ease((Math.min(z%160-20,156-z%160)-33)/25):0
  const height=(z,branch)=>road(z)+(branch?rise(z):0)
  const pavement=z=>{
-  const gap=fork(z),shop=market(z),branch=z%period>=840&&z%period<960?5.1+3.8*ease((z%period-840)/14)*ease((960-z%period)/6):switchback(z)?3.6:shop?3.25:5.1
+  const gap=fork(z),shop=market(z),roofZone=expansionAt(z,true)?.id==='roof',branch=roofZone?5.1:z%period>=840&&z%period<960?5.1+3.8*ease((z%period-840)/14)*ease((960-z%period)/6):switchback(z)?3.6:shop?3.25:5.1
   return {gap,main:4.8,branch,joined:gap>0&&gap<4.8+branch-.3,rise:rise(z),shop,bend:switchback(z)}
  }
  function network(z){
@@ -264,7 +264,7 @@ function makeRoute(seed){
   return {from,to,links}
  }
  const stairs=z=>{
-  if(!market(z))return []
+  if(!market(z)||expansionAt(z,true)?.id==='roof')return []
   const base=Math.floor(z/160)*160
   return [{z:base+79,len:28,x:-.85,name:'阶梯滑杆',type:'rail',base:360,stair:true},
           {z:base+97,len:32,x:.85,name:'下层滑杆',type:'rail',base:420,stair:true}]
@@ -312,7 +312,7 @@ function makeRoute(seed){
   const u=z%period
   if(u>=800)return [[866,19,-1.55,'站台扶手'],[984,26,-1.55,'蓝潮滑杆'],[1016,28,-1.55,'深海接杆'],[1050,44,2.8,'穹顶高杆']].map(([s,len,x,name])=>({z:z-u+s,len,x,name,type:'rail',h:.78+park(s,x),stair:true,base:540}))
   if(u>=590&&u<630)return [{z:z-u+605,len:16,x:1.45,name:'出弯滑杆',type:'rail',h:.78,stair:true,base:680}]
-  if(!market(z))return []
+  if(!market(z)||expansionAt(z,true)?.id==='roof')return []
   const b=Math.floor(z/160)*160
   return [...stairs(z),...[
    [55,14,-1.92,'木椅滑台',.5,320],
@@ -349,6 +349,22 @@ function makeRoute(seed){
   return {s,x,y,a}
  }
  return {expansion:expansionAt,spiral,port,lineHeight,park,roof,span,light,stairs,street,wallLinks,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>expansionAt(z)?.name||names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+}
+// Deterministic visual weather; never changes friction or collision.
+function visualWeather(route,z,coast){
+ const u=z%2560,smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+ const wet=Math.max(smooth((u-350)/60)*smooth((620-u)/65),smooth((u-1880)/50)*smooth((2240-u)/60))
+ const covered=coast&&z%1280>=836&&z%1280<1120||route.landmark(z)==='tunnel'
+ return {rain:covered?0:wet,tunnel:covered}
+}
+function cameraCorridor(route,z,x,coast,grind,back,desired){
+ const rear=z-back,mid=route.center(rear)+(coast?route.fork(rear):0)
+ const p=route.pavement(rear),width=coast?p.branch:p.main
+ const edge=clamp((Math.abs(x)-2.05)/1.5,0,1)
+ const inward=grind?Math.max(.55,edge):edge*.72
+ const lane=desired-mid
+ const safe=clamp(lane*(1-inward*.68),-width+.65,width-.65)
+ return {x:mid+safe,lane:safe,back,clearance:width-Math.abs(safe)}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -584,7 +600,7 @@ class Ride{
   this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
-  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
+  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
@@ -926,6 +942,7 @@ class Ride{
   this.lastMove=name
   this.combo+=Math.round(n*this.mult*(grade==='Perfect'?1.25:grade==='Sketchy'?.6:1)*(this.items.buff.score>0&&source==='trick'&&grade!=='Sketchy'?2:1))
   this.count++;this.chain++
+  if(grade!=='Sketchy'){this.fxChain++;this.comboWindow=4;this.comboTier=this.fxChain>=8?3:this.fxChain>=4?2:1;this.comboFX=.55}else{this.fxChain=0;this.comboWindow=0}
   if(big)this.hit++
   if(this.pursuit&&grade!=='Sketchy'&&!this.pursuit.caught&&big){this.pursuit.evade=Math.max(this.pursuit.evade,1.25)}
   this.bestChain=Math.max(this.bestChain,this.chain)
@@ -1259,7 +1276,7 @@ class Ride{
   const region=this.route.expansion(this.z,this.coast)
   this.regionFx=Math.max(0,this.regionFx-dt)
   if((region?.id??null)!==this.regionId){this.regionId=region?.id??null;this.regionFx=region?.id ? .9:0}
-  this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt)
+  this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt);this.comboFX=Math.max(0,this.comboFX-dt);this.comboWindow=Math.max(0,this.comboWindow-dt);if(!this.comboWindow)this.fxChain=0
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
   this.protected=Math.max(0,this.protected-dt)
   this.pivotTime=Math.max(0,this.pivotTime-dt)
@@ -3013,12 +3030,14 @@ function buildWorld(T,scene){
     if(z%1280>=804)marina(z,route)
    }
    else if(bends)passRoad(z,pavement,route)
-   else if(split&&pavement.shop)arcade(graph.links[1],z,pavement,route)
+   else if(split&&pavement.shop&&route.expansion(z,true)?.id!=='roof')arcade(graph.links[1],z,pavement,route)
    else if(split){
     const offset=route.fork(z)
     if(offset>.001){
-     const mainCenter=center
+     const mainCenter=center,mainRoad=road
+     const roofZone=route.expansion(z,true)?.id==='roof'
      center=d=>mainCenter(d)+route.fork(d)-offset
+     if(roofZone)road=d=>route.height(d,true)
      path(offset,-.33,z,10.3,.64,2.06,0x446580)
      path(offset,-.045,z,2*pavement.branch,.088,2.04,0x536680)
      for(const r of [-1,1]){
@@ -3031,7 +3050,7 @@ function buildWorld(T,scene){
      if(z%6===0)path(offset,.014,z,.12,.024,1.9,0x97fff3)
      const u=z%1280,span=route.span(z)
      const mint=0x4ef8dc,orange=0xff9134,pink=0xff5489,steel=0x213658
-     if(u===668){
+     if(u===668&&!roofZone){
       sign(center(z)+offset-3,road(z)+3.9,z,3.51,.92,'←  滨街','#157c87')
       sign(center(z)+offset+1.55,road(z)+3.9,z,5.2,.92,'P   停车楼   ↑','#bc542d')
      }
@@ -3098,7 +3117,7 @@ function buildWorld(T,scene){
        if(j%4===1)piece(0,-.045,.095,.44,white)
       }
      }
-     if(u>=680&&u<=752&&(u<694||u>722)){
+     if(u>=680&&u<=752&&(u<694||u>722)&&!roofZone){
       // Open parking bays: vehicles sit beyond the playable street width.
       const x=offset+8.21
       path(x,-2.84,z,5.79,5.59,2.01,steel)
@@ -3125,13 +3144,13 @@ function buildWorld(T,scene){
        path(offset-6.5,2.35,z,2.68,.16,2.012,0x53919e)
       }
      }
-     if(u>=756&&u<=776){
+     if(u>=756&&u<=776&&!roofZone){
       path(offset+6.36,-.78,z,2.53,7.47,2.018,0x392746)
       path(offset+5.07,1.37,z,.066,2.24,1.88,0xffbc81)
       path(offset+5.05,2.77,z,.19,.16,2.012,pink)
       if(u===764)sign(center(z)+offset+5.86,road(z)+4.1,z,3.24,.82,'花  茶  屋','#bc365f')
      }
-     center=mainCenter
+     center=mainCenter;road=mainRoad
     }
     if(z%160===0)sign(center(z)+2.57,road(z)+2.98,z,3.8,.88,z%1280===640?'屋上   ↗':'湖畔  ↗','#008971')
    }
@@ -3446,7 +3465,8 @@ function buildWorld(T,scene){
   for(const mat of blades.values())mat.color.setScalar(.55+phase.dusk*.34+phase.night*.52)
   dusk.value=phase.dusk;night.value=phase.night
   scene.fog.color.set(0xf6dace).lerp(C(0xff916a),phase.dusk).lerp(C(0x283773),phase.night)
-  scene.fog.density=.0062+.002*phase.night
+  scene.fog.density=.0062+.002*phase.night+(phase.rain||0)*.0025
+  scene.fog.color.lerp(C(0x91a0ba),(phase.rain||0)*.27)
   const u=g?.z%1280,depth=g?.coast?clamp(Math.min(u-946,1125-u)/18,0,1):0
   scene.fog.color.lerp(C(0x0c5571),depth)
   scene.fog.density+=depth*.011
@@ -4125,7 +4145,7 @@ function view(T,canvas,actorData=globalThis.soraGLB){
  const spray=new T.MeshBasicMaterial({color:0xc6f1ff,transparent:true,opacity:.74})
  const regionSparks=Object.fromEntries(Object.values(expansionSpecs).map(s=>[s.id,new T.MeshBasicMaterial({color:s.color,transparent:true,opacity:.87})]))
  const sparks=[]
- for(let i=0;i<22;i++)sparks.push(box(scene,i%2?0xffb426:0xffeda1,0,0,0,.029,.032,.19))
+ for(let i=0;i<28;i++)sparks.push(box(scene,i%2?0xffb426:0xffeda1,0,0,0,.029,.032,.19))
  const marks=[]
  for(let i=0;i<32;i++){
   const mark=box(scene,0x27334c,0,0,0,.046,.009,.46)
@@ -4184,7 +4204,7 @@ function view(T,canvas,actorData=globalThis.soraGLB){
      float core=exp(-w*w*108.);
      float rim=exp(-pow(abs(w-.49-.12*sin(13.*u))*16.,2.));
      float veil=(1.-smoothstep(.04,1.,w));
-     gl_FragColor=vec4(hue*(.92*core+.32*rim+.36*veil)+vec3(.28*core*length(hue)),1.);
+     gl_FragColor=vec4(hue*(.73*core+.42*rim+.25*veil)+vec3(.24*core*length(hue)),1.);
     }`})
   glass.forceSinglePass=true
   const band=new T.Mesh(geo,glass);band.name='Prism wake'
@@ -4196,10 +4216,64 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   return {wheel,glow,band,dust,history,fins,count:0}
  })
  const hue=new T.Color(),axis=new T.Vector3(),sample=new T.Vector3(),tangent=new T.Vector3()
+ // Two fixed-size GPU buffers, one draw call each, independent of distance travelled.
+ function linePool(n,color,opacity){
+  const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(n*6),3)
+  pos.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',pos)
+  const lines=new T.LineSegments(geo,new T.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending}))
+  lines.frustumCulled=false;scene.add(lines);return {lines,pos,n}
+ }
+ const rainFX=linePool(144,0xc0dfff,.28),rushFX=linePool(46,0x94e9ff,.2)
+ const pulse=new T.Mesh(new T.RingGeometry(.82,1,56),new T.MeshBasicMaterial({color:0x9cf9ff,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}))
+ pulse.rotation.x=-Math.PI/2;scene.add(pulse);pulse.visible=false
+ const comboPulse=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffdd8e,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}))
+ comboPulse.rotation.x=-Math.PI/2;scene.add(comboPulse);comboPulse.visible=false
+ let pulseAt=-100,priorLand=0,pulseRoute=null,pulseTime=0
+ const localA=new T.Vector3(),localB=new T.Vector3()
+ function cinematicFX(g,t,weather,road,center,dt){
+  if(pulseRoute!==g.route||g.time<pulseTime){pulseAt=-100;priorLand=0;pulseRoute=g.route}
+  pulseTime=g.time
+  if(g.land>priorLand+.035&&g.land>.12&&!g.air){
+   pulseAt=g.time;pulse.position.copy(rider.position);pulse.position.y=road(g.z)+Math.max(g.roof,g.grind?.h??0)+.055
+  }
+  priorLand=g.land
+  const age=g.time-pulseAt
+  pulse.visible=age>=0&&age<.46
+  if(pulse.visible){const u=age/.46;pulse.scale.setScalar(.37+u*1.85);pulse.material.opacity=.57*(1-u)**2}
+  comboPulse.visible=g.comboFX>0&&g.comboTier>1
+  if(comboPulse.visible){
+   const u=1-g.comboFX/.55;comboPulse.position.copy(rider.position);comboPulse.position.y+=.06
+   comboPulse.scale.setScalar(.67+u*(g.comboTier===3?2.2:1.45));comboPulse.material.opacity=.45*(1-u)
+   comboPulse.material.color.set(g.comboTier===3?0xffb3ed:0xffdf91)
+  }
+  const rain=weather.rain,boost=g.skill.active==='dash'||g.roadBoost.left>0||g.items.buff.wind>0
+  const haste=clamp((g.v-19)/12,0,1)*(boost?1:.5)
+  rainFX.lines.visible=rain>.025;rainFX.lines.material.opacity=.25*rain
+  if(rainFX.lines.visible){
+   for(let i=0;i<rainFX.n;i++){
+    const z=g.z+(i*7.439+g.time*3)%27-5,x=center(z)+Math.sin(i*17.21)*7.8
+    const h=(i*2.31-g.time*11+1e7)%7+road(z)
+    const p=g.route.map(z,x),q=g.route.map(z+.24,x+.11)
+    rainFX.pos.setXYZ(i*2,p.x,h,p.z);rainFX.pos.setXYZ(i*2+1,q.x,h-.62-rain*.31,q.z)
+   }
+   rainFX.pos.needsUpdate=true
+  }
+  rushFX.lines.visible=haste>.045;rushFX.lines.material.opacity=.22*haste
+  if(rushFX.lines.visible){
+   for(let i=0;i<rushFX.n;i++){
+    const a=i*2.399,phase=(i*.137+g.time*(1.7+haste))%1,radius=.7+phase*.75
+    const d=3.7+(1-phase)*10,dx=Math.cos(a)*radius*d*.55,dy=Math.sin(a)*radius*d*.32
+    localA.set(dx,dy,-d).applyQuaternion(camera.quaternion).add(camera.position)
+    localB.set(dx*1.12,dy*1.12,-d+.5+haste*.95).applyQuaternion(camera.quaternion).add(camera.position)
+    rushFX.pos.setXYZ(i*2,localA.x,localA.y,localA.z);rushFX.pos.setXYZ(i*2+1,localB.x,localB.y,localB.z)
+   }
+   rushFX.pos.needsUpdate=true
+  }
+ }
  function wheelLight(g,dt,level){
   const rushing=g.skill.active==='dash'||g.items.buff.wind>0||g.roadBoost.left>0
   const intensity=Math.max(level,rushing?.96:0)*clamp(g.v/10,0,1)
-  const life=.174+.067*g.skid+.033*g.impulse+(rushing?.26:0)
+  const life=.24+.095*g.skid+.045*g.impulse+(rushing?.31:0)
   rider.updateMatrixWorld(true)
   trails.forEach((trail,i)=>{
    const {wheel,glow,band,dust,history,fins}=trail
@@ -4227,11 +4301,11 @@ function view(T,canvas,actorData=globalThis.soraGLB){
     axis.set(tangent.z,0,-tangent.x)
     if(axis.lengthSq()<1e-7)axis.set(1,0,0)
     axis.normalize()
-    const flared=(.105+.044*g.skid+.024*g.impulse+(rushing?.065:0))*(1-u*u*.83)
+    const flared=(.118+.044*g.skid+.024*g.impulse+(rushing?.08:0))*(1-u*u*.83)
     sample.addScaledVector(axis,sign*u*(.15+.27*g.skid))
     sample.y+=.026+.028*u*Math.sin(11*u+i)
     const fade=intensity*(1-u)**1.36*(g.air?.57:1)*(i<2?.41:.91)
-    hue.setHSL((rushing?.47:.516)+.258*u+sign*.049+.032*Math.sin(g.time*3+u*8),.96,.61).multiplyScalar(fade)
+    hue.setHSL((rushing?.42:.49)+.73*u+sign*.075+.04*Math.sin(g.time*2+u*8),.94,.61).multiplyScalar(fade)
     const {x,y,z}=sample
     for(const r of [-1,1]){
      const v=j*2+(r+1)/2
@@ -4256,8 +4330,8 @@ function view(T,canvas,actorData=globalThis.soraGLB){
    p.x=f.x;p.z=f.z
    o.rotateOnWorldAxis(up,-f.angle)
   }
-  const light=g.route.light(g.z),lift=Math.max(0,g.y-g.roof)
-  lighting(light,g);twilight.value=light.night
+  const light=g.route.light(g.z),weather=visualWeather(g.route,g.z,g.coast),lift=Math.max(0,g.y-g.roof)
+  lighting({...light,rain:weather.rain},g);twilight.value=light.night
   drawGates(g);drawItems(g);drawBoostPads(g)
   const pursuit=g.pursuit,units=pursuit?[pursuit,...pursuit.wings]:[]
   patrols.forEach((model,i)=>{
@@ -4326,8 +4400,8 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   const x=center(g.z)+g.x,ground=road(g.z),y=ground+g.y
   const blossom=!(g.coast&&g.z%1280>=836&&g.z%1280<1120)&&!['tunnel','bridge'].includes(g.route.landmark(g.z))
   fallingPetals.forEach((leaf,i)=>{
-   leaf.visible=blossom
-   if(!blossom)return
+   leaf.visible=blossom&&weather.rain<.4
+   if(!leaf.visible)return
    const z=g.z+((i*9.973-g.z*.89+1e7)%31)-1.5
    const y=(i*3.71-t*(.45+i%5*.09)+1e6)%6
    leaf.position.set(center(z)+5.7*Math.sin(i*12.45+t*.24)+Math.sin(t+i),road(z)+.05+y,-z)
@@ -4465,7 +4539,7 @@ function view(T,canvas,actorData=globalThis.soraGLB){
    s.material=g.regionFx>0&&regionSparks[g.regionId]?regionSparks[g.regionId]:gr||g.scrape?s.userData.hot:spray
    let u=(i*.37+t*(g.regionFx>0?1.8:2.5))%1
    s.position.set(x+Math.sin(i*3.78)*u*(slide+.55),y+.13+u*(1-u)*((i%4)*(g.regionFx>0?.85:.44)),-g.z+.16+u*1.96)
-   s.rotation.set(0,Math.cos(i)*.45,0);place(s)
+   s.rotation.set(-.35-i%3*.23,Math.cos(i)*.45,0);{const k=gr?1.15+.5*(1-u):1;s.scale.set(.029*k,.032*k,.19*k)};place(s)
   })
   if(g.brake>.36||slide>.09||g.scrape){
    if(!g.air&&!gr&&g.v>1&&Math.abs(markAt-g.z)>.19){
@@ -4517,6 +4591,12 @@ function view(T,canvas,actorData=globalThis.soraGLB){
    if(ceiling>2.4)camera.position.y=Math.min(camera.position.y,road(z)+ceiling-.51)
    if(z%1280>=677&&z%1280<701&&g.x< -1.84)camera.position.x=Math.min(camera.position.x,center(z)-2.11)
   }
+  const outerTrack=(!g.coast&&(g.x<-2.1||g.grind?.type==='wall'))||g.coast&&g.route.expansion(g.z,true)?.id==='roof'&&g.y>1.4
+  if(outerTrack){
+   const rearDistance=Math.max(1.5,g.z+camera.position.z),line=cameraCorridor(g.route,g.z,g.x,g.coast,!!gr,rearDistance,camera.position.x)
+   camera.position.x=line.x
+   if(g.coast&&g.y>1.4)camera.position.y=Math.max(camera.position.y,y+2.2)
+  }
   const rear=center(-camera.position.z)
   const room=g.coast?Math.min(g.route.pavement(g.z).branch,g.route.pavement(-camera.position.z).branch)-.48:4.24
   camera.position.x=clamp(camera.position.x,rear-(wall?3.18:room),rear+room)
@@ -4553,7 +4633,7 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   sightline(g,x,camera.position.x,Math.max(.1,g.z+camera.position.z))
   const aim=g.route.map(g.z,center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe+preview*.85+.18*railLook)
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
-  if(g.coast&&g.route.pavement(g.z).bend){
+  if(outerTrack||g.coast&&g.route.pavement(g.z).bend){
    // On tight separated bends project the rear station itself, instead of extending
    // the current tangent through the inside guardrail.
    const rearFrame=g.route.map(-boom.z,boom.x)
@@ -4581,7 +4661,8 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   const bank=damp('bank',dir,13)
   camera.rotateZ(spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
   camera.aspect=aspect;camera.fov=spring('zoom',49+(trainNear?7:0)+speed*14.3+3.1*rush+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
-  wheelLight(g,dt,light.dusk)
+  wheelLight(g,dt,Math.max(light.dusk,weather.tunnel?.85:0,weather.rain*.72))
+  cinematicFX(g,t,weather,road,center,dt)
   const skill=g.skill,aura=skill.active==='shield'
   skillHalo.visible=aura
   if(aura){
@@ -4610,8 +4691,8 @@ function view(T,canvas,actorData=globalThis.soraGLB){
   for(const e of itemNodes.values())if(e.root.position.distanceTo(camera.position)<1.6)e.root.visible=false
   rig.time=g.time;rig.z=g.z;rig.route=g.route
   skyMap.repeat.set(.84,.59);skyMap.offset.set(.08-.04*Math.cos(world.angle)+turn*.051+.012*Math.sin(t*.023),.016)
-  const shadeFactor=g.route.landmark(g.z)==='tunnel'?.36:1
-  ambient.intensity=1.84-.48*light.dusk-.57*light.night
+  const shadeFactor=weather.tunnel?.42:1-weather.rain*.37
+  ambient.intensity=1.84-.48*light.dusk-.57*light.night-.14*weather.rain
   ambient.color.set(0xfffaf1).lerp(new T.Color(0x94acff),light.night)
   sunlight.color.set(0xffdfbb).lerp(new T.Color(0xff9d69),light.dusk).lerp(new T.Color(0x90bfff),light.night)
   sunlight.intensity=(2.14-.25*light.dusk-1.17*light.night)*damp('sun',shadeFactor,7)
@@ -4760,7 +4841,7 @@ function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResu
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.5</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.6</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
@@ -4847,7 +4928,7 @@ function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Es
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.5',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.6',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
