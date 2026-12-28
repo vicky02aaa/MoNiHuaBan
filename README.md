@@ -25,6 +25,17 @@
 - 后续山岭循环按地图种子追加可选接力滑杆，增加两种沿用安全障碍矩阵的动态事件；中央路线仍可通过。
 - 成长和任务都是可选；无付费、无账号、无数值加速。长距离流式地图继续保留。
 
+- 本地与 GitHub Actions 各通过 259 项回归；真实 Chromium 键鼠验收通过首个任务、经验升级、涂装解锁与刷新存档。
+- [v9.0 实机操作录屏](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/v9.0-actual-play.webm) · [离线版 HTML](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/skate-v9.0.html)
+
+| v8.9 主菜单 | v9.0 生涯任务与涂装 |
+| --- | --- |
+| ![旧版菜单](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.0/v89-menu.png) | ![生涯面板](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.0/v90-career.png) |
+
+| 涂装解锁 | 薄荷涂装实机滑行 |
+| --- | --- |
+| ![涂装解锁](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.0/v90-unlock.png) | ![涂装滑行](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.0/v90-skin-ride.png) |
+
 ## v8.9 · 极限连线
 
 - 交替完成滑杆、贴墙、空中特技、地面平衡或场景特技，可保持 5 秒连线；连续重复同类不刷新。
