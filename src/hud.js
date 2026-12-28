@@ -39,7 +39,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   const dark=c.createLinearGradient(0,0,0,176);dark.addColorStop(0,'#211d49a8');dark.addColorStop(1,'#211d4900')
   bar(0,0,w,176,dark)
   bar(31,31,46,23,red,6);text('∞',56,42,29,light,'center',true)
-  text('樱 海 来 风   /   8.4',91,43,16,light,'left',true,true)
+  text('樱 海 来 风   /   8.5',91,43,16,light,'left',true,true)
   const points=fmt(g.total),size=Math.min(54,470/points.length)
   text(points,32,88,size,light,'left',true,true)
   text('PTS',46+(points.replace(/,/g,'').length*.59+(points.split(',').length-1)*.29)*size,99,14,gold,'left',true,true)
@@ -54,7 +54,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   const distance=g.distance<1000?Math.floor(g.distance)+' m':(Math.floor(g.distance/10)/100).toFixed(2)+' km'
   bar(w-274,91,237,36,'#242541dd',7)
   const uSea=g.z%1280
-  text(g.loop!=null?'螺旋速降':g.coast&&uSea>=1122&&uSea<1246?'潮汐货港':g.coast&&uSea>=800?(uSea<880?'潮汐商街':uSea<960?'海湾地铁站':uSea<1120?'鲸落隧道':uSea<1190?'海岸铁路':'跨海大桥'):g.coast?(g.route.pavement(g.z).bend?(g.z%1280<480?"内环近道":"观景外环"):g.route.pavement(g.z).shop?"潮见横丁":"湖上支线"):g.route.label(g.z),w-254,110,15,mint)
+  text(g.loop!=null?'螺旋速降':g.route.expansion(g.z,g.coast)?.name??(g.coast&&uSea>=1122&&uSea<1246?'潮汐货港':g.coast&&uSea>=800?(uSea<880?'潮汐商街':uSea<960?'海湾地铁站':uSea<1120?'鲸落隧道':uSea<1190?'海岸铁路':'跨海大桥'):g.coast?(g.route.pavement(g.z).bend?(g.z%1280<480?"内环近道":"观景外环"):g.route.pavement(g.z).shop?"潮见横丁":"湖上支线"):g.route.label(g.z)),w-254,110,15,mint)
   text(distance,w-47,110,20,light,'right',true)
   if((g.pump||g.charge)&&!(g.duck>.1&&g.nextObstacle?.(18)?.kind==='duck')){
    bar(w-208,143,170,29,ink,6)

@@ -2,7 +2,7 @@
 
 # 疾速滑行 · 樱海来风
 
-**v8.4 · 难度进阶**
+**v8.5 · 地图拓展**
 
 从樱花坡顶一路疾驰，在都市、列车、海底隧道和海港间自由选路。
 无限下坡 × 极限逃亡 × 街头特技 · 原创日漫风格 3D 滑板游戏
@@ -11,7 +11,7 @@
 [![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?style=for-the-badge&color=DD7059)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
 [![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
 
-[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.4) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.5) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
 
 ![v8.2 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/menu.png)
 
@@ -21,7 +21,7 @@
 
 | 极限逃亡 | 自由滑行 | 专项练习 |
 | --- | --- | --- |
-| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 七处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港、障碍矩阵、动态升降梁。 |
+| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 十一处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港、障碍矩阵、动态升降梁。 |
 
 | 城市特技 | 海底线路 |
 | --- | --- |
@@ -64,7 +64,7 @@
 
 ## 下载与开发
 
-从 [v8.4 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.4) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
+从 [v8.5 Release](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.5) 下载单文件 HTML，用支持 WebGL 2 的桌面浏览器打开，无需安装。源码包提供完整游戏代码及资源。
 
 使用 Node.js 22：
 
@@ -74,6 +74,25 @@ node --experimental-test-isolation=none --test tests/*.mjs
 ```
 
 构建结果位于 `dist/疾速滑行.html`。项目内置 Three.js 及模型、材质；[MIT 许可证](https://github.com/vicky02aaa/MoNiHuaBan/blob/main/LICENSE) · [Three.js 许可](Resources/LICENSE) · [反馈问题](https://github.com/vicky02aaa/MoNiHuaBan/issues)。
+
+## v8.5 地图拓展
+
+原有路线和开场保持不变，扩展区域每两个无限循环重复出现。山地与施工区位于主路，天台和地铁检修区是可选支线。
+
+| 新区域 | 新互动 | 专项试玩 |
+| --- | --- | --- |
+| 云岭盘山道 | 新增山脊长杆、岩壁和护栏 | [进入](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) |
+| 高架施工区 | 按难度生成货箱、门架、巡检车组合 | [进入](https://vicky02aaa.github.io/MoNiHuaBan/construction.html) |
+| 地铁检修区 | 侧向可选动态升降梁、检修柜与信号灯 | [进入](https://vicky02aaa.github.io/MoNiHuaBan/maintenance.html) |
+| 天台捷径 | 连接露台与雨棚的实体坡道 | [进入](https://vicky02aaa.github.io/MoNiHuaBan/roof.html) |
+
+四区新增独立色彩粒子反馈。地图的路面高度、碰撞、专属特技设施与渲染使用同一套坐标；保留三档难度和自由操控。
+
+![云岭盘山道](media/v8.5/mountain.png)
+
+| 施工区 | 地铁检修区 | 天台捷径 |
+| --- | --- | --- |
+| ![](media/v8.5/construction.png) | ![](media/v8.5/maintenance.png) | ![](media/v8.5/roof.png) |
 
 ## v8.4 难度进阶
 
@@ -96,7 +115,7 @@ node --experimental-test-isolation=none --test tests/*.mjs
 - 新增双段墙面接续、按住接滑并转向完成空中换墙，离墙镜头平滑过渡。
 - 两个新专项练习支持自由重试，不会因失误被抓。
 
-[障碍矩阵练习](https://vicky02aaa.github.io/MoNiHuaBan/matrix.html) · [升降梁练习](https://vicky02aaa.github.io/MoNiHuaBan/lift.html) · [新版演示视频](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.4)
+[障碍矩阵练习](https://vicky02aaa.github.io/MoNiHuaBan/matrix.html) · [升降梁练习](https://vicky02aaa.github.io/MoNiHuaBan/lift.html) · [新版演示视频](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.5)
 
 ![障碍矩阵](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.3/matrix.png)
 

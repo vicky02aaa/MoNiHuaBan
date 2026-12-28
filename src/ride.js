@@ -76,6 +76,20 @@ function curvature(s){
  return (bearing(d+.5)-bearing(d-.5))
 }
 const switchback=z=>z%period>=320&&z%period<640
+export const expansionSpecs=Object.freeze({
+ mountain:Object.freeze({id:'mountain',name:'云岭盘山道',color:0xffcf72}),
+ construction:Object.freeze({id:'construction',name:'高架施工区',color:0xffa257}),
+ roof:Object.freeze({id:'roof',name:'天台捷径',color:0xff83c9}),
+ maintenance:Object.freeze({id:'maintenance',name:'地铁检修区',color:0x76f9e8})
+})
+export function expansionAt(z,coast=false){
+ if(z<0||Math.floor(z/period)%2!==1)return null
+ const u=z%period
+ if(u>=160&&u<480)return expansionSpecs.mountain
+ if(u>=640&&u<800)return coast?expansionSpecs.roof:expansionSpecs.construction
+ if(coast&&u>=960&&u<1120)return expansionSpecs.maintenance
+ return null
+}
 export function makeRoute(seed){
  function profile(z,vertical){
   const n=Math.floor(z/160),u=z/160-n,h=mixSeed(seed,n)
@@ -107,6 +121,7 @@ export function makeRoute(seed){
  }
  // The start crest, vehicle surface and camera use the same continuous descent.
  const road=z=>elevation(z)+.21*profile(z,true)+2.8*ease((31-z)/22)
+  +(expansionAt(z)?.id==='mountain'?1.8*Math.sin(Math.PI*(z%period-160)/320)**2:0)
  const floor=road
  const district=n=>{
   const zone=Math.floor(n/2)
@@ -119,6 +134,12 @@ export function makeRoute(seed){
   const start=n*blockSize,end=start+blockSize,area=district(n),label=styles[area]
   const h=mixSeed(seed,n+13)
   if(n<8)return {spots:spots.filter(s=>s.z>=start&&s.z<end),cars:cars.filter(c=>c.z>=start&&c.z<end),area,label}
+  const zone=expansionAt(start+2)
+  if(zone?.id==='mountain'&&n%16===2)return {spots:[{z:start+24,x:-3.45,name:'山脊长杆',type:'rail',key:'g',base:1100,len:28,h:.69}],cars:[{z:start+65,x:3.6}],area,label:zone.name}
+  if(zone?.id==='construction'){
+   const second=n%16===9
+   return {spots:[{z:start+(second?52:18),x:-3.45,name:second?'钢架滑杆':'施工滑台',type:second?'rail':'ledge',key:'g',base:850,len:second?16:18}],cars:[{z:start+74,x:3.65}],area,label:zone.name}
+  }
   const order=mixSeed(seed,Math.floor(n/7)+53)
   const tmpl=spots[pool[(n%7*(1+order%6)+(order>>>12))%7]]
   const z=start+18+h%17
@@ -244,7 +265,8 @@ export function makeRoute(seed){
   {id:'terrace',start:733,end:753,left:-5,right:5,h:()=>3.5},
   {id:'awning',start:759,end:777,left:-.95,right:4.9,h:()=>2.85}
  ]
- const span=z=>spans.find(s=>z%1280>=s.start&&z%1280<s.end)
+ const roofLink={id:'roofLink',start:753,end:759,left:1.35,right:4.9,h:t=>3.5-.65*ease(t)}
+ const span=z=>expansionAt(z,true)?.id==='roof'&&z%period>=roofLink.start&&z%period<roofLink.end?roofLink:spans.find(s=>z%1280>=s.start&&z%1280<s.end)
  function roof(z,x=0){
   const s=span(z)
   return !s||x<s.left||x>s.right?0:s.h((z%1280-s.start)/(s.end-s.start))
@@ -262,7 +284,7 @@ export function makeRoute(seed){
   const y=height(anchor,true)+5.6*(1-t)
   return {s,x,y,a}
  }
- return {spiral,port,lineHeight,park,roof,span,light,stairs,street,wallLinks,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ return {expansion:expansionAt,spiral,port,lineHeight,park,roof,span,light,stairs,street,wallLinks,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>expansionAt(z)?.name||names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -330,6 +352,11 @@ export function makeObstacles(route,block,difficulty='standard'){
  if(block===0)return [shape('jump',33,0,1),shape('duck',54,1,1),shape('side',75,2,1)]
  // Relaxed runs have regular breathing sections; keep the fixed marine
  // sequences and opening tutorial intact for every difficulty.
+ if(expansionAt(base+80)?.id==='construction'){
+  const entries=id==='relaxed'?[[54,'crate'],[106,'gantry']]:id==='extreme'?[[54,'crate'],[86,'gantry'],[118,'trolley']]:[[54,'crate'],[86,'gantry']]
+  const items=entries.map(([offset,form],i)=>({...shape(obstacleForms[form].kind,base+offset,i,1),...obstacleForms[form],form,matrix:block,order:i+1,matrixSize:entries.length,event:'work',zoneId:'construction'}))
+  if(validateObstacleMatrix(route,items))return items
+ }
  if(id==='relaxed'&&block%3===2)return []
  const orders=[['jump','duck','side'],['duck','jump','duck'],['side','jump','duck'],['jump','jump','duck'],['duck','side','jump'],['side','duck','side']]
  const forms={jump:['hurdle','pipe','crate','curb'],duck:['canopy','gantry','sign','lift'],side:['trolley','container','shuttle','tram']}
@@ -464,6 +491,7 @@ export function extremeCourse(block){
  if(u!==960)return []
  return [make(989,0,'jump',-3.55,.83,.46),make(1010,1,'duck',-3.55,.86,1.42,1.12),make(1032,2,'jump',-3.55,.83,.46)].map((o,i)=>({...o,extreme:i,zone:block}))
   .concat(make(1074,3,'side',-3.55,.55,1.05,0,.36))
+  .concat(expansionAt(base+1068,true)?.id==='maintenance'?[{...make(1068,4,'duck',1.25,.62,1.56,1.26),...obstacleForms.lift,form:'lift',baseBottom:1.26,baseH:1.56,zoneId:'maintenance'}]:[])
 }
 export const challengeSpecs=Object.freeze({
  boost:{name:'疾驰接力',goal:2,duration:10,reward:450},
@@ -492,7 +520,7 @@ export class Ride{
   this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
-  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
+  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
@@ -825,6 +853,7 @@ export class Ride{
  say(msg,grade='',ttl=1.18){Object.assign(this,{msg,grade,ttl})}
  award(name,n,grade,big=false,source='trick'){
   this.gainSkill(name,n,grade,big,source)
+  if(this.regionId&&grade!=='Sketchy'&&(big||source==='dodge'))this.regionFx=Math.max(this.regionFx,.65)
   const challenge=this.challenge
   if(challenge?.kind==='stunt'&&this.roadBoost.hits>challenge.startBoost&&this.v>=19&&grade!=='Sketchy'&&source==='trick'&&n>=75&&this.time-this.rushLast>.8&&(big||this.action&&!this.air||name.includes('滑杆')||name.includes('滑台'))){
    this.rushTricks++;this.rushLast=this.time
@@ -849,6 +878,7 @@ export class Ride{
    if(info.z%period===605)info.sideCatch=info.sideCatch||this.y<.74
   }
   this.crossWall=0;this.grind=info
+  if(this.regionId)this.regionFx=.8
   if(info.type!=='wall')Object.assign(info,{style:'board',held:0,done:new Set()})
   this.stroke=this.impulse=this.balanceTime=0
  }
@@ -1162,6 +1192,9 @@ export class Ride{
  advance(dt){
   this.matrixFx=Math.max(0,this.matrixFx-dt)
   if(this.paused||!this.started)return
+  const region=this.route.expansion(this.z,this.coast)
+  this.regionFx=Math.max(0,this.regionFx-dt)
+  if((region?.id??null)!==this.regionId){this.regionId=region?.id??null;this.regionFx=region?.id ? .9:0}
   this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt)
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
   this.protected=Math.max(0,this.protected-dt)
