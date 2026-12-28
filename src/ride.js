@@ -129,6 +129,15 @@ export function makeRoute(seed){
   const car={z:start+59+((h>>>24)%9),x:(x>0?-1:1)*(3.08+((h>>>11)%5)*.12)}
   return {spots:[trick],cars:[car],area,label}
  }
+ function wallLinks(n){
+  const sectionData=section(n),links=[]
+  for(const wall of sectionData.spots.filter(s=>s.type==='wall')){
+   const start=wall.z+wall.len+3
+   const end=Math.min((n+1)*blockSize-3,...sectionData.cars.filter(c=>c.z>start).map(c=>c.z-6))
+   if(end-start>=8)links.push({...wall,z:start,len:Math.min(15,end-start),linked:true,name:'接续墙面',base:1200})
+  }
+  return links
+ }
  function landmark(z){
   const n=Math.floor(z/blockSize),area=district(n)
   if(n<1)return ''
@@ -253,7 +262,7 @@ export function makeRoute(seed){
   const y=height(anchor,true)+5.6*(1-t)
   return {s,x,y,a}
  }
- return {spiral,port,lineHeight,park,roof,span,light,stairs,street,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+ return {spiral,port,lineHeight,park,roof,span,light,stairs,street,wallLinks,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -262,38 +271,69 @@ function ramp(z,x,nearby){
 }
 const railNames={board:'板腹滑杆',fifty:'双桥滑杆',nose:'前桥滑杆'}
 const free={shove:'水平转板',varial:'转板翻',double:'双重翻板',tre:'360 翻板',flip:'翻板',heel:'跟翻',grab:'抓板',spin:'转体 180°',slide:'横滑',jump:'豚跳'}
-// Breakaway road-work obstacles: the same volumes drive the mesh, player and traffic tests.
+// Shared canonical obstacle volumes: generation, swept collision, AI and meshes.
+export const obstacleForms=Object.freeze({
+ hurdle:{kind:'jump',name:'跨越矮栏',h:.46,depth:.20},
+ pipe:{kind:'jump',name:'跃过管线',h:.48,depth:.25},
+ crate:{kind:'jump',name:'跃过货箱',h:.53,depth:.28},
+ curb:{kind:'jump',name:'跨越路台',h:.38,depth:.29},
+ canopy:{kind:'duck',name:'低姿穿过雨棚',bottom:1.14,h:1.49,depth:.21},
+ gantry:{kind:'duck',name:'下蹲穿越门架',bottom:1.12,h:1.43,depth:.22},
+ sign:{kind:'duck',name:'避开悬挂牌',bottom:1.13,h:1.51,depth:.18},
+ lift:{kind:'duck',name:'下蹲穿越升降梁',bottom:1.26,h:1.56,depth:.22,lift:.10,postTop:1.72},
+ trolley:{kind:'side',name:'避让巡检车',h:1.12,depth:.52,w:1.12,motion:.68},
+ container:{kind:'side',name:'避让横移货箱',h:1.48,depth:.72,w:1.32,motion:.64},
+ shuttle:{kind:'side',name:'避让穿行车辆',h:1.62,depth:.76,w:1.36,motion:.59,variant:'van'},
+ tram:{kind:'side',name:'避让横穿电车',h:1.83,depth:.82,w:1.62,motion:.48,variant:'tram'}
+})
 export function obstacleParts(o){
- const x=o.x,w=o.w
- if(o.kind==='duck')return [{x,w,h:o.h,bottom:o.bottom},{x:x-w,w:.085,h:o.h,bottom:0},{x:x+w,w:.085,h:o.h,bottom:0}]
+ const x=o.x,w=o.w,top=o.postTop??o.h
+ if(o.kind==='duck')return [{x,w,h:o.h,bottom:o.bottom},{x:x-w,w:.085,h:top,bottom:0},{x:x+w,w:.085,h:top,bottom:0}]
  return [{x,w,h:o.h,bottom:0}]
 }
 export function obstacleOverlap(o,x,y,height,r=.32){
  return obstacleParts(o).some(b=>Math.abs(x-b.x)<b.w+r&&y<b.h+.025&&y+height>b.bottom-.025)
 }
 export function obstacleHeight(duck){return 1.78-.79*clamp(duck,0,1)}
+export function obstacleState(o,time){
+ const x=o.kind==='side'?o.baseX+(o.motion??.65)*Math.sin(time*(o.variant==='tram'?1.05:1.75)+o.phase):o.baseX
+ const dy=o.lift?o.lift*Math.sin(time*1.6+o.phase):0
+ return {x,bottom:o.baseBottom==null?o.bottom:o.baseBottom+dy,h:o.baseH==null?o.h:o.baseH+dy}
+}
+// Each generated matrix preserves a continuous outer bypass.
+export function validateObstacleMatrix(route,items){
+ if(!items.length)return true
+ for(let i=0;i<items.length;i++){
+  const o=items[i],surface=route.pavement(o.z)
+  if(surface.joined||Math.abs(route.curvature(o.z))>.045)return false
+  if(o.kind==='jump'&&(o.h>.55||o.depth>.3))return false
+  if(o.kind==='duck'&&(o.bottom-(o.lift||0)<1.10||o.bottom+(o.lift||0)>=1.5))return false
+  if(i&&o.z-items[i-1].z<28+o.depth+items[i-1].depth)return false
+ }
+ return [-3.65,3.65].some(x=>items.every(o=>{
+  const probe={...o,x:o.baseX,w:o.w+(o.kind==='side'?(o.motion??.65):0)}
+  return Math.abs(x)+.42<route.pavement(o.z).main&&!obstacleOverlap(probe,x,0,1.78,.42)
+ }))
+}
 export function makeObstacles(route,block){
  const base=block*160,seed=mixSeed(route.seed,block+318)
  const shape=(kind,z,i,sign)=>({id:block*4+i,kind,z,baseX:kind==='side'?sign*1.65:0,x:kind==='side'?sign*1.65:0,w:kind==='side'?1.08:kind==='duck'?2.44:2.16,h:kind==='side'?1.12:kind==='duck'?1.42:.45,bottom:kind==='duck'?1.12:0,depth:kind==='side'?.65:.18,phase:(seed%31)*.21,hit:false,resolved:false,near:false})
  if(block===0)return [shape('jump',33,0,1),shape('duck',54,1,1),shape('side',75,2,1)]
- const kinds=['jump','duck','side'],out=[]
- const features=[...route.section(block*2).spots,...route.section(block*2+1).spots]
- const parked=[...route.section(block*2).cars,...route.section(block*2+1).cars]
- for(let z=base+24+seed%8;z<base+144&&out.length<3;z+=5){
-  if(out.length&&z-out.at(-1).z<21||features.some(s=>z>s.z-8&&z<s.z+(s.len||0)+9)||parked.some(c=>Math.abs(c.z-z)<8))continue
-  if(Math.abs(route.curvature(z))>.045||route.pavement(z).joined)continue
-  const i=out.length,kind=kinds[(i+((seed>>>8)%3))%3]
-  const o=shape(kind,z,i,((seed>>>i)&1)?1:-1)
-  // Seeded arcade traffic events use the existing swept collision and leave a side opening.
-  if(kind==='side'&&block>=2){
-   const area=route.section(Math.floor(z/blockSize)).area
-   const variant=area===3?'tram':(seed%3!==0?'van':null)
-   if(variant)Object.assign(o,{variant,w:variant==='tram'?1.62:1.36,h:variant==='tram'?1.83:1.62,depth:variant==='tram'?.82:.76,motion:variant==='tram'?.48:.59})
-  }
-  if(!o.variant&&(seed%3===0||block%5===2))o.event='work'
+ const orders=[['jump','duck','side'],['duck','jump','duck'],['side','jump','duck'],['jump','jump','duck'],['duck','side','jump'],['side','duck','side']]
+ const forms={jump:['hurdle','pipe','crate','curb'],duck:['canopy','gantry','sign','lift'],side:['trolley','container','shuttle','tram']}
+ const order=orders[seed%orders.length],out=[],sign=seed&8?1:-1
+ const sections=[block*2-1,block*2,block*2+1,block*2+2].filter(n=>n>=0).map(n=>route.section(n))
+ const features=sections.flatMap(s=>s.spots),parked=sections.flatMap(s=>s.cars)
+ for(let z=base+22+seed%7;z<base+144&&out.length<3;z+=4){
+  if(out.length&&z-out.at(-1).z<30||features.some(s=>z>s.z-8&&z<s.z+(s.len||0)+(s.type==='wall'?21:9))||parked.some(c=>Math.abs(c.z-z)<8))continue
+  if([-2,0,2].some(d=>Math.abs(route.curvature(z+d))>.045||route.pavement(z+d).joined))continue
+  const i=out.length,kind=order[i],choices=forms[kind],form=choices[mixSeed(seed,i+23)%choices.length]
+  const o={...shape(kind,z,i,sign),...obstacleForms[form],form,matrix:block,order:i+1,event:'work'}
+  if(o.lift){o.baseBottom=o.bottom;o.baseH=o.h}
+  if(!validateObstacleMatrix(route,[...out,o]))continue
   out.push(o)
  }
- return out
+ return out.map(o=>({...o,matrixSize:out.length}))
 }
 // Pickup stations are generated independently of frame rate. Visuals and the swept
 // collection test use this same route-local centre, height and radius.
@@ -424,7 +464,7 @@ export class Ride{
  constructor(seed=(Math.random()*4294967296)>>>0,mode='free'){
   this.route=makeRoute(seed)
   this.metroBoostLap=-1;this.metroBoostUsed=new Set();this.metroContacts=0;this.metroContactTime=0;this.lastPortAward=-1;this.loop=this.carJump=this.portName=this.departed=this.onCarriage=null
-  this.charge=0;this.pump=0;this.pumpWork=0;this.compression=0;this.pumpLock=0;this.landingLoss=0;this.expressAt=null;this.arrival=null;this.snapAssist='standard';this.fromRail=null;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
+  this.charge=0;this.pump=0;this.pumpWork=0;this.compression=0;this.pumpLock=0;this.landingLoss=0;this.expressAt=null;this.arrival=null;this.snapAssist='standard';this.fromRail=null;this.fromWall=false;this.practiceNoCapture=false;this.crossWall=0;this.pivotTime=0;this.roof=0;this.distance=0;this.coast=false;this.manualLine=false;this.chain=0;this.pending=[];this.mult=1;this.lastMove="";this.skid=0;this.side=1;this.driftSide=1;this.lastSlide=-10
   this.noseBalance=false;this.wallKick=0;this.balanceTime=0;this.stroke=0;this.strokes=0;this.impulse=0;this.manual=0;this.lean=0;this.brake=0;this.kick=0;this.scrape=0;this.pop=0;this.turn=0
   this.spots=spots.slice()
   this.cars=cars.slice()
@@ -439,7 +479,7 @@ export class Ride{
   this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
-  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
+  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=13.5;this.pickupStream();this.boostStream()}
@@ -545,7 +585,7 @@ export class Ride{
  boostStream(){
   if(this.mode!=='escape')return
   this.boostBlock=Math.max(this.boostBlock,Math.max(0,Math.floor((this.z-35)/160)))
-  while(this.boostBlock*160<=this.z+165){const block=this.boostBlock++;this.boostPads.push(...makeBoostPads(this.route,block),...marineCourse(block).pads)}
+  while(this.boostBlock*160<=this.z+140){const block=this.boostBlock++;this.boostPads.push(...makeBoostPads(this.route,block),...marineCourse(block).pads)}
   this.boostPads=this.boostPads.filter(p=>p.z+p.len>=this.z-35)
  }
  activateBoost(p){
@@ -616,8 +656,8 @@ export class Ride{
   if(this.mode!=='escape')return
   this.obstacleStream()
   for(const o of this.obstacles){
-   const oldX=o.x
-   if(o.kind==='side')o.x=o.baseX+(o.motion??.65)*Math.sin(this.time*(o.variant==='tram'?1.05:1.75)+o.phase)
+   const oldX=o.x,oldBottom=o.bottom,oldH=o.h
+   if(o.kind==='side'||o.lift)Object.assign(o,obstacleState(o,this.time))
    if(o.hit||o.resolved)continue
    if(this.loop!=null){if(this.z>o.z+o.depth+.38)o.resolved=true;continue}
    if(o.coast&&(!before.coast||!this.coast)){if(this.z>o.z+o.depth+.39)o.resolved=true;continue}
@@ -632,12 +672,13 @@ export class Ride{
     for(let i=0;i<=4;i++){
      const t=begin+(end-begin)*i/4,x=oldSide+(side-oldSide)*t,y=oldY+(newY-oldY)*t
      const duck=before.duck+(this.duck-before.duck)*t
-     const probe={...o,x:oldX+(o.x-oldX)*t}
+     const probe={...o,x:oldX+(o.x-oldX)*t,bottom:(oldBottom??0)+((o.bottom??0)-(oldBottom??0))*t,h:oldH+(o.h-oldH)*t}
      if(Math.abs(x-probe.x)<o.w+.5)o.near=true
      if(Math.abs(x-probe.x)<o.w-.12)o.preciseNear=true
      if(obstacleOverlap(probe,x,y,obstacleHeight(duck))){
       o.hit=o.resolved=true
       if(o.extreme!=null)this.extreme.chain=0
+      if(o.matrix!=null)this.matrixChain={id:o.matrix,count:0,best:this.matrixChain.best}
       if(this.items.buff.guard>0){this.items.buff.guard=0;this.say('缓冲芯片 · 抵消碰撞','PICKUP',.8);this.protected=Math.max(this.protected,.45)}
       else if(this.absorbShield('路障')){this.scrape=.12;this.protected=Math.max(this.protected,.45)}
       else{
@@ -662,6 +703,12 @@ export class Ride{
     }
     if(o.optional&&!o.near||!o.coast&&before.coast&&this.coast&&!o.near||o.coast&&!o.optional&&!o.near&&this.x<-2.55&&this.z%1280>=979&&this.z%1280<1085)continue
     this.avoided++
+    if(o.matrix!=null){
+     const m=this.matrixChain
+     if(m.id!==o.matrix){m.id=o.matrix;m.count=0}
+     if(o.order===m.count+1&&(o.near||o.kind==='side')){m.count++;m.best=Math.max(m.best,m.count);this.matrixFx=.38}
+     else m.count=0
+    }
     this.award(o.kind==='jump'&&o.near?'跃过围挡':o.kind==='duck'&&o.near?'低姿穿越':o.variant==='tram'?'电车穿越':o.variant==='van'?'封路突破':'侧向闪避',o.variant?320:220,'Clean',false,o.near||o.kind==='side'?'dodge':'bypass')
     if(o.extreme===2&&this.extreme.chain===3)this.say('极限捷径 · +1200','Perfect',1.5)
     if(this.pursuit)this.pursuit.evade=Math.max(this.pursuit.evade,.32)
@@ -708,14 +755,14 @@ export class Ride{
    for(const o of this.obstacles){
     if(o.hit)continue
     const gap=(o.z-c.z)*c.dir-c.len-o.depth
-    if(gap> -1&&gap<23&&obstacleOverlap(o.variant?{...o,x:o.baseX,w:o.w+o.motion}:o,c.x,0,3,c.width+.12))limit=Math.min(limit,Math.max(0,(gap-1.1)*.65))
+    if(gap> -1&&gap<23&&obstacleOverlap(o.kind==='side'?{...o,x:o.baseX,w:o.w+(o.motion??.65)}:o,c.x,0,3,c.width+.12))limit=Math.min(limit,Math.max(0,(gap-1.1)*.65))
    }
    c.v+=clamp(limit-c.v,-10*dt,3*dt)
    const previousCarZ=c.z
    c.z+=c.dir*c.v*dt
    // Prevent a moving construction cart from crossing the vehicle volume.
    for(const o of this.obstacles){
-    if(o.hit||!obstacleOverlap(o.variant?{...o,x:o.baseX,w:o.w+o.motion}:o,c.x,0,3,c.width+.12))continue
+    if(o.hit||!obstacleOverlap(o.kind==='side'?{...o,x:o.baseX,w:o.w+(o.motion??.65)}:o,c.x,0,3,c.width+.12))continue
     const stop=o.z-c.dir*(c.len+o.depth+.22)
     if((stop-previousCarZ)*c.dir>=0&&(c.z-stop)*c.dir>0){c.z=stop;c.v=0}
     else if(Math.abs(c.z-o.z)<c.len+o.depth&&obstacleOverlap(o,c.x,0,3,c.width)){
@@ -853,7 +900,7 @@ export class Ride{
     this.wallKick=.54;this.turn=.36
     if(this.z-(g.entry??g.z)>2)this.pending.push(['蹬墙反跳',320])
    }
-   this.launch('jump',5.65,{...g,base:g.base*(.36+.64*meters),grade:meters>.92?'Perfect':'Clean'});this.fromRail=g.z
+   this.launch('jump',5.65,{...g,base:g.base*(.36+.64*meters),grade:meters>.92?'Perfect':'Clean'});this.fromRail=g.z;this.fromWall=g.type==='wall'
    return
   }
   if(k==='g'&&this.coast&&!this.grind&&Math.abs(this.x-2.55)<.92){
@@ -975,7 +1022,7 @@ export class Ride{
   this.departed=this.onCarriage
   this.leap=this.coast&&this.roof>=5&&vy>0
   this.toAwning=this.coast&&this.roof===3.5&&vy>0
-  this.charge=this.compression=0;this.fromRail=null
+  this.charge=this.compression=0;this.fromRail=null;this.fromWall=false
   this.balanceTime=0;this.land=0;this.stroke=this.impulse=0;this.pop=.14;this.air=true;this.vy=vy;this.slide=0;this.lift=0
   this.skid=0;this.action={type,t:0,q,duration:q?(type==='spin'?.94:.64):.42}
  }
@@ -984,7 +1031,7 @@ export class Ride{
   const a=this.action,enhanced=this.snapAssist==='enhanced'
   if(a.type!=='jump'&&a.type!=='grab'&&a.t<a.duration*.8)return false
   const u=this.z%period
-  const candidates=this.coast?this.route.street(this.z):this.spots.filter(r=>r.len)
+  const candidates=this.coast?this.route.street(this.z):[...this.spots.filter(r=>r.len),...this.route.wallLinks(Math.floor(this.z/blockSize))]
   if(this.coast&&u>=1156&&u<1197)candidates.push({type:'rail',port:true,stair:true,z:this.z-u+1156,x:2.55,len:42,h:this.route.lineHeight(this.z),base:750,name:u<1172?'自动扶梯扶手':'海港滑线'})
   const limit=enhanced?1.48:1.12
   const direction=Number(this.keys.has('d'))-Number(this.keys.has('a'))
@@ -992,7 +1039,7 @@ export class Ride{
    if(r.z===this.fromRail||this.z<r.z||this.z>r.z+r.len-Math.max(1,this.v*.12))return false
    const x=this.route.railX(r,this.z),dx=x-this.x,wall=r.type==='wall',h=wall?1.38:r.h??.78
    if(Math.abs(dx)>limit||direction*dx<-.28)return false
-   if(wall)return !this.wallKick&&this.x>=x-.15&&this.y>=.52&&this.y<=h+.65
+   if(wall)return (!this.wallKick||this.fromWall&&r.linked&&this.wallKick<.32)&&this.x>=x-.15&&this.y>=.52&&this.y<=h+.95
    if(this.vy>0||this.y<h-.29||this.y>h+(enhanced?.72:.5))return false
    if(this.y<h-.025&&Math.abs(dx)<(r.type==='ledge'?.74:.49))return false
    // A nearby rail is eligible only on the current surface and within clear reach.
@@ -1003,8 +1050,8 @@ export class Ride{
   const swap=this.fromRail!=null,wall=r.type==='wall'
   this.storeMove()
   if(this.spots[this.idx]===r)this.idx++
-  this.enterRail({...r,h:r.h??.78,entry:this.z,assisted:true,sideCatch:!wall&&this.y<(r.h??.78)-.025,grade:'Clean',name:wall?'贴墙滑行':swap&&r.name.includes('阶梯')?'空中换杆':r.name,base:r.base+(swap&&!wall?260:0)})
-  this.air=false;this.action=null;this.vy=this.lift=this.turn=this.vx=this.slide=0
+  this.enterRail({...r,h:r.h??.78,entry:this.z,assisted:true,sideCatch:!wall&&this.y<(r.h??.78)-.025,grade:'Clean',name:wall?(swap&&this.fromWall?'空中换墙':'贴墙滑行'):swap&&r.name.includes('阶梯')?'空中换杆':r.name,base:r.base+(swap&&!wall?260:0)})
+  this.air=false;this.action=null;this.wallKick=0;this.vy=this.lift=this.turn=this.vx=this.slide=0
   this.say(this.grind.name,'辅助吸附',.65)
   return true
  }
@@ -1030,8 +1077,17 @@ export class Ride{
    p.respite=Math.max(0,p.respite-dt)
    if(p.respite===0){
     p.z=this.z-18;p.x=-2;p.coast=this.coast;p.v=Math.max(12,this.v-1);p.gap=p.nearest=18;p.grace=2;p.wings=[]
-    const gate=!p.coast&&this.obstacles.find(o=>!o.hit&&Math.abs(p.z-o.z)<o.depth+.94&&obstacleOverlap(o,p.x,0,1.9,.48))
-    if(gate)p.x=gate.kind==='side'?-Math.sign(gate.baseX)*3.45:-3.45
+    // Return on a collision-free road position, including moving vehicles and trains.
+    const width=p.coast?Math.max(1.3,this.route.pavement(Math.max(0,p.z)).branch-.65):3.5
+    const lanes=[clamp(-2,-width,width),clamp(2,-width,width),-width,width,0]
+    let found=false
+    for(let back=0;back<=36&&!found;back+=.5){
+     const z=this.z-18-back
+     for(const x of lanes)if(this.patrolClear(p,z,x)){p.z=z;p.x=x;found=true;break}
+    }
+    // If no location is clear yet, stay out of view until the next retry.
+    if(!found){p.respite=.5;return}
+    p.gap=p.nearest=this.z-p.z
    }
    return
   }
@@ -1069,6 +1125,7 @@ export class Ride{
   // Distance is feedback only; safe riding and braking never cause an automatic loss.
  }
  mistake(kind,distinct=false){
+  if(this.practiceNoCapture)return false
   const p=this.pursuit
   if(!p||p.caught||p.hitGuard>0&&!distinct)return false
   if(this.items.buff.guard>0){this.items.buff.guard=0;p.hitGuard=.65;return false}
@@ -1090,6 +1147,7 @@ export class Ride{
   return !this.traffic.some(c=>Math.abs(c.z-z)<c.len+.94&&Math.abs(c.x-x)<c.width+.49)
  }
  advance(dt){
+  this.matrixFx=Math.max(0,this.matrixFx-dt)
   if(this.paused||!this.started)return
   this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt)
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
@@ -1209,7 +1267,7 @@ export class Ride{
     {const eased=smooth(this.x+target-this.route.railX(r,old),target,r.sideCatch?21:19);this.x=r.assisted?this.x+clamp(eased-this.x,-8*dt,8*dt):eased}
   }
   // Keep the board on the street side even during an early dismount.
-  if(!this.coast&&this.spots.some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
+  if(!this.coast&&[...this.spots,...this.route.wallLinks(Math.floor(this.z/blockSize))].some(s=>s.type==='wall'&&this.z>=s.z-1&&this.z<=s.z+s.len+1)){
    if(this.x< -3.8){this.x=-3.8;this.vx=Math.max(0,this.vx);this.turn=Math.max(0,this.turn)}
   }
   if(surface.joined&&!this.grind&&this.manualLine&&this.y<.15){
@@ -1379,7 +1437,7 @@ export class Ride{
    }
    else this.y=g.type==='wall'?f*1.38:.78*clamp((this.z-g.z+2)/2,0,1)
    if(this.z>g.z+g.len+(g.stair?0:this.v*.17)){
-    this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',g.port?-2.6:1);this.fromRail=g.z
+    this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',g.port?-2.6:1);this.fromRail=g.z;this.fromWall=g.type==='wall'
    }
   }else if(!this.air){
    let h=this.coast?surfaceY:ramp(this.z,this.x,this.spots)

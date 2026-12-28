@@ -42,10 +42,10 @@ test('capture and blocked menus cannot send gameplay actions; Esc still reaches 
  wait=false;r.keydown(event('w'));r.keydown(event('Escape'));assert.deepEqual(seen,[['escape',true]])
 })
 test('practice routes start at documented locations with valid support and independent session',()=>{
- const expected=[920,978,517,253,1120]
+ const expected=[920,978,517,253,1120,680,2762]
  for(let i=0;i<practiceRoutes.length;i++){
   const g=newPractice(practiceRoutes[i][0])
-  assert.equal(g.z,expected[i]);assert.equal(g.distance,g.z);assert.equal(g.mode,i<2?'escape':'free')
+  assert.equal(g.z,expected[i]);assert.equal(g.distance,g.z);assert.equal(g.mode,i<2||i>=5?'escape':'free')
   assert(Number.isFinite(g.roof)&&g.idx>=0);assert.equal(g.total,0)
   g.press('w');for(let j=0;j<20;j++)g.step(1/120);assert(g.z>expected[i])
   assert.equal(newPractice(practiceRoutes[i][0]).z,expected[i])
