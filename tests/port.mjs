@@ -22,7 +22,7 @@ function run(g,end,drive=()=>{}){
  return names
 }
 test('port practice HTML and the same freight line on later laps',()=>{
- const page=readFileSync('dist/疾速滑行-v8.6-海港练习.html','utf8')
+ const page=readFileSync('dist/疾速滑行-v8.7-海港练习.html','utf8')
  assert(page.includes('z:1120,distance:1120,v:16,x:2.55,coast:true'))
  for(const lap of [0,1280,2560]){
   const g=setup(1120+lap,2.55,16)

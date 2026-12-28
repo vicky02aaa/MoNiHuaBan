@@ -2,7 +2,7 @@
 
 # 疾速滑行 · 樱海来风
 
-**v8.6 · 光影疾驰**
+**v8.7 · 动态危机**
 
 从樱花坡顶一路疾驰，在都市、列车、海底隧道和海港间自由选路。
 无限下坡 × 极限逃亡 × 街头特技 · 原创日漫风格 3D 滑板游戏
@@ -11,17 +11,27 @@
 [![Release](https://img.shields.io/github/v/release/vicky02aaa/MoNiHuaBan?style=for-the-badge&color=DD7059)](https://github.com/vicky02aaa/MoNiHuaBan/releases/latest)
 [![Stars](https://img.shields.io/github/stars/vicky02aaa/MoNiHuaBan?style=for-the-badge)](https://github.com/vicky02aaa/MoNiHuaBan/stargazers)
 
-[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.6) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
+[直接试玩](https://vicky02aaa.github.io/MoNiHuaBan/) · [下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v8.7) · [全部版本](https://github.com/vicky02aaa/MoNiHuaBan/releases)
 
 ![v8.2 开场玩法菜单](https://raw.githubusercontent.com/vicky02aaa/MoNiHuaBan/main/media/v8.2/menu.png)
 
 </div>
 
+## v8.7 · 动态危机
+- 极限逃亡中按地图种子随机触发限时街区事件：街区封路、施工应急通道、山道避险、车辆警报。
+- 提前约 50 米预警；跳跃、低姿穿越、侧闪连段全部成功才有额外 500 分及对应道具，绕路或超时只失去奖励，不增加追捕失误。
+- 休闲、进阶、极限依次增加事件频率，事件沿用已有验证过的障碍矩阵和碰撞体，不改变操控。
+- [动态危机专项练习](https://vicky02aaa.github.io/MoNiHuaBan/crisis.html) · [真实操作录屏](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v8.7/v8.7-actual-play.webm)
+
+| 跳跃 | 下蹲 |
+| --- | --- |
+| ![上跳](media/v8.7/crisis-jump.png) | ![低姿](media/v8.7/crisis-duck.png) |
+
 ## 选择你的玩法
 
 | 极限逃亡 | 自由滑行 | 专项练习 |
 | --- | --- | --- |
-| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 十一处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港、障碍矩阵、动态升降梁。 |
+| 开局即追捕，闪避障碍、收集道具和蓄能技能。8 秒内连续两次有效失误结束。 | 不受追捕限制，在无限地图探索分支及特技路线。 | 十二处直达练习：双线列车、海底捷径、碗池半管、街头特技、潮汐货港、障碍矩阵、动态升降梁。 |
 
 | 城市特技 | 海底线路 |
 | --- | --- |

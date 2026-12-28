@@ -11,17 +11,18 @@ export const practiceRoutes=[
  ['mountain','云岭盘山道','1452 m','穿过山地弯道，跳跃接山脊长杆。'],
  ['construction','高架施工区','1962 m','连续跳跃货箱并下蹲通过门架。'],
  ['maintenance','地铁检修区','2340 m','低姿穿过局部动态升降梁。'],
- ['roof','天台捷径','2032 m','跨越屋顶连桥，接雨棚后回到街道。']
+ ['roof','天台捷径','2032 m','跨越屋顶连桥，接雨棚后回到街道。'],
+ ['crisis','动态危机','660 m','限时连续上跳、下蹲和侧闪，赢取稀有道具。']
 ]
 export function newPractice(id){
- const escape=['train','extreme','matrix','lift','construction','maintenance'].includes(id),g=new Ride(3101,escape?'escape':'free')
- const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
+ const escape=['train','extreme','matrix','lift','construction','maintenance','crisis'].includes(id),g=new Ride(3101,escape?'escape':'free')
+ const start={train:{z:920,v:13,x:-7.8,coast:true,time:4,arrival:0},extreme:{z:978,v:18,x:-3.55,coast:true},park:{z:517,v:19,x:1.45,coast:true},street:{z:253,v:15,x:-3.65,coast:false},harbor:{z:1120,v:16,x:2.55,coast:true},crisis:{z:660,v:18,x:0,coast:false},matrix:{z:680,v:18,x:0,coast:false},lift:{z:2762,v:18,x:0,coast:false},mountain:{z:1452,v:15,x:-3.45,coast:false},construction:{z:1962,v:17,x:0,coast:false},maintenance:{z:2340,v:17,x:1.25,coast:true},roof:{z:2032,v:14,x:2.55,coast:true}}[id]
  if(!start)throw Error('Unknown practice route')
  Object.assign(g,start,{distance:start.z,manualLine:true})
  g.y=g.roof=g.coast?Math.max(g.route.park(g.z,g.x),g.route.roof(g.z,g.x)):0
  g.stream();g.idx=g.spots.findIndex(s=>s.z>g.z);if(g.idx<0)g.idx=g.spots.length
  if(escape){g.pursuit.z=g.z-28;g.pursuit.grace=5;g.obstacleStream();g.pickupStream();g.boostStream()}
- if(['matrix','lift','construction','maintenance'].includes(id)){g.started=false;g.practiceNoCapture=true;g.pursuit.grace=100}
+ if(['matrix','lift','construction','maintenance','crisis'].includes(id)){g.started=false;g.practiceNoCapture=true;g.pursuit.grace=100}
  return g
 }
 export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume}){
@@ -35,7 +36,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.6</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
+   content.innerHTML='<header class="menu-heading"><h1>疾速滑行<span>8.7</span></h1><p>樱海来风</p></header><div class="mode-grid">'+
     '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
     '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
     '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()

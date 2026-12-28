@@ -1,1 +1,1 @@
-{"name":"shiosai-downhill","version":"8.6.0","type":"module","private":true,"scripts":{"test":"node --experimental-test-isolation=none --test tests/*.mjs","build":"node build.mjs"}}
+{"name":"shiosai-downhill","version":"8.7.0","type":"module","private":true,"scripts":{"test":"node --experimental-test-isolation=none --test tests/*.mjs","build":"node build.mjs"}}

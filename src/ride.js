@@ -390,6 +390,17 @@ export function makeObstacles(route,block,difficulty='standard'){
  }
  return out.map(o=>({...o,matrixSize:out.length}))
 }
+// A crisis uses an existing validated obstacle matrix, never stacks extra geometry.
+export function crisisPlan(route,block,difficulty='standard',gates=makeObstacles(route,block,difficulty)){
+ if(block<2||gates.length<2||gates.some(o=>o.coast)||!validateObstacleMatrix(route,gates))return null
+ const id=normalizeDifficulty(difficulty),seed=mixSeed(route.seed,block+8713)
+ if(block===0||seed%({relaxed:5,standard:3,extreme:2}[id])!==0)return null
+ const region=expansionAt(gates[0].z,false)?.id
+ const kind=region==='construction'?'work':region==='mountain'?'ridge':gates.some(o=>o.variant)?'crossing':'street'
+ const spec={work:['施工应急通道','guard'],ridge:['山道急转避险','wind'],crossing:['穿行车辆警报','cooldown'],street:['街区突发封路','prism']}[kind]
+ const first=gates[0].z,last=gates.at(-1).z
+ return {id:block,kind,name:spec[0],reward:spec[1],first,last,count:gates.length,duration:Math.ceil((last-first+52)/difficultyProfiles[id].speed)+({relaxed:6,standard:4,extreme:2}[id])}
+}
 // Pickup stations are generated independently of frame rate. Visuals and the swept
 // collection test use this same route-local centre, height and radius.
 export const pickupSpecs=Object.freeze({
@@ -536,7 +547,7 @@ export class Ride{
   this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
-  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
+  this.crises=[];this.crisis=null;this.crisisResult=null;this.crisisWins=0;this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
@@ -680,6 +691,7 @@ export class Ride{
  challengeStep(dt){
   if(this.mode!=='escape')return
   if(this.challengeResult){this.challengeResult.left-=dt;if(this.challengeResult.left<=0)this.challengeResult=null}
+  if(this.crisis)return
   const block=Math.floor(this.z/160),u=this.z%160
   if(!this.challenge&&block!==this.challengeBlock&&u>=9&&u<=35){
    this.challengeBlock=block
@@ -698,13 +710,30 @@ export class Ride{
    this.challengeResult={name:s.name,won:true,left:2.4};this.challenge=null
   }else if(c.left<=0){this.challengeResult={name:s.name,won:false,left:1.8};this.challenge=null}
  }
+ crisisStep(dt){
+  if(this.mode!=='escape')return
+  if(this.crisisResult){this.crisisResult.left-=dt;if(this.crisisResult.left<=0)this.crisisResult=null}
+  if(!this.crisis&&!this.coast){
+   const p=this.crises.find(e=>!e.done&&e.first>=this.z&&e.first-this.z<=50)
+   if(p){p.done=true;this.crisis={...p,left:p.duration,progress:0};this.challenge=null;this.challengeBlock=p.id}
+  }
+  const c=this.crisis;if(!c)return
+  c.left-=dt
+  const gates=this.obstacles.filter(o=>o.crisis===c.id)
+  c.progress=gates.filter(o=>o.crisisClean&&!o.hit).length
+  const failed=this.coast||gates.some(o=>o.hit||o.resolved&&!o.crisisClean)||c.left<=0
+  if(failed||c.progress===c.count){
+   this.crisisResult={name:c.name,won:!failed,left:2.8,reward:c.reward};this.crisis=null
+   if(!failed){this.crisisWins++;this.bank+=500;this.collectPickup({kind:c.reward,z:this.z,collected:false});this.say(c.name+' · +500 / '+pickupSpecs[c.reward].name,'Perfect',1.6)}
+  }
+ }
  speedCeiling(){return this.skill.active==='dash'?32:Math.max(this.roadBoost.left>0?30:this.items.buff.wind>0?27:this.difficultyProfile.cap,this.v)}
  obstacleStream(){
   if(!this.pursuit&&this.mode!=='escape')return
   while(this.obstacleBlock*160<=this.z+195){
-   const block=this.obstacleBlock++;this.obstacles.push(...makeObstacles(this.route,block,this.difficulty),...marineCourse(block).gates,...extremeCourse(block));this.obstacles.sort((a,b)=>a.z-b.z)
+   const block=this.obstacleBlock++,gates=makeObstacles(this.route,block,this.difficulty),plan=crisisPlan(this.route,block,this.difficulty,gates);if(plan){this.crises.push(plan);for(const o of gates)o.crisis=plan.id}this.obstacles.push(...gates,...marineCourse(block).gates,...extremeCourse(block));this.obstacles.sort((a,b)=>a.z-b.z)
   }
-  this.obstacles=this.obstacles.filter(o=>o.z>=this.z-35)
+  this.obstacles=this.obstacles.filter(o=>o.z>=this.z-35||this.crisis?.id===o.crisis&&o.crisis!=null);this.crises=this.crises.filter(c=>c.last>=this.z-45||this.crisis?.id===c.id)
  }
  nextObstacle(range=41){
   return this.mode==='escape'?this.obstacles.find(o=>!!o.coast===this.coast&&(!o.optional||Math.abs(this.x-o.x)<o.w+.65)&&!(this.coast&&this.z%1280>=979&&this.z%1280<1085&&this.x<-2.55&&!o.optional)&&!o.hit&&!o.resolved&&o.z+o.depth+.38>=this.z&&o.z-this.z<range):null
@@ -750,6 +779,7 @@ export class Ride{
    }
    if(!o.resolved&&this.z>far){
     o.resolved=true
+    if(o.crisis!=null)o.crisisClean=!this.coast&&!before.coast&&(o.kind==='side'||!!o.preciseNear)
     if(o.extreme!=null){
      const e=this.extreme
      if(o.extreme===0){e.zone=o.zone;e.chain=o.preciseNear?1:0}
@@ -1126,6 +1156,7 @@ export class Ride{
   this.itemStep(dt,before)
   this.boostStep(dt,before)
   if(this.pursuit)this.chase(dt)
+  this.crisisStep(dt)
   this.challengeStep(dt)
  }
  chase(dt){
