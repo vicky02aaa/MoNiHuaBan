@@ -1376,12 +1376,14 @@ export function buildWorld(T,scene){
     if(z%1280>=804)marina(z,route)
    }
    else if(bends)passRoad(z,pavement,route)
-   else if(split&&pavement.shop)arcade(graph.links[1],z,pavement,route)
+   else if(split&&pavement.shop&&route.expansion(z,true)?.id!=='roof')arcade(graph.links[1],z,pavement,route)
    else if(split){
     const offset=route.fork(z)
     if(offset>.001){
-     const mainCenter=center
+     const mainCenter=center,mainRoad=road
+     const roofZone=route.expansion(z,true)?.id==='roof'
      center=d=>mainCenter(d)+route.fork(d)-offset
+     if(roofZone)road=d=>route.height(d,true)
      path(offset,-.33,z,10.3,.64,2.06,0x446580)
      path(offset,-.045,z,2*pavement.branch,.088,2.04,0x536680)
      for(const r of [-1,1]){
@@ -1394,7 +1396,7 @@ export function buildWorld(T,scene){
      if(z%6===0)path(offset,.014,z,.12,.024,1.9,0x97fff3)
      const u=z%1280,span=route.span(z)
      const mint=0x4ef8dc,orange=0xff9134,pink=0xff5489,steel=0x213658
-     if(u===668){
+     if(u===668&&!roofZone){
       sign(center(z)+offset-3,road(z)+3.9,z,3.51,.92,'←  滨街','#157c87')
       sign(center(z)+offset+1.55,road(z)+3.9,z,5.2,.92,'P   停车楼   ↑','#bc542d')
      }
@@ -1461,7 +1463,7 @@ export function buildWorld(T,scene){
        if(j%4===1)piece(0,-.045,.095,.44,white)
       }
      }
-     if(u>=680&&u<=752&&(u<694||u>722)){
+     if(u>=680&&u<=752&&(u<694||u>722)&&!roofZone){
       // Open parking bays: vehicles sit beyond the playable street width.
       const x=offset+8.21
       path(x,-2.84,z,5.79,5.59,2.01,steel)
@@ -1488,13 +1490,13 @@ export function buildWorld(T,scene){
        path(offset-6.5,2.35,z,2.68,.16,2.012,0x53919e)
       }
      }
-     if(u>=756&&u<=776){
+     if(u>=756&&u<=776&&!roofZone){
       path(offset+6.36,-.78,z,2.53,7.47,2.018,0x392746)
       path(offset+5.07,1.37,z,.066,2.24,1.88,0xffbc81)
       path(offset+5.05,2.77,z,.19,.16,2.012,pink)
       if(u===764)sign(center(z)+offset+5.86,road(z)+4.1,z,3.24,.82,'花  茶  屋','#bc365f')
      }
-     center=mainCenter
+     center=mainCenter;road=mainRoad
     }
     if(z%160===0)sign(center(z)+2.57,road(z)+2.98,z,3.8,.88,z%1280===640?'屋上   ↗':'湖畔  ↗','#008971')
    }
@@ -1809,7 +1811,8 @@ export function buildWorld(T,scene){
   for(const mat of blades.values())mat.color.setScalar(.55+phase.dusk*.34+phase.night*.52)
   dusk.value=phase.dusk;night.value=phase.night
   scene.fog.color.set(0xf6dace).lerp(C(0xff916a),phase.dusk).lerp(C(0x283773),phase.night)
-  scene.fog.density=.0062+.002*phase.night
+  scene.fog.density=.0062+.002*phase.night+(phase.rain||0)*.0025
+  scene.fog.color.lerp(C(0x91a0ba),(phase.rain||0)*.27)
   const u=g?.z%1280,depth=g?.coast?clamp(Math.min(u-946,1125-u)/18,0,1):0
   scene.fog.color.lerp(C(0x0c5571),depth)
   scene.fog.density+=depth*.011

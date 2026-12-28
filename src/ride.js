@@ -172,7 +172,7 @@ export function makeRoute(seed){
  const names={slalom:'山樱连弯',cliff:'日落回头弯',cape:'灯塔岬',bridge:'晴海大桥',mountain:'山樱坡道',tunnel:'白石隧道',crossing:'电车道口'}
  // Each pair of links shares two nodes. Stations are in metres along the downhill axis.
  const ease=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
- const market=z=>z>=0&&(z<160||Math.floor(z/160)%16===12)
+ const market=z=>z>=0&&(z%2560<160||Math.floor(z/160)%16===12)
  function fork(z){
   const u=z%period
   if(u>=800)return 27*ease(Math.min(u-804,1280-u)/56)
@@ -185,7 +185,7 @@ export function makeRoute(seed){
  const rise=z=>z%period>=800?-6*ease((z%period-836)/44)*ease((1140-z%period)/62):switchback(z)?(z%period<480?-2.4:3.1)*ease((Math.min(z%160,160-z%160)-40)/22):market(z)?3.65*ease((Math.min(z%160-20,156-z%160)-33)/25):0
  const height=(z,branch)=>road(z)+(branch?rise(z):0)
  const pavement=z=>{
-  const gap=fork(z),shop=market(z),branch=z%period>=840&&z%period<960?5.1+3.8*ease((z%period-840)/14)*ease((960-z%period)/6):switchback(z)?3.6:shop?3.25:5.1
+  const gap=fork(z),shop=market(z),roofZone=expansionAt(z,true)?.id==='roof',branch=roofZone?5.1:z%period>=840&&z%period<960?5.1+3.8*ease((z%period-840)/14)*ease((960-z%period)/6):switchback(z)?3.6:shop?3.25:5.1
   return {gap,main:4.8,branch,joined:gap>0&&gap<4.8+branch-.3,rise:rise(z),shop,bend:switchback(z)}
  }
  function network(z){
@@ -200,7 +200,7 @@ export function makeRoute(seed){
   return {from,to,links}
  }
  const stairs=z=>{
-  if(!market(z))return []
+  if(!market(z)||expansionAt(z,true)?.id==='roof')return []
   const base=Math.floor(z/160)*160
   return [{z:base+79,len:28,x:-.85,name:'阶梯滑杆',type:'rail',base:360,stair:true},
           {z:base+97,len:32,x:.85,name:'下层滑杆',type:'rail',base:420,stair:true}]
@@ -248,7 +248,7 @@ export function makeRoute(seed){
   const u=z%period
   if(u>=800)return [[866,19,-1.55,'站台扶手'],[984,26,-1.55,'蓝潮滑杆'],[1016,28,-1.55,'深海接杆'],[1050,44,2.8,'穹顶高杆']].map(([s,len,x,name])=>({z:z-u+s,len,x,name,type:'rail',h:.78+park(s,x),stair:true,base:540}))
   if(u>=590&&u<630)return [{z:z-u+605,len:16,x:1.45,name:'出弯滑杆',type:'rail',h:.78,stair:true,base:680}]
-  if(!market(z))return []
+  if(!market(z)||expansionAt(z,true)?.id==='roof')return []
   const b=Math.floor(z/160)*160
   return [...stairs(z),...[
    [55,14,-1.92,'木椅滑台',.5,320],
@@ -285,6 +285,22 @@ export function makeRoute(seed){
   return {s,x,y,a}
  }
  return {expansion:expansionAt,spiral,port,lineHeight,park,roof,span,light,stairs,street,wallLinks,railX,seed,map:projectRoad,curvature,network,height,center,road,floor,fork,pavement,section,landmark,label:z=>expansionAt(z)?.name||names[landmark(z)]||styles[district(Math.floor(z/blockSize))]}
+}
+// Deterministic visual weather; never changes friction or collision.
+export function visualWeather(route,z,coast){
+ const u=z%2560,smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+ const wet=Math.max(smooth((u-350)/60)*smooth((620-u)/65),smooth((u-1880)/50)*smooth((2240-u)/60))
+ const covered=coast&&z%1280>=836&&z%1280<1120||route.landmark(z)==='tunnel'
+ return {rain:covered?0:wet,tunnel:covered}
+}
+export function cameraCorridor(route,z,x,coast,grind,back,desired){
+ const rear=z-back,mid=route.center(rear)+(coast?route.fork(rear):0)
+ const p=route.pavement(rear),width=coast?p.branch:p.main
+ const edge=clamp((Math.abs(x)-2.05)/1.5,0,1)
+ const inward=grind?Math.max(.55,edge):edge*.72
+ const lane=desired-mid
+ const safe=clamp(lane*(1-inward*.68),-width+.65,width-.65)
+ return {x:mid+safe,lane:safe,back,clearance:width-Math.abs(safe)}
 }
 const onRamp=(s,x)=>Math.abs(s.x-x)<1.65
 function ramp(z,x,nearby){
@@ -520,7 +536,7 @@ export class Ride{
   this.skill={energy:0,active:null,left:0,cooldown:{dash:0,shield:0},dodgeChain:0,chainTime:0,earned:0,uses:{dash:0,shield:0},blocks:0,last:Object.create(null),fx:0,fxType:null}
   this.boostPads=[];this.boostBlock=0;this.roadBoost={left:0,hits:0,chain:0,chainTime:0,fx:0};this.challenge=null;this.challengeBlock=-1;this.challengeWins=0;this.challengeResult=null;this.rushTricks=0;this.rushLast=-100;
   this.pickups=[];this.pickupBlock=0;this.items={count:0,byKind:Object.create(null),buff:{magnet:0,wind:0,score:0},fx:0,last:null,riskChain:0,riskTime:0,riskBlock:-1,riskBonus:0};
-  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
+  this.obstacles=[];this.obstacleBlock=0;this.duck=0;this.avoided=0;this.obstacleHits=0;this.matrixChain={id:-1,count:0,best:0};this.matrixFx=0;this.comboFX=0;this.comboTier=0;this.fxChain=0;this.comboWindow=0;this.regionId=null;this.regionFx=0;this.extreme={zone:-1,chain:0,wins:0,last:0}
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
@@ -862,6 +878,7 @@ export class Ride{
   this.lastMove=name
   this.combo+=Math.round(n*this.mult*(grade==='Perfect'?1.25:grade==='Sketchy'?.6:1)*(this.items.buff.score>0&&source==='trick'&&grade!=='Sketchy'?2:1))
   this.count++;this.chain++
+  if(grade!=='Sketchy'){this.fxChain++;this.comboWindow=4;this.comboTier=this.fxChain>=8?3:this.fxChain>=4?2:1;this.comboFX=.55}else{this.fxChain=0;this.comboWindow=0}
   if(big)this.hit++
   if(this.pursuit&&grade!=='Sketchy'&&!this.pursuit.caught&&big){this.pursuit.evade=Math.max(this.pursuit.evade,1.25)}
   this.bestChain=Math.max(this.bestChain,this.chain)
@@ -1195,7 +1212,7 @@ export class Ride{
   const region=this.route.expansion(this.z,this.coast)
   this.regionFx=Math.max(0,this.regionFx-dt)
   if((region?.id??null)!==this.regionId){this.regionId=region?.id??null;this.regionFx=region?.id ? .9:0}
-  this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt)
+  this.time+=dt;this.ttl-=dt;this.flash=Math.max(0,this.flash-dt);this.land=Math.max(0,this.land-dt);this.comboFX=Math.max(0,this.comboFX-dt);this.comboWindow=Math.max(0,this.comboWindow-dt);if(!this.comboWindow)this.fxChain=0
   const input=k=>+this.keys.has(k),dir=input('d')-input('a')
   this.protected=Math.max(0,this.protected-dt)
   this.pivotTime=Math.max(0,this.pivotTime-dt)
