@@ -14,40 +14,37 @@
 
 <a href="https://vicky02aaa.github.io/MoNiHuaBan/"><img src="media/showcase/play.svg" width="390" alt="点击在线试玩疾光"></a>
 
-[**浏览器直接开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/skate-v9.0.html)　｜　[观看特技集锦 MP4](media/freestyle/tricks.mp4)
+[**浏览器直接开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/skate-v9.0.html)
 
 <sub>推荐使用支持 WebGL 2 的桌面浏览器，搭配键盘和鼠标。离线版下载后直接打开 HTML 即可。</sub>
 
-<br>
-
-<a href="https://vicky02aaa.github.io/MoNiHuaBan/line.html"><img src="media/freestyle/combo.gif" width="720" alt="贴墙反跳，空中转板，后轮平衡"></a>
-
-<sub>贴墙反跳 → 空中转板 → 后轮平衡　·　点击画面练习街头三连</sub>
-
 </div>
 
-## 试试这套街头三连
+## 实机演示 · 滑板特技
 
-进入[极限连线练习](https://vicky02aaa.github.io/MoNiHuaBan/line.html)，按住 <kbd>W</kbd> 出发。
+点击动图进入对应场景，或[连看四段特技集锦（MP4）](media/freestyle/tricks.mp4)。
 
-1. **贴墙**　接近左侧墙面时按 <kbd>空格</kbd> 起跳，按住 <kbd>F</kbd> 接墙。
-2. **反跳转板**　贴稳后松开 <kbd>F</kbd>，再按一次 <kbd>空格</kbd> 蹬离墙面，紧接着按 <kbd>Q</kbd>。
-3. **后轮平衡**　等轮子落地，按住鼠标左键滑一段，再松开收招。
-
-## 下坡转体，山脊磨杆
-
-| [自由滑行 · 空中转体 360°](https://vicky02aaa.github.io/MoNiHuaBan/#free) | [云岭盘山道 · 山脊长杆](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) |
+| **[街头三连](https://vicky02aaa.github.io/MoNiHuaBan/line.html)** | **[空中转体 360°](https://vicky02aaa.github.io/MoNiHuaBan/#free)** |
 | :---: | :---: |
-| [![下坡起跳，带板转体一周后落地](media/freestyle/spin.gif)](https://vicky02aaa.github.io/MoNiHuaBan/#free) | [![滑板落上山脊长杆，火花从板底迸出](media/freestyle/rail.gif)](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) |
-| 按住 <kbd>W</kbd> 和 <kbd>Shift</kbd> 提速，松开加速键，长按 <kbd>空格</kbd> 起跳。腾空后按住 <kbd>D</kbd>，同时点鼠标左右键。 | 滑到杆前按 <kbd>空格</kbd> 起跳，再按住 <kbd>F</kbd> 接杆。看板底的火花，快到杆尾时再跳一次。 |
+| [![街头三连实机演示，蹬墙反跳，空中转板，落地接后轮平衡](media/freestyle/combo.gif)](https://vicky02aaa.github.io/MoNiHuaBan/line.html) | [![空中转体 360°实机演示，从樱花坡腾空，带板转过一整圈](media/freestyle/spin.gif)](https://vicky02aaa.github.io/MoNiHuaBan/#free) |
+| 蹬墙反跳，空中转板，落地接后轮平衡 | 从樱花坡腾空，带板转过一整圈 |
+| **[连续换杆](https://vicky02aaa.github.io/MoNiHuaBan/transfer.html)** | **[山脊磨杆](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html)** |
+| [![连续换杆实机演示，从花坛滑台跳上弧形杆，再越过断口](media/freestyle/transfer.gif)](https://vicky02aaa.github.io/MoNiHuaBan/transfer.html) | [![山脊磨杆实机演示，沿长杆滑入弯道，板底一路擦出火花](media/freestyle/rail.gif)](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) |
+| 从花坛滑台跳上弧形杆，再越过断口 | 沿长杆滑入弯道，板底一路擦出火花 |
 
-## 连换两次杆，别让轮子碰地
+<sub>《疾光》v9.0 实机录制，隐藏了操作提示与计分面板。空中转体为半速，街头三连为 0.75 倍速，其余为原速。</sub>
 
-进入[接滑练习](https://vicky02aaa.github.io/MoNiHuaBan/transfer.html)，按住 <kbd>W</kbd>，按 <kbd>空格</kbd> 起跳后按住 <kbd>F</kbd> 接上花坛滑台。保持接滑键不松手，接近滑台尽头时按一次 <kbd>空格</kbd>，滑上弧形杆。看到断口，再跳一次。
+<details>
+<summary><strong>跟着动图练一遍 · 展开查看四招按键</strong></summary>
 
-<p align="center"><a href="https://vicky02aaa.github.io/MoNiHuaBan/transfer.html"><img src="media/freestyle/transfer.gif" width="720" alt="花坛滑台、弧形杆和断杆之间连续换杆"></a></p>
+按住 <kbd>W</kbd> 出发，以下操作使用默认键位。
 
-<sub>四段动图来自 v9.0 实机渲染，录制时隐藏了操作提示与计分面板。转体以半速回放，街头三连以 0.75 倍速回放。</sub>
+- **街头三连**　靠近左墙时按 <kbd>空格</kbd> 起跳，按住 <kbd>F</kbd> 接墙。贴稳后松开 <kbd>F</kbd>，按 <kbd>空格</kbd> 蹬离墙面，紧接着按 <kbd>Q</kbd> 转板。落地后按住鼠标左键做后轮平衡。
+- **空中转体 360°**　按住 <kbd>Shift</kbd> 蹬地提速，长按 <kbd>空格</kbd> 起跳。腾空后松开加速键，按住 <kbd>D</kbd>，同时点鼠标左右键。
+- **连续换杆**　起跳后按住 <kbd>F</kbd> 接上花坛滑台。保持按住 <kbd>F</kbd>，快到滑台尽头时按 <kbd>空格</kbd> 跳上弧形杆。看到断口再跳一次。
+- **山脊磨杆**　滑到杆前按 <kbd>空格</kbd> 起跳，按住 <kbd>F</kbd> 接杆。快到杆尾时再跳一次。
+
+</details>
 
 ## 第一趟，先滑到 100 米
 
