@@ -14,15 +14,15 @@
 
 <a href="https://vicky02aaa.github.io/MoNiHuaBan/"><img src="media/showcase/play.svg" width="390" alt="点击在线试玩疾光"></a>
 
-[**浏览器直接开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/skate-v9.0.html)　｜　[观看特技集锦 MP4](media/showcase/tricks.mp4)
+[**浏览器直接开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.0/skate-v9.0.html)　｜　[观看特技集锦 MP4](media/freestyle/tricks.mp4)
 
 <sub>推荐使用支持 WebGL 2 的桌面浏览器，搭配键盘和鼠标。离线版下载后直接打开 HTML 即可。</sub>
 
 <br>
 
-<a href="https://vicky02aaa.github.io/MoNiHuaBan/line.html"><img src="media/showcase/combo-tricks.gif" width="720" alt="街头三连，贴墙蹬离、空中转板、后轮平衡"></a>
+<a href="https://vicky02aaa.github.io/MoNiHuaBan/line.html"><img src="media/freestyle/combo.gif" width="720" alt="贴墙反跳，空中转板，后轮平衡"></a>
 
-<sub>贴墙反跳 → 空中转板 → 后轮平衡　·　点动图练习街头三连</sub>
+<sub>贴墙反跳 → 空中转板 → 后轮平衡　·　点击画面练习街头三连</sub>
 
 </div>
 
@@ -34,36 +34,34 @@
 2. **反跳转板**　贴稳后松开 <kbd>F</kbd>，再按一次 <kbd>空格</kbd> 蹬离墙面，紧接着按 <kbd>Q</kbd>。
 3. **后轮平衡**　等轮子落地，按住鼠标左键滑一段，再松开收招。
 
-## 白天磨杆，入夜抓板
+## 下坡转体，山脊磨杆
 
-| [云岭盘山道 · 山脊长杆](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) | [潮汐货港 · 转板翻接抓板](https://vicky02aaa.github.io/MoNiHuaBan/harbor.html) |
+| [自由滑行 · 空中转体 360°](https://vicky02aaa.github.io/MoNiHuaBan/#free) | [云岭盘山道 · 山脊长杆](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) |
 | :---: | :---: |
-| [![滑板落上长杆，火花从板底迸出](media/showcase/rail.gif)](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) | [![夜色中起跳转板翻，空中抓板后落地](media/showcase/harbor-tricks.gif)](https://vicky02aaa.github.io/MoNiHuaBan/harbor.html) |
-| 按住 <kbd>W</kbd> 靠近长杆，按 <kbd>空格</kbd> 起跳，再按住 <kbd>F</kbd> 接杆。看板底的火花，快到杆尾时再跳一次。 | 按住 <kbd>空格</kbd> 起跳，松开后按 <kbd>E</kbd> 转板翻。等板面转回脚下，按鼠标右键抓板。 |
+| [![下坡起跳，带板转体一周后落地](media/freestyle/spin.gif)](https://vicky02aaa.github.io/MoNiHuaBan/#free) | [![滑板落上山脊长杆，火花从板底迸出](media/freestyle/rail.gif)](https://vicky02aaa.github.io/MoNiHuaBan/mountain.html) |
+| 按住 <kbd>W</kbd> 和 <kbd>Shift</kbd> 提速，松开加速键，长按 <kbd>空格</kbd> 起跳。腾空后按住 <kbd>D</kbd>，同时点鼠标左右键。 | 滑到杆前按 <kbd>空格</kbd> 起跳，再按住 <kbd>F</kbd> 接杆。看板底的火花，快到杆尾时再跳一次。 |
+
+## 连换两次杆，别让轮子碰地
+
+进入[接滑练习](https://vicky02aaa.github.io/MoNiHuaBan/transfer.html)，按住 <kbd>W</kbd>，按 <kbd>空格</kbd> 起跳后按住 <kbd>F</kbd> 接上花坛滑台。保持接滑键不松手，接近滑台尽头时按一次 <kbd>空格</kbd>，滑上弧形杆。看到断口，再跳一次。
+
+<p align="center"><a href="https://vicky02aaa.github.io/MoNiHuaBan/transfer.html"><img src="media/freestyle/transfer.gif" width="720" alt="花坛滑台、弧形杆和断杆之间连续换杆"></a></p>
+
+<sub>四段动图来自 v9.0 实机渲染，录制时隐藏了操作提示与计分面板。转体以半速回放，街头三连以 0.75 倍速回放。</sub>
 
 ## 第一趟，先滑到 100 米
 
 选「自由滑行」，按住 <kbd>W</kbd> 出发。看见右侧的橙色岔路，轻按 <kbd>D</kbd> 拐进潮见横丁。想留在主路上，就顺着坡往下滑。
 
-| 樱花坡 · 起步 | 下坡 · 加速 |
-| :---: | :---: |
-| ![从起点滑过樱花坡](media/showcase/sakura.gif) | ![蹬地提速，视野向后拉开](media/showcase/speed.gif) |
-| 用 <kbd>A</kbd> 和 <kbd>D</kbd> 选路，入弯前按 <kbd>S</kbd> 减速。 | 按住 <kbd>Shift</kbd> 连续蹬地，留意画面两侧的速度线。 |
+按住 <kbd>Shift</kbd> 蹬地加速，入弯前按 <kbd>S</kbd> 减速。
 
 第一项里程任务完成后，按 <kbd>M</kbd> 回到菜单，打开「生涯与涂装」，就能换上第一款解锁的配色「潮汐薄荷」。
 
 ## 天黑了，往海底走
 
-<p align="center">
-  <img src="media/showcase/ocean.gif" width="720" alt="从夜间岔路滑入海底都市">
-  <br><sub>海底都市 · 轮光跟着滑板拐弯，青蓝色灯带一路延伸到隧道深处</sub>
-</p>
-
 - **追上列车**　从[双线列车](https://vicky02aaa.github.io/MoNiHuaBan/train.html)出发，找准起跳点，试试从一列车换到另一列。
 - **钻过检修区**　进入[海底捷径](https://vicky02aaa.github.io/MoNiHuaBan/extreme.html)，跳过第一道障碍，按住 <kbd>C</kbd> 从横梁下穿过，再起跳。
 - **换条路回城**　从[天台捷径](https://vicky02aaa.github.io/MoNiHuaBan/roof.html)穿过连桥，顺着雨棚回到街道。
-
-<sub>六段动图均为 v9.0 在 Chromium 中实时渲染的游戏画面。街头三连和海港抓板由脚本输入动作，按原速的 75% 回放。</sub>
 
 ## 想试试被追上的感觉？
 
@@ -78,9 +76,7 @@
 
 ## 把喜欢的轮光带到下一局
 
-| 生涯与任务 | 潮汐薄荷上路 |
-| :---: | :---: |
-| ![查看经验与两种模式的任务](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.0/v90-career.png) | ![换上潮汐薄荷后的滑行画面](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.0/v90-skin-ride.png) |
+<p align="center"><img src="media/freestyle/career.jpg" width="760" alt="生涯任务、成就与涂装选择"></p>
 
 从「樱海原色」出发，2 级解锁「潮汐薄荷」，3 级解锁「落日琥珀」，5 级解锁「暮夜星光」。涂装会一起改变板面、轮组和拖尾，滑行速度保持一致。
 
