@@ -131,3 +131,5 @@ jobs:
           done
           echo "Pages propagation not yet verified"
           exit 1
+
+# Verify corrected pursuer respawn against all regressions.
