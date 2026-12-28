@@ -1,0 +1,99 @@
+name: Capture SWIFTLIGHT gameplay for README
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/readme-showcase.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: readme-showcase
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/main' && github.repository == 'vicky02aaa/MoNiHuaBan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build v9.0 and prepare read-only observation
+        run: |
+          set -eu
+          node build.mjs
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.55.0
+          mkdir qa
+          cp dist/疾速滑行.html qa/index.html
+          cp dist/疾速滑行-v9.0-海港练习.html qa/harbor.html
+          cp dist/疾速滑行-v9.0-海底直达.html qa/ocean.html
+          cp dist/疾速滑行-v9.0-云岭练习.html qa/mountain.html
+          cp dist/疾速滑行-v9.0-极限连线练习.html qa/line.html
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs'
+          for(const file of fs.readdirSync('qa')){
+            const p='qa/'+file,s=fs.readFileSync(p,'utf8'),n='paint(0);document.getElementById('
+            if(!s.includes(n))throw Error('Cannot observe '+file)
+            fs.writeFileSync(p,s.replace(n,"window.showcaseRead=()=>({t:game.time,z:game.z,v:game.v,air:game.air,grind:game.grind?.type??null,grindName:game.grind?.name??null,recovery:game.recovery,land:game.land,night:game.route.light(game.z).night,falls:game.falls});"+n))
+          }
+          NODE
+      - name: Capture six real Chromium gameplay sequences
+        run: |
+          set -eu
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory qa > /tmp/swiftlight-http.log 2>&1 &
+          cat > capture-showcase.mjs <<'NODE'
+          import{chromium}from'playwright'
+          import assert from'node:assert/strict'
+          import fs from'node:fs'
+          const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--no-sandbox']})
+          const ctx=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1})
+          const page=await ctx.newPage(),errors=[]
+          page.on('pageerror',e=>errors.push(e.message))
+          await page.addInitScript(()=>{window.frozen=false;window.target=null;const raf=requestAnimationFrame.bind(window);window.requestAnimationFrame=callback=>raf(function frame(t){if(window.frozen){raf(frame);return}callback(t);const s=window.showcaseRead?.(),a=window.target;if(s&&a&&(a.t!=null?s.t>=a.t:a.z!=null?s.z>=a.z:a.v!=null?s.v>=a.v:a.grind!=null?(s.grind===a.grind||s.grindName===a.grind):false)){window.frozen=true;window.target=null}})})
+          const read=()=>page.evaluate(()=>window.showcaseRead())
+          const hold=async target=>{await page.evaluate(a=>{window.target=a;window.frozen=false},target);try{await page.waitForFunction(()=>window.frozen,null,{polling:30,timeout:120000})}catch(e){console.log('FAILED',target,await read());throw e}return read()}
+          const go=async file=>{await page.goto('http://127.0.0.1:8765/'+file,{timeout:90000});await page.waitForFunction(()=>document.getElementById('loading').hidden&&!!window.showcaseRead,null,{timeout:90000});await page.bringToFront();console.log('OPEN',file,await read())}
+          const key=k=>page.keyboard.press(k),down=k=>page.keyboard.down(k),up=k=>page.keyboard.up(k)
+          const samples=async(name,count,action=async()=>{})=>{const dir='captures/'+name;fs.mkdirSync(dir,{recursive:true});let states=[];for(let i=0;i<count;i++){await action(await read(),i);const s=await hold({t:(await read()).t+.10});states.push(s);await page.screenshot({path:dir+'/'+String(i).padStart(3,'0')+'.png'});}console.log('CLIP',name,JSON.stringify({first:states[0],last:states.at(-1),maxV:Math.max(...states.map(x=>x.v)),air:states.filter(x=>x.air).length,grind:states.filter(x=>x.grind).length,night:Math.max(...states.map(x=>x.night))}));return states}
+          const release=async()=>{for(const k of ['w','Shift','f','q','Space'])await up(k)}
+          try{
+           await go('index.html');await page.locator('[data-menu="free"]').click();await down('w');await hold({z:10});await samples('sakura',30);await down('Shift');await hold({v:20.5});let s=await samples('speed',32);assert(s.some(x=>x.v>20));await release()
+           await go('harbor.html');await down('w');await down('Shift');s=await samples('neon',32);assert(s.every(x=>x.night>.65));await release()
+           await go('ocean.html');await down('w');s=await samples('ocean',32);assert(s.every(x=>x.night>.65));await release()
+           await go('mountain.html');await down('w');await hold({z:1461});await key('Space');await down('f');await hold({grind:'山脊长杆'});s=await samples('rail',30);assert(s.filter(x=>x.grind).length>=3);await release()
+           await go('line.html');await down('w');await hold({z:263});await key('Space');await down('f');await hold({grind:'wall'});await up('f');await hold({z:277});await key('Space');await key('q');s=await samples('trick',30);assert(s.some(x=>x.air)&&s.some(x=>x.recovery>0||x.land>0));await release()
+           assert.deepEqual(errors,[]);console.log('PASS: six clips from real game rendered frames')
+          }finally{await ctx.close();await browser.close()}
+          NODE
+          node capture-showcase.mjs
+      - name: Encode and verify original gameplay GIFs
+        run: |
+          set -eu
+          mkdir -p media/showcase
+          for name in sakura speed neon ocean rail trick; do
+            ffmpeg -v error -y -framerate 10 -i "captures/$name/%03d.png" -vf "scale=640:360:flags=lanczos,palettegen=max_colors=192:stats_mode=diff" "captures/$name/palette.png"
+            ffmpeg -v error -y -framerate 10 -i "captures/$name/%03d.png" -i "captures/$name/palette.png" -lavfi "scale=640:360:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3" -loop 0 "media/showcase/$name.gif"
+            frames=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 "media/showcase/$name.gif")
+            test "$frames" -ge 24
+            test "$(stat -c %s "media/showcase/$name.gif")" -le 6000000
+            echo "$name GIF: $frames frames, $(stat -c %s "media/showcase/$name.gif") bytes"
+          done
+          cp captures/neon/010.png media/showcase/hero.png
+          du -h media/showcase/*
+      - name: Push validated README media
+        run: |
+          set -eu
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add media/showcase
+          git commit -m 'docs: add six real v9.0 gameplay GIFs for SWIFTLIGHT'
+          git push origin HEAD:main
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swiftlight-real-gameplay
+          path: |
+            media/showcase/
+            captures/
+          if-no-files-found: ignore
