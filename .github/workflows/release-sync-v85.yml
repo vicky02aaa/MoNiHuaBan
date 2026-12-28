@@ -152,3 +152,5 @@ jobs:
 # Verify using the first HUD distance, not the obstacle cue.
 
 # Correct browser jump timing and release archive paths.
+
+# Verified true rail apex; rerun with unified lower rail surface and mesh.
