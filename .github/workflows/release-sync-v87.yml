@@ -31,6 +31,7 @@ jobs:
           cp "$RUNNER_TEMP/v87-crisis.mjs" tests/crisis87.mjs
           cp "$RUNNER_TEMP/v87-browser.mjs" tests/browser/browser87.mjs
           sed -i 's/2762,1452,1962,2340,2032]/2762,1452,1962,2340,2032,660]/;s/0,1,5,6,8,9]/0,1,5,6,8,9,11]/' tests/controls81.mjs
+          sed -i 's/疾速滑行-v8\.6-/疾速滑行-v8.7-/g' tests/*.mjs
           git diff --check
           node build.mjs
           node --experimental-test-isolation=none --test tests/*.mjs
