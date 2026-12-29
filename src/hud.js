@@ -55,7 +55,14 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
   text(String(Math.floor(g.v*3.6)).padStart(2,'0'),w-106,56,50,light,'right',true,true)
   text('km/h',w-35,67,18,light,'right',true,true)
   const distance=g.distance<1000?Math.floor(g.distance)+' m':(Math.floor(g.distance/10)/100).toFixed(2)+' km'
-  bar(w-274,91,237,36,'#242541dd',7)
+  if(g.tour){
+   const area=g.route.regionAt(g.z)
+   bar(w-312,91,275,36,'#17233ce8',7)
+   text(String(area.index+1).padStart(2,'0'),w-282,110,17,gold,'center',true)
+   bar(w-263,99,1.5,20,'#638da2')
+   bar(w-312,127,275,3,'#173b50',1)
+   bar(w-312,127,275*(g.z%640)/640,3,mint,1)
+  }else bar(w-274,91,237,36,'#242541dd',7)
   const uSea=g.z%1280
   text(g.loop!=null?'螺旋速降':g.route.expansion(g.z,g.coast)?.name??(g.coast&&uSea>=1122&&uSea<1246?'潮汐货港':g.coast&&uSea>=800?(uSea<880?'潮汐商街':uSea<960?'海湾地铁站':uSea<1120?'鲸落隧道':uSea<1190?'海岸铁路':'跨海大桥'):g.coast?(g.route.pavement(g.z).bend?(g.z%1280<480?"内环近道":"观景外环"):g.route.pavement(g.z).shop?"潮见横丁":"湖上支线"):g.route.label(g.z)),w-254,110,15,mint)
   text(distance,w-47,110,20,light,'right',true)

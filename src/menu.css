@@ -40,8 +40,10 @@
 #game-menu .race-start .practice svg:first-child{color:#ffd15e}
 #game-menu .race-start .race-mode:hover{transform:translateX(-7px);box-shadow:0 4px 24px #74e6ff66}
 #game-menu .race-home [data-menu=atlas]{background:#ffffff;color:#0d2044}
-#game-menu .resume-run{background:#ffda6d;color:#152344}
-#game-menu .resume-run:hover{color:white}
+#game-menu .race-start .resume-run{background:#ffda6d;color:#152344}
+#game-menu .race-start .resume-run:hover{background:#ffeaa8;color:#0b1938}
+#game-menu .race-start .free:hover{background:#b5ffe8}
+#game-menu .race-home button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .tour-atlas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .tour-atlas h2{grid-column:1/-1;margin:6px 0 0;color:#98e7da}
 #game-menu .tour-atlas button{text-align:left;padding:13px 12px 14px;border-top:3px solid var(--edge)}
@@ -71,6 +73,24 @@
 #game-menu .view-choice button[aria-pressed=true]{color:#142e3d;background:#8df3db;border-color:#8df3db}
 .view-message{min-height:1.4em;color:#96ecd9;font-size:14px;margin-top:8px}
 #game-menu[data-panel=pause] .pause-actions button:first-child{grid-column:1/-1}
+@media(max-width:370px){
+ .race-home{--pad:10px}
+ .race-logo{left:5%}.race-logo h1{font-size:50px}
+ .race-logo div,.race-logo p{font-size:10px}
+ #game-menu .race-map button{padding:9px 10px}
+}
+@media(max-height:450px) and (min-width:570px){
+ .race-home{--pad:16px;min-height:350px}
+ .race-logo{top:12%;left:6%}
+ .race-top{right:var(--pad);top:11px;gap:5px;flex-direction:row}
+ #game-menu .race-top button{padding:5px 8px;font-size:12px}
+ .race-start{top:55%;transform:translateY(-50%);right:var(--pad);bottom:auto;left:auto;width:275px;gap:6px}
+ #game-menu .race-start .race-mode{padding:8px 11px}
+ .race-mode strong{font-size:17px}.race-mode small{margin-top:3px}
+ #game-menu .race-choice button,#game-menu .race-start .resume-run{padding:6px 8px}
+ .race-map{bottom:12px;max-width:45%}
+ #game-menu .race-map button{padding:8px}
+}
 @media(max-width:790px){
  #game-menu .race-top button{font-size:13px;gap:5px;padding:8px 12px}
  .view-choice{align-items:start;flex-direction:column;gap:8px}

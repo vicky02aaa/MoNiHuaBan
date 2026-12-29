@@ -8,11 +8,12 @@ export const displayChoices={
  shake:['镜头震动',['off','关闭'],['subtle','轻微'],['full','明显']],
  blur:['边缘动感模糊',['off','关闭'],['soft','轻微'],['fast','强烈']],
  hints:['路线提示',['all','完整'],['hazard','仅危险']],
+ sound:['滑行音效',['off','关闭'],['soft','轻柔'],['full','标准']],
  counter:['性能显示',['off','关闭'],['on','帧率']]
 }
 export function createDisplay(storage,reducedMotion=false){
  const defaults={quality:'auto',camera:reducedMotion?'wide':'chase',fov:reducedMotion?'fixed':'natural',
-  shake:reducedMotion?'off':'subtle',blur:'off',hints:'all',counter:'off'}
+  sound:'off',shake:reducedMotion?'off':'subtle',blur:'off',hints:'all',counter:'off'}
  let saved
  try{saved=JSON.parse(storage?.getItem(displayKey)||'null')}catch{}
  const valid=(key,value)=>Object.hasOwn(displayChoices,key)&&displayChoices[key].slice(1).some(([v])=>v===value)

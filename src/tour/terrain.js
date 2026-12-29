@@ -57,17 +57,24 @@ export function tourGround(m,area,start,rng){
   }
   const edge=z=>[side*7.84,alpine?-.16:base,z]
   const outer=z=>[side*120,base-2,z]
-  m.ribbon(start,end,4,edge,outer,sea?0x228dad:cliff?0x537973:0x515870,sea?3:0)
+  if(!cliff||sea)m.ribbon(start,end,4,edge,outer,sea?0x228dad:0x515870,sea?3:0)
   if(!cliff)continue
   // Independent faceted ridgelines with a continuous boundary at cell seams.
   const height=(z,r)=>mixSeed(m.route.seed+side*92+r,z*7)%100/100
   const profile=(s,k)=>{
    const drop=side===-1&&(id==='ridge'||id==='pass'||id==='falls')
-   const floor=k===0?-.27:k===1?(drop?-17:.5+height(s,3)*4):k===2?(drop?-28:3+height(s,4)*10):k===3?11+height(s,5)*22:31+height(s,6)*40
+   const floor=k===0?-.27:k===1?(drop?-17:.5+height(s,3)*4):k===2?(drop?-28:3+height(s,4)*10):k===3?(drop?-6:11)+height(s,5)*22:31+height(s,6)*40
    const x=[7.84,12+height(s,0)*3,23+height(s,1)*5,46+height(s,0)*16,94+height(s,2)*21][k]
    return [side*x,floor,s]
   }
   const colors=alpine?[0xe8f7ff,0xbbcee2,0x677d99,0xa7bfd3]:id==='mesa'?[0xedb179,0xcb7650,0xb15738,0xc17759]:[0x699f66,0x438474,0x397068,0x627993]
+  if(side<0&&['ridge','pass','falls'].includes(id)){
+   // A hanging valley below the road, backed by distant crags.
+   for(let j=0;j<4;j++){
+    const s=start+j*20,x=-(29+height(s,4)*10)
+    tourPine(m,x,-27,s,17+height(s,5)*8,alpine)
+   }
+  }
   for(let k=0;k<4;k++){
    for(let s=start;s<end;s+=8){
     const a=profile(s,k),b=profile(s,k+1),c=profile(s+8,k+1),d=profile(s+8,k)
@@ -116,6 +123,7 @@ export function tourTree(m,x,y,z,size,col){
 }
 export function tourNatural(m,area,start,rng,close){
  const {id}=area,ice=tourAlpine.has(id)
+ if(close&&ice)tourTrailSide(m,id,start)
  for(const side of [-1,1]){
   if(['ridge','pass','falls'].includes(id)&&side<0)continue
   const step=close?10:8
@@ -152,5 +160,55 @@ export function tourNatural(m,area,start,rng,close){
    m.quad([16,-11,z],[16,-11,z+8],[21,25+i%3,z+8],[21,25+i%3,z],i%2?0x78ceda:0x70beda,3)
    m.bar([16,-1,z],[19,24,z],.2,0xcdfaff,14)
   }
+ }
+}
+
+function tourTrailSide(m,id,start){
+ const station=Math.floor(start/80)
+ for(const side of [-1,1]){
+  const s=start+22,inside=side*8.24
+  // A short rope boundary keeps the valley open to view on the inside.
+  if(id!=='ridge'){
+   const x=side*8.08
+   for(let j=0;j<=5;j++){
+    const z=start+6+j*4
+    m.box(x,-.43,z,.085,1.58,.091,0xff503f)
+    m.box(x,1.06,z,.095,.16,.099,0x263956)
+    if(j<5)for(const h of [.47,.98]){
+     m.bar([x,h,z],[x,h-.16,z+2],.023,0xeb694a,0,4)
+     m.bar([x,h-.16,z+2],[x,h,z+4],.023,0xeb694a,0,4)
+    }
+   }
+  }
+  if(station%2===Number(side===1)){
+   const pole=inside+side*.47,z=start+58
+   m.cone(pole,-.38,z,.053,4.77,.032,0x2c3549,5)
+   const color=station%3?0xf93a56:0xffb347
+   for(let j=0;j<6;j++){
+    const x=pole+side*.47*Math.sin(j*.39),y=4.2-j*.51
+    const a=[x,y,z+j*.09],b=[x+side*1.3,y,z+j*.11]
+    const c=[pole+side*(1.3+.47*Math.sin((j+1)*.39)),y-.51,z+(j+1)*.11]
+    const d=[c[0]-side*1.3,y-.51,z+(j+1)*.09]
+    m.quad(a,b,c,d,j===1||j===4?0xffede6:color,14)
+   }
+  }
+  if(id==='ridge'||(id==='summit'&&station%3!==1)||side!==(station%2?-1:1))continue
+  const x=side*16,z=s+10,y=3.15,front=x-side*3.44
+  m.box(x,-1,z,6.8,y+4.46,9.4,0x904531,7)
+  m.box(x,6.93,z,7,.57,9.62,0xf1ebdd)
+  for(let j=0;j<4;j++){
+   const u=z-3.4+j*2.28
+   m.box(front,4.37,u,.11,1.28,1.47,0x20364e)
+   m.box(front-.07*side,4.46,u,.08,1.07,1.26,j%3?0xffbf68:0xffe0ac,14)
+   m.box(front-.13*side,4.45,u,.05,1.14,.084,0x443343)
+  }
+  for(const k of [-1,1]){
+   const a=x+4.15*k,b=x-.12*k
+   m.quad([a,7.19,z-5.32],[a,7.19,z+5.32],[b,10.79,z+5.32],[b,10.79,z-5.32],0xedfaff)
+   for(const r of [-1,1])m.quad([a,7.15,z+4.7*r],[x,7.15,z+4.7*r],[x,10.77,z+4.7*r],null,0x904531,7)
+  }
+  m.box(x+side*1.68,8.2,z+3,.94,3.76,.94,0x76525e,6)
+  m.box(x+side*1.68,11.85,z+3,1.13,.22,1.13,0xfffcf3)
+  tourSign(m,front,6.1,z-4.88,3.27,1.2,id==='resort'?'雪具租赁':'观景台')
  }
 }

@@ -1,4 +1,5 @@
 import {tourDemoStep} from './tour/showcase.js'
+import {createRideSound} from './ride-sound.js'
 import {createDisplay} from './display.js'
 import {tourRegions} from './tour/route.js'
 import * as T from '../Resources/three.module.min.js'
@@ -37,6 +38,13 @@ const departure=tourStart||(!direct||tourDirect?'summit':null)
 const game=new Ride(demo||tourStart?3101:undefined,direct?mode:'free',undefined,departure),render=view(T,sea),ui=overlay(hud,k=>controls.label(k))
 const display=(!demo||tourPreview)&&typeof createDisplay==='function'?createDisplay(storage,!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches):null
 game.display=display
+const sound=display&&!demo&&!window.renderTest&&typeof createRideSound==='function'?createRideSound(display,window.AudioContext):null
+if(sound){
+ addEventListener('pointerdown',sound.unlock)
+ addEventListener('keydown',sound.unlock)
+ addEventListener('blur',sound.mute)
+ addEventListener('pagehide',sound.stop)
+}
 let practiceMode=tourStart?'tour/'+tourStart:null,sessionChanged=false
 let chosen=direct,menu,router
 let best=0
@@ -92,7 +100,7 @@ addEventListener('contextmenu',e=>{
  if(menu?.opened||e.target===hud&&game.started&&!game.paused)e.preventDefault()
 })
 if(!demo&&!window.renderTest)menu=createGameMenu(document.getElementById('game-menu'),{
- bindings:controls,career,display,onDisplay:resize,onOpen:()=>{display?.resetTiming();needsPaint=true;router.clear();game.pause();game.menuOpen=true},
+ bindings:controls,career,display,onDisplay:()=>{sound?.unlock();resize()},onOpen:()=>{sound?.mute();display?.resetTiming();needsPaint=true;router.clear();game.pause();game.menuOpen=true},
  onResume:()=>{needsPaint=true;router.clear();game.paused=false;game.menuOpen=false},onStart:startMode,
  onRestart:()=>{router.clear();handleAction('backspace',true);game.paused=false;game.menuOpen=false},
  canResume:()=>chosen
@@ -277,6 +285,7 @@ function loop(now){
  if(display&&game.started&&!game.paused&&!game.pursuit?.caught&&display.sample(now-prev))resize()
  budget+=Math.min(.1,(now-prev)/1000);prev=now
  while(budget>=1/120){game.snapAssist=controls.assist;if(demo)playDemo();game.step(1/120);budget-=1/120}
+ sound?.update(game)
  if(needsPaint||!game.paused||captureFrame){paint(game.started?game.time:now/1000);needsPaint=false}
  if(demo){
   frames++
