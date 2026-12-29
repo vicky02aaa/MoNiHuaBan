@@ -1,7 +1,7 @@
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
 const source=f=>read(f,'utf8')
 mkdirSync('dist',{recursive:true})
-const js="globalThis.atlasSource='data:image/jpeg;base64,"+read('Resources/atlas.jpg').toString('base64')+"';globalThis.skySource='data:image/jpeg;base64,"+read('Resources/sky.jpg').toString('base64')+"';globalThis.soraGLB='"+read('Resources/Sora.glb').toString('base64')+"';\n"+['glb','math','display','tour/lines','tour/route','tour/obstacles','tour/incidents','tour/line-ride','tour/slalom','tour/session','tour/mesh','tour/paint','tour/terrain','tour/city','tour/landmarks','tour/line-mesh','tour/props','tour/life','tour/slalom-mesh','tour/particles','tour/incident-mesh','tour/world','tour/camera','ride','world','scene','controls','journey','menu','hud','main'].map(n=>source('src/'+n+'.js').replace(/^(?:import .*|export \{.*\})$/gm,'').replace(/^export /gm,'')).join('\n')
+const js="globalThis.atlasSource='data:image/jpeg;base64,"+read('Resources/atlas.jpg').toString('base64')+"';globalThis.skySource='data:image/jpeg;base64,"+read('Resources/sky.jpg').toString('base64')+"';globalThis.soraGLB='"+read('Resources/Sora.glb').toString('base64')+"';\n"+['glb','math','display','tour/lines','tour/route','tour/obstacles','tour/incidents','tour/line-ride','tour/slalom','tour/session','tour/showcase','tour/mesh','tour/paint','tour/terrain','tour/city','tour/landmarks','tour/line-mesh','tour/props','tour/life','tour/slalom-mesh','tour/particles','tour/incident-mesh','tour/world','tour/camera','ride','world','scene','controls','journey','menu','hud','main'].map(n=>source('src/'+n+'.js').replace(/^(?:import .*|export \{.*\})$/gm,'').replace(/^export /gm,'')).join('\n')
 const lib=source('Resources/three.module.min.js'),core=source('Resources/three.core.min.js')
 const boot=`const blob=s=>URL.createObjectURL(new Blob([s],{type:"text/javascript"}));
 const ref=blob(${JSON.stringify(core)});
@@ -10,6 +10,7 @@ const T=await import(mod);URL.revokeObjectURL(mod);URL.revokeObjectURL(ref);`
 const body=('try{'+boot+'\n'+js+'\n}catch(e){document.getElementById("loading").textContent="无法启动，请使用支持 WebGL 2 的桌面浏览器并启用硬件加速。\\n"+e.message;console.error(e);window.captureError?.(String(e.stack))}').replaceAll('</script','<\\/script')
 const escapeHtml=source('index.html').replace('<link rel="stylesheet" href="src/menu.css">',()=>'<style>'+source('src/menu.css')+'</style>').replace('<script type="module" src="src/main.js"></script>',()=>'<script type="module">'+body+'</script>\n<!--'+source('Resources/LICENSE')+'-->')
 write('dist/疾光.html',escapeHtml)
+write('dist/疾光-v10.0-巡游演示.html',escapeHtml.replace('<title>','<title>实时演示 · 巡游演示 · '))
 write('dist/疾光-v10.0-逃亡演示.html',escapeHtml.replace('<title>','<title>实时演示 · '))
 const html=escapeHtml.replace('无限逃亡','自由滑行')
 write('dist/疾光-v10.0-自由滑行.html',html)
@@ -55,7 +56,7 @@ write('dist/疾光-v10.0-岔路复测.html',forkRun)
 
 // Reproducible rail session. Keep the release game and its records separate.
 const practice=html.replace('<title>','<title>动作练习 · ')
- .replace('let best=0',`function startPark(){
+ .replace(/^let best=0$/m,`function startPark(){
   Object.assign(game,new Ride(3101),{z:517,distance:517,v:19,x:1.45,coast:true,idx:9,manualLine:true})
  }
  startPark()

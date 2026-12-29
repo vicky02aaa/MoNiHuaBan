@@ -1,3 +1,4 @@
+import {tourDemoStep} from './tour/showcase.js'
 import {createDisplay} from './display.js'
 import {tourRegions} from './tour/route.js'
 import * as T from '../Resources/three.module.min.js'
@@ -23,8 +24,9 @@ if(typeof Image!=='undefined'){
  globalThis.detailAtlas=atlas
  globalThis.coastSky=panorama
 }
-const demo=location.hash==='#demo'||document.title.includes('实时演示')
-const tourStart=location.hash.startsWith('#tour/')?tourRegions.find(r=>r.id===location.hash.slice(6))?.id:null
+const demo=location.hash==='#demo'||location.hash==='#tour-demo'||location.hash.startsWith('#tour-demo/')||document.title.includes('实时演示')
+const tourPreview=location.hash==='#tour-demo'||location.hash.startsWith('#tour-demo/')||document.title.includes('巡游演示')
+const tourStart=tourPreview?tourRegions.find(r=>r.id===location.hash.split('/')[1])?.id||'summit':location.hash.startsWith('#tour/')?tourRegions.find(r=>r.id===location.hash.slice(6))?.id:null
 const tourDirect=tourStart||location.hash==='#tour'||location.hash==='#chase'
 const mode=tourDirect?(location.hash==='#chase'?'escape':'free'):location.hash==='#free'?'free':location.hash==='#escape'||document.title.includes('无限逃亡')?'escape':'free'
 let storage;try{storage=demo?null:localStorage}catch{}
@@ -33,7 +35,7 @@ const careerAllowed=!demo&&!window.renderTest&&!/练习|复测|直达/.test(docu
 const direct=!!tourDirect||demo||/练习|复测|直达|自由滑行/.test(document.title)||['#escape','#free'].includes(location.hash)||!!window.renderTest
 const departure=tourStart||(!direct||tourDirect?'summit':null)
 const game=new Ride(demo||tourStart?3101:undefined,direct?mode:'free',undefined,departure),render=view(T,sea),ui=overlay(hud,k=>controls.label(k))
-const display=!demo&&typeof createDisplay==='function'?createDisplay(storage,!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches):null
+const display=(!demo||tourPreview)&&typeof createDisplay==='function'?createDisplay(storage,!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches):null
 game.display=display
 let practiceMode=tourStart?'tour/'+tourStart:null,sessionChanged=false
 let chosen=direct,menu,router
@@ -77,7 +79,8 @@ function handleAction(k,pressed){
  if(k==='escape'&&menu){menu.show('pause');return}
  if(k==='m'&&menu){menu.show('home');return}
  if(k==='backspace')router.clear()
- if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode,game.difficulty));return}
+ if(demo&&k==='backspace'){Object.assign(game,new Ride(3101,game.mode,game.difficulty,tourStart));return}
+ if(tourPreview&&k!=='escape')return
  if(k==='backspace'&&practiceMode){resetSession();return}
  game.press(k);if(k==='backspace'){game.snapAssist=controls.assist;career.begin(game);career.save()};if(k==='m')refreshScore()
 }
@@ -133,7 +136,7 @@ if(demo&&window.MediaRecorder&&hud.captureStream){
     if(!chunks.length)return
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}))
-    link.download='樱海来风-'+Date.now()+(rec.mimeType.includes('mp4')?'.mp4':'.webm')
+    link.download=(tourPreview?'疾光-世界巡游-':'樱海来风-')+Date.now()+(rec.mimeType.includes('mp4')?'.mp4':'.webm')
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
    }
    captureFrame=()=>{for(const source of [sea,hud])ctx.drawImage(source,0,0,output.width,output.height)}
@@ -148,6 +151,7 @@ if(demo&&window.MediaRecorder&&hud.captureStream){
 let prev=performance.now(),budget=0,frames=0,fps=0,origin=prev
 
 function playDemo(){
+ if(game.tour){tourDemoStep(game);return}
  if(game.paused||game.pursuit?.caught)return
  if(!game.keys.has('w'))game.press('w')
  // In the escape replay, use ordinary controls to negotiate the same warning volumes.

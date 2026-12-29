@@ -5,18 +5,21 @@ import {tourBounds} from './obstacles.js'
 // A straight run is always safe on the shoulders but can't win all three marks.
 export function makeTourSlalom(route,n,gates){
  if(n%4!==1||gates.length<2)return null
- let best=0,left,right,a,b
+ const [entry]=route.linesAt(n*160)
+ let widest=0,left,right,a,b
  for(let i=1;i<gates.length;i++){
+  // Leave room to dismount from the final rail before the first mark.
   const p=tourBounds(gates[i-1]),q=tourBounds(gates[i])
-  if(q.from-p.to>best){
-   best=q.from-p.to;left=p;right=q;a=gates[i-1];b=gates[i]
+  p.to=Math.max(p.to,entry.end+17)
+  if(q.from-p.to>widest){
+   widest=q.from-p.to;left=p;right=q;a=gates[i-1];b=gates[i]
   }
  }
- if(best<26)return null
- const side=route.linesAt(n*160)[0].side
- const x=(bound,s)=>s*Math.max(1.92,(s<0?-bound.left:bound.right)+.84)
+ if(widest<26)return null
+ const side=entry.side
+ const x=(bound,s)=>s*Math.max(3.73,(s<0?-bound.left:bound.right)+.84)
  const marks=[
-  {x:x(left,side),z:a.homeZ},
+  {x:x(left,side),z:Math.max(a.homeZ,entry.end+17)},
   {x:(x(left,side)+x(right,-side))*.5,z:(left.to+right.from)*.5},
   {x:x(right,-side),z:b.homeZ}
  ]
