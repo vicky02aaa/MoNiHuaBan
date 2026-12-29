@@ -85,4 +85,3 @@ export function validTourLine(line){
   return Math.abs(r.x)-Math.abs(r.arc)-r.w>=4.25&&Math.abs(r.x)+Math.abs(r.arc)+r.w<7&&r.h>0&&r.h<2.2
  })
 }
-

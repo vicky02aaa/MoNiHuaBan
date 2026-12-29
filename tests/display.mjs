@@ -95,4 +95,3 @@ test('rider detail levels keep the rig and material slots, restore original geom
   console.log({rider:stats})
  }finally{globalThis.document=prior}
 })
-

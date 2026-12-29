@@ -150,4 +150,3 @@ test('yielding riders choose the opposite shoulder and leave both escape paths c
   assert.equal(g.tour.collisions,0)
  }
 })
-

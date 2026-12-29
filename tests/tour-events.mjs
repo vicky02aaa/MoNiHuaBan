@@ -106,4 +106,3 @@ test('a failed incident never grants its clean reward and only unloaded blocks a
   assert.equal(g.speedCeiling(),Math.max(g.difficultyProfile.cap,g.v))
  }
 })
-
