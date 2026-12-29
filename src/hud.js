@@ -163,7 +163,7 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
     const o=stage.outcome
     text(o.name+(o.won?' · 顺利通过':' · 已错过'),w-168,243,16,o.won?mint:gold,'center',true,true)
    }
-   const lines=g.tour?.lines,cue=lines?.cue(g)
+   const lines=g.tour?.lines,cue=g.display?.values.hints==='hazard'?null:lines?.cue(g)
    if(cue){
     const {line,part,act,gap}=cue
     const x=line.side<0?31:w-267,y=h*.485
@@ -220,6 +220,10 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
    if(g.z<45&&!hazard){
     bar(mid-198,h-65,396,34,'#242541d9',7)
     text(key('j')+' / '+key('e')+' 后前轮平衡   ·   空中 '+key('q')+' / '+key('e')+' 转板   ·   '+key(' ')+' 收板',mid,h-48,16,light,'center')
+   }
+   if(g.display?.values.counter==='on'){
+    const label={high:'高',medium:'中',low:'低'}[g.display.active]
+    text((g.display.fps??'–')+' FPS   ·   画质'+label,w-30,h-54,13,mint,'right',true,true)
    }
    text(key('m')+'  玩法选择     /     '+key('escape')+'   暂停     /     '+key('backspace')+'   重来',w-30,h-28,13,light,'right',true,true)
   }

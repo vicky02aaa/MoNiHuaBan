@@ -62,3 +62,24 @@
  #game-menu .race-start .race-mode{padding:.78em 1em}
  .race-start{top:56%;gap:8px}.race-top{top:4%}
 }
+
+[data-panel=display] .menu-content{max-width:760px;padding:clamp(20px,3.25vw,42px)}
+.view-choice{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid #b0f6ff22}
+.view-choice strong{font-size:16px;letter-spacing:.015em}
+.view-choice>div{display:flex;gap:7px;flex-wrap:wrap}
+#game-menu .view-choice button{min-width:70px;padding:9px 14px;text-align:center}
+#game-menu .view-choice button[aria-pressed=true]{color:#142e3d;background:#8df3db;border-color:#8df3db}
+.view-message{min-height:1.4em;color:#96ecd9;font-size:14px;margin-top:8px}
+#game-menu[data-panel=pause] .pause-actions button:first-child{grid-column:1/-1}
+@media(max-width:790px){
+ #game-menu .race-top button{font-size:13px;gap:5px;padding:8px 12px}
+ .view-choice{align-items:start;flex-direction:column;gap:8px}
+ #game-menu .view-choice button{min-width:46px;font-size:14px;padding:8px 10px}
+}
+@media(max-height:740px){
+ [data-panel=display] .menu-heading{margin-bottom:16px}
+ [data-panel=display] .menu-heading h1{font-size:32px}
+ [data-panel=display] .menu-footer{margin-top:8px}
+ #game-menu .view-choice button{padding:7px 12px}
+ .view-choice{padding:6px 0}
+}

@@ -17,7 +17,7 @@ export function buildTourWorld(T,scene){
  const props=buildTourProps(T,root,world)
  const incident=tourIncidentRenderer(T,root,world)
  const cells=new Map(),tasks=[]
- let current,owner
+ let current,owner,lastQuality
  function release(mesh){if(mesh){root.remove(mesh);mesh.geometry.dispose()}}
  function* construct(route,i,detail){
   const start=i*80,m=new TourMesh(route,start),area=route.regionAt(start)
@@ -56,19 +56,24 @@ export function buildTourWorld(T,scene){
   if(owner!==r){reset();owner=r;root.visible=true}
   props.update(g)
   incident.update(g)
-  if(current!==idx){
+  const quality=g.display?.active??'high'
+  const far=quality==='high'?5:quality==='medium'?4:3
+  const near=quality==='high'?2:1
+  if(current!==idx||lastQuality!==quality){
+   lastQuality=quality
    tasks.length=0
    for(const [i,c] of cells){
-    if(i<idx-1||i>idx+5){release(c.main);release(c.detail);cells.delete(i)}
+    if(i<idx-1||i>idx+far){release(c.main);release(c.detail);cells.delete(i)}
+    else if(i>idx+near&&c.detail){release(c.detail);delete c.detail}
    }
-   for(let i=idx-1;i<=idx+5;i++){
+   for(let i=idx-1;i<=idx+far;i++){
     if(!cells.has(i))cells.set(i,{})
     const cell=cells.get(i)
     for(const key of ['main','detail']){
      const detail=key==='detail'
-     if(cell[key]!==undefined||detail&&i>idx+2)continue
+     if(cell[key]!==undefined||detail&&i>idx+near)continue
      const job={cell,key,gen:construct(r,i,detail)}
-     if(i-idx>(detail?1:3))tasks.push(job)
+     if(i-idx>(detail?1:Math.min(3,far-1)))tasks.push(job)
      else while(!tick(job)){}
     }
    }
@@ -82,7 +87,8 @@ export function buildTourWorld(T,scene){
   uniforms.time.value=t
   uniforms.rideTime.value=g.time
   uniforms.night.value=night;uniforms.dusk.value=dusk;uniforms.rain.value=weather.rain
-  uniforms.range.value=293-67*weather.rain-126*depth
+  uniforms.range.value=(293-67*weather.rain-126*depth)*(quality==='low'?.61:quality==='medium'?.82:1)
+  uniforms.lean.value=quality==='low'?1:0
   uniforms.deep.value=depth
   uniforms.blackout.value=g.tour.stage.dark
  }

@@ -1,3 +1,4 @@
+import {createDisplay} from './display.js'
 import {tourRegions} from './tour/route.js'
 import * as T from '../Resources/three.module.min.js'
 import {Ride} from './ride.js'
@@ -32,6 +33,8 @@ const careerAllowed=!demo&&!window.renderTest&&!/练习|复测|直达/.test(docu
 const direct=!!tourDirect||demo||/练习|复测|直达|自由滑行/.test(document.title)||['#escape','#free'].includes(location.hash)||!!window.renderTest
 const departure=tourStart||(!direct||tourDirect?'summit':null)
 const game=new Ride(demo||tourStart?3101:undefined,direct?mode:'free',undefined,departure),render=view(T,sea),ui=overlay(hud,k=>controls.label(k))
+const display=!demo&&typeof createDisplay==='function'?createDisplay(storage,!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches):null
+game.display=display
 let practiceMode=tourStart?'tour/'+tourStart:null,sessionChanged=false
 let chosen=direct,menu,router
 let best=0
@@ -43,7 +46,9 @@ function resize(){
  needsPaint=true
  let w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio,1920/w,1200/h)
  if(window.renderTest){w=window.renderTest.w;h=window.renderTest.h;scale=1}
- hud.width=Math.round(w*scale);hud.height=Math.round(h*scale);render.resize(hud.width,hud.height)
+ hud.width=Math.round(w*scale);hud.height=Math.round(h*scale)
+ const ratio=window.renderTest?1:Math.min(1,Math.max(480/hud.width,display?.scale??1))
+ render.resize(Math.max(1,Math.round(hud.width*ratio)),Math.max(1,Math.round(hud.height*ratio)))
 }
 resize();addEventListener('resize',resize)
 function refreshScore(){best=0;try{best=Number(localStorage.getItem(recordKey()))||0}catch{}}
@@ -84,7 +89,7 @@ addEventListener('contextmenu',e=>{
  if(menu?.opened||e.target===hud&&game.started&&!game.paused)e.preventDefault()
 })
 if(!demo&&!window.renderTest)menu=createGameMenu(document.getElementById('game-menu'),{
- bindings:controls,career,onOpen:()=>{needsPaint=true;router.clear();game.pause();game.menuOpen=true},
+ bindings:controls,career,display,onDisplay:resize,onOpen:()=>{display?.resetTiming();needsPaint=true;router.clear();game.pause();game.menuOpen=true},
  onResume:()=>{needsPaint=true;router.clear();game.paused=false;game.menuOpen=false},onStart:startMode,
  onRestart:()=>{router.clear();handleAction('backspace',true);game.paused=false;game.menuOpen=false},
  canResume:()=>chosen
@@ -265,6 +270,7 @@ function playDemo(){
  }
 }
 function loop(now){
+ if(display&&game.started&&!game.paused&&!game.pursuit?.caught&&display.sample(now-prev))resize()
  budget+=Math.min(.1,(now-prev)/1000);prev=now
  while(budget>=1/120){game.snapAssist=controls.assist;if(demo)playDemo();game.step(1/120);budget-=1/120}
  if(needsPaint||!game.paused||captureFrame){paint(game.started?game.time:now/1000);needsPaint=false}

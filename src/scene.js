@@ -1,3 +1,5 @@
+import {riderDetail,makeSpeedBlur} from './display.js'
+import {tourCameraPose} from './tour/camera.js'
 import {buildTourWorld} from './tour/world.js'
 import {readActor} from './glb.js'
 import {buildWorld} from './world.js'
@@ -710,6 +712,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const copies=new Map()
   for(const node of nodes){const original=node.material;if(!copies.has(original)){const material=original.clone();copies.set(original,material);skinMaterials.push({material,base:original.color.clone(),kind})}node.material=copies.get(original)}
  }
+ let lod,blur
  let renderedSkin=null
  function applyJourneySkin(g){const s=g.journeyStyle,id=s?.id??'classic';if(id===renderedSkin)return;renderedSkin=id
   for(const item of skinMaterials){const value=s?.[item.kind];if(value==null)item.material.color.copy(item.base);else item.material.color.setHex(value)}
@@ -823,6 +826,11 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  }
  function draw(g,t){
   applyJourneySkin(g)
+  const quality=g.display?.active??'high'
+  if(quality!=='high'||lod){
+   lod??=riderDetail(T,rider)
+   lod(quality)
+  }
   const road=z=>g.route.height(z,g.coast)
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
   const touring=g.route.tour
@@ -1159,6 +1167,11 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    boom.x=world.x+dx*Math.cos(world.angle)-dz*Math.sin(world.angle)
    boom.z=world.z+dx*Math.sin(world.angle)+dz*Math.cos(world.angle)
   }
+  const pursuitPose=touring?tourCameraPose(g,aspect,spring):null
+  if(pursuitPose){
+   const {eye}=pursuitPose
+   camera.position.set(eye.x,eye.y,eye.z)
+  }
   // Prevent a close patrol from clipping through the chase camera.
   for(const model of patrols){
    if(!model.visible)continue
@@ -1166,7 +1179,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    const f=clamp((dx*px+dz*pz)/Math.max(.01,px*px+pz*pz),0,1)
    if(Math.hypot(dx,dz)<3.4||f>0&&f<.96&&Math.hypot(dx-f*px,dz-f*pz)<.8)model.visible=false
   }
-  camera.lookAt(aim.x,base+1.29-.16*duck-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide-.085*hang,aim.z)
+  if(pursuitPose)camera.lookAt(pursuitPose.aim.x,pursuitPose.aim.y,pursuitPose.aim.z)
+  else camera.lookAt(aim.x,base+1.29-.16*duck-.19*rooftop-.16*dropLook-.072*speed+(high?.06*g.y:.34*g.y)-.095*slide-.085*hang,aim.z)
   if(loop){
    const p=g.route.map(loop.s,loop.x),blend=ease(Math.min(g.loop,1-g.loop)/.054)
    const cam=g.route.spiral(g.z,g.loop-.065,g.x-4),eye=g.route.map(cam.s,cam.x)
@@ -1176,8 +1190,8 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    camera.quaternion.slerp(aimLoop,1-blend)
   }
   const bank=damp('bank',dir,13)
-  camera.rotateZ(spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
-  camera.aspect=aspect;camera.fov=spring('zoom',49+(trainNear?7:0)+Math.min(1.55,speed)*14.3+3.1*rush+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
+  camera.rotateZ(pursuitPose?pursuitPose.roll:spring('roll',clamp((-bank*.253-curve*.15)*(1-slide)-slide*.221*drift,-.26,.26),12))
+  camera.aspect=aspect;camera.fov=pursuitPose?pursuitPose.fov:spring('zoom',49+(trainNear?7:0)+Math.min(1.55,speed)*14.3+3.1*rush+slide*2.25+g.impulse*2.8+drive*1.4+flight*1.45+g.pump*6+preload*1.2,12);camera.updateProjectionMatrix()
   wheelLight(g,dt,Math.max(light.dusk,weather.tunnel?.85:0,weather.rain*.72))
   cinematicFX(g,t,weather,road,center,dt)
   const skill=g.skill,aura=skill.active==='shield'
@@ -1226,8 +1240,15 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   }
   if(touring)travel.cameraFrame(camera)
   else cameraSigns(g,camera,rider)
-  if(renderer.shadowMap)renderer.shadowMap.enabled=!touring
+  if(renderer.shadowMap)renderer.shadowMap.enabled=!touring&&quality!=='low'
   renderer.render(scene,camera)
+  const mode=g.display?.values.blur
+  if(mode&&mode!=='off'&&renderer.copyFramebufferToTexture){
+   if(g.v>12&&!g.paused&&!g.pursuit?.caught){
+    blur??=makeSpeedBlur(T,renderer)
+    blur.draw(canvas.width,canvas.height,clamp((g.v-12)/17,0,1)*(mode==='fast'?.028:.013))
+   }
+  }else blur?.release()
  }
  return {draw,resize(w,h){renderer.setSize(w,h,false)}}
 }

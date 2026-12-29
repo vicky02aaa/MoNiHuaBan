@@ -29,7 +29,7 @@ export function tourSign(m,x,y,z,width,height,text){
 }
 export function tourMaterials(T){
  const uniforms={
-  blackout:{value:0},time:{value:0},rideTime:{value:0},dusk:{value:0},night:{value:0},rain:{value:0},deep:{value:0},
+  lean:{value:0},blackout:{value:0},time:{value:0},rideTime:{value:0},dusk:{value:0},night:{value:0},rain:{value:0},deep:{value:0},
   horizon:{value:new T.Vector3()},range:{value:300},atlas:{value:makeTourAtlas(T)},
   skyPan:{value:0},elevation:{value:0},fov:{value:1},aspect:{value:1}
  }
@@ -58,7 +58,7 @@ export function tourMaterials(T){
   varying vec2 st;
   varying float dist,kind;
   uniform vec3 horizon;
-  uniform float time,night,dusk,rain,range,deep,blackout;
+  uniform float time,night,dusk,rain,range,deep,blackout,lean;
   uniform sampler2D atlas;
   float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
   float seam(float p,float w,float blur){return smoothstep(w,w+blur,abs(fract(p+.5)-.5));}
@@ -91,7 +91,7 @@ export function tourMaterials(T){
     glow=.43;
    }
    else if(k==17.){if(min(fract(st.x*5.),fract(st.y*5.))>.15)discard;}
-   else if(k>=1.){
+   else if(k>=1.&&(lean<.5||dist<35.)){
     float near=1.-smoothstep(16.,80.,dist);
     float grain=hash(floor(st*72.))-.5;
     float blur=.013+.0015*max(dist,0.);

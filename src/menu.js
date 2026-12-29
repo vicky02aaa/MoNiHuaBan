@@ -30,7 +30,7 @@ export function newPractice(id){
  if(['matrix','lift','construction','maintenance','crisis'].includes(id)){g.started=false;g.practiceNoCapture=true;g.pursuit.grace=100}
  return g
 }
-export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume,career}){
+export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume,career,display,onDisplay}){
  if(!root?.querySelector)return null
  let world='tour',panel=null,returnPanel='home',waiting=null,message=''
  const content=root.querySelector('.menu-content')
@@ -41,6 +41,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
   practice:'M3 16h17l2-3M3 16l-1-3M7 20h1m8 0h1M5 8l7-4 7 4-7 4Z',
   map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17',
   key:'M2 6h20v13H2ZM5 10h1m3 0h1m3 0h1m3 0h1M7 15h10',
+  screen:'M2 4h20v13H2zM8 21h8m-4-4v4M6 8h5m-5 3h3',
   star:'M12 2l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
   arrow:'M4 12h16M13 5l7 7-7 7'
  }
@@ -50,7 +51,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
  function homepage(){
   const long=world==='tour'
   return '<div class="race-home"><div class="race-logo"><div><i></i> SWIFTLIGHT</div><h1>疾光</h1><p>万里长坡 <b>/</b> 10.0</p></div>'+
-   '<div class="race-top">'+(career?button('career',icon('star')+'生涯与涂装 · Lv.'+career.level):'')+button('settings',icon('key')+'自定义按键')+'</div>'+
+   '<div class="race-top">'+(career?button('career',icon('star')+'生涯与涂装 · Lv.'+career.level):'')+(display?button('display',icon('screen')+'画面与镜头'):'')+button('settings',icon('key')+'自定义按键')+'</div>'+
    '<div class="race-start"><div class="race-choice">'+choice('tour')+choice('classic')+'</div>'+
    (canResume()?button('resume','继续当前局'+icon('arrow'),'class="resume-run"'):'')+
    modeButton('free','自由滑行',long?'雪山出发 · 25 区域无缝穿越':'樱花坡出发 · 自由选路')+
@@ -67,13 +68,24 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
   }
   return '<header class="menu-heading"><h1>巡游地图<span>16 km</span></h1><p>从任意区域开始练习，后续区域无缝相连。直达练习不计入生涯。</p></header><div class="tour-atlas">'+cards+'</div><div class="menu-footer">'+button('maps','经典地图直达')+button('home','返回玩法选择')+'</div>'
  }
+ function graphics(){
+  const rows=Object.entries(display.choices).map(([key,[title,...choices]])=>{
+   return '<div class="view-choice" role="group" aria-label="'+title+'"><strong>'+title+'</strong><div>'+
+    choices.map(([id,label])=>button('view:'+key+':'+id,label,'aria-pressed="'+(display.values[key]===id)+'"')).join('')+'</div></div>'
+  })
+  return '<header class="menu-heading"><h1>画面与镜头</h1><p>自动画质会根据帧率调整清晰度。巡游镜头和路线提示仅用于世界巡游。</p></header>'+
+   '<div class="view-options">'+rows.join('')+'</div><p class="view-message" aria-live="polite">'+message+'</p>'+
+   '<div class="menu-footer">'+button('view-defaults','恢复默认')+button('back','完成','class="primary"')+'</div>'
+ }
  function render(){
   root.hidden=!panel
   if(!panel)return
-  root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
+  root.setAttribute('aria-label',panel==='settings'?'键位设置':panel==='display'?'画面与镜头':'玩法菜单')
   root.dataset.panel=panel
   if(panel==='home'){
    content.innerHTML=homepage()
+  }else if(panel==='display'&&display){
+   content.innerHTML=graphics()
   }else if(panel==='atlas'){
    content.innerHTML=atlas()
   }else if(panel==='difficulty'){
@@ -90,18 +102,26 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
    const p=career.profile,m=career.mission('free'),e=career.mission('escape')
    content.innerHTML='<header class="menu-heading"><h1>滑板生涯<span>Lv.'+career.level+'</span></h1><p>经验 '+Math.floor(p.xp%100)+' / 100 · '+p.completed+' 项任务完成</p></header><div class="career-stats"><div><strong>'+Math.floor(p.stats.distance)+' m</strong><small>累计里程</small></div><div><strong>'+p.stats.tricks+'</strong><small>成功特技</small></div><div><strong>'+p.bestLine+'</strong><small>最佳连线</small></div><div><strong>'+p.stats.avoid+'</strong><small>闪避</small></div></div><div class="career-missions">'+[[m,'自由滑行'],[e,'极限逃亡']].map(([task,label])=>'<div><strong>'+label+' · '+task.name+'</strong><span>'+Math.floor(task.progress)+' / '+task.goal+' · '+task.reward+' XP</span><progress max="'+task.goal+'" value="'+task.progress+'"></progress></div>').join('')+'</div><h2>滑板涂装</h2><div class="skin-grid">'+journeyStyles.map(s=>'<button data-menu="skin:'+s.id+'" '+(s.level>career.level?'disabled':'')+' class="'+(p.style===s.id?'selected':'')+'"><i style="background:'+s.swatch+'"></i><strong>'+s.name+'</strong><small>'+ (p.style===s.id?'使用中':s.level>career.level?'Lv.'+s.level+' 解锁':'已解锁')+'</small></button>').join('')+'</div><h2>成就</h2><div class="achievement-list">'+career.achievements().map(a=>'<div><span>'+a.name+'</span><strong>'+(a.progress>=a.goal?'✓ 已达成':Math.floor(a.progress)+' / '+a.goal)+'</strong></div>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='pause'){
-   content.innerHTML='<header class="menu-heading"><h1>已暂停</h1></header><div class="pause-actions">'+button('resume','继续滑行','class="primary"')+button('settings','自定义按键')+button('restart','重新挑战')+button('home','返回玩法选择')+'</div>'
+   content.innerHTML='<header class="menu-heading"><h1>已暂停</h1></header><div class="pause-actions">'+button('resume','继续滑行','class="primary"')+button('settings','自定义按键')+(display?button('display','画面与镜头'):'')+button('restart','重新挑战')+button('home','返回玩法选择')+'</div>'
   }else{
    content.innerHTML='<header class="menu-heading"><h1>自定义按键</h1><p>点击键位后按下新键或鼠标按钮。Esc 取消改键。</p></header><div class="assist-settings preset-settings"><span>快捷键方案</span>'+[['one','方案一 · WASD'],['two','方案二 · ESDF']].map(([id,name])=>button('preset:'+id,name,bindings.preset===id?'class="selected" aria-pressed="true"':'aria-pressed="false"')).join('')+'</div><div class="binding-list">'+controlActions.map(([a,name])=>'<div class="binding-row"><label>'+name+'</label><button type="button" data-bind="'+(a===' '?'jump':a)+'" class="'+(waiting===a?'listening':'')+'">'+(waiting===a?'等待输入…':bindings.label(a))+'</button></div>').join('')+'<div class="binding-row"><label>暂停 / 取消</label><span>Esc（固定）</span></div></div><div class="assist-settings"><span>接滑辅助</span>'+[['off','关闭'],['standard','标准'],['enhanced','增强']].map(([id,name])=>button('assist:'+id,name,bindings.assist===id?'class="selected" aria-pressed="true"':'aria-pressed="false"')).join('')+'</div><p class="binding-message" aria-live="polite">'+message+'</p><div class="menu-footer">'+button('reset','恢复默认')+button('back','完成','class="primary"')+'</div>'
   }
  }
- function show(next){if(next==='settings')returnPanel=panel||'pause';panel=next;waiting=null;message='';onOpen();render();content.scrollTop=0}
+ function show(next){if(next==='settings'||next==='display')returnPanel=panel||'pause';panel=next;waiting=null;message='';onOpen();render();content.scrollTop=0}
  function close(){panel=null;waiting=null;render();onResume()}
  root.addEventListener('click',e=>{
   const bind=e.target.closest('[data-bind]')
   if(bind){waiting=bind.dataset.bind==='jump'?' ':bind.dataset.bind;message='';render();return}
   const id=e.target.closest('[data-menu]')?.dataset.menu
   if(!id)return
+  if(display&&(id.startsWith('view:')||id==='view-defaults')){
+   const [,key,value]=id.split(':')
+   const ok=id==='view-defaults'?display.reset():display.set(key,value)
+   message=ok?'已保存到这台设备。':'设置已应用到本次游戏。'
+   onDisplay?.();render()
+   content.querySelector?.('[data-menu="'+id+'"]')?.focus({preventScroll:true})
+   return
+  }
   if(id.startsWith('world:')){world=id.slice(6);render();return}
   if(id.startsWith('skin:')&&career){career.select(id.slice(5));render();return}
   if(id==='escape'){show('difficulty');return}
@@ -116,7 +136,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
  })
  return {
   show,close,get opened(){return panel!==null},
-  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='atlas'||panel==='maps'||panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
+  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings'||panel==='display')show(returnPanel);else if(panel==='atlas'||panel==='maps'||panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
   capture(code,e){
    if(waiting===null)return false
    // A button click may select the action, but the next physical key/mouse input is captured.
