@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1323">
+<meta name="description" content="看实机画面和地形选路线。沿《疾光》的 16 公里长坡，从 25 个区域里选一段练习或观看实时演示。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1b30'/%3E%3Cpath d='M3 24l6-16h5L8 24zm8 0 6-16h5l-6 16zm8 0 6-16h5l-6 16z' fill='%2381fadd'/%3E%3C/svg%3E">
+<title>巡游地图 · 疾光 v10.0</title>
+<style>
+:root{color-scheme:dark;--mint:#81fadd;--gold:#ffdd89;--line:#2c4058;--dim:#adbed4;--paper:#f6f9ff;--ice:#0a1426}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:500 15px/1.58 system-ui,"Microsoft YaHei",sans-serif;color:var(--paper);background:radial-gradient(ellipse at 14% 8%,#142e46 0,transparent 55%),linear-gradient(160deg,#0d1b31,#080e1b)}
+main{width:min(1216px,92%);margin:auto;padding:21px 0 26px}
+a,button{font:inherit;color:inherit;cursor:pointer;border:0;padding:0;text-decoration:none;background:none}
+a:hover,button:hover{color:var(--mint)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:5px}
+h1,h2,p,dl,dd,figure{margin:0}
+svg.ico{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9;flex-shrink:0}
+header,nav,.brand,nav a,.summary,.tools,.jump,.group,.actions,.actions a,.scene-label,footer{display:flex;align-items:center}
+header,.tools,footer{justify-content:space-between}
+header{padding-bottom:16px;border-bottom:1px solid var(--line)}
+.brand{gap:11px;transform:skewX(-10deg)}
+.brand b{font-size:28px;font-weight:1000;letter-spacing:-2px;text-shadow:2px 3px 0 #ef5c75}
+.brand small{font:1000 14px Arial,sans-serif;letter-spacing:1.3px;margin-left:4px}
+.streak{height:18px;width:23px;display:inline-block;background:repeating-linear-gradient(90deg,var(--mint) 0 6px,transparent 6px 8px);transform:skewX(-14deg)}
+nav{gap:22px}
+nav a,.actions a{gap:7px;font-size:14px;font-weight:750;justify-content:center}
+.primary{color:#072036;background:var(--mint);border-radius:8px;padding:9px 16px}
+.primary:hover{color:#082737;background:#b2ffed}
+.summary{gap:22px;margin:19px 0 12px;font-variant-numeric:tabular-nums}
+.summary span{color:var(--dim);font-size:13px}
+.summary b{color:var(--paper);font-size:15px;margin:0 3px;font-family:Arial,sans-serif}
+h1{font-size:25px;font-weight:900;line-height:1.3;font-style:italic}
+#help{margin-left:auto;font-size:12px}
+.profile{background:#0b182a;border:1px solid var(--line);border-radius:12px;padding:14px 16px 3px}
+.route{position:relative;height:67px;background:linear-gradient(180deg,transparent 49%,#829fc121 49%,#829fc121 50%,transparent 50%)}
+#profile{display:block;width:100%;height:100%;overflow:visible}
+#stops,.chapters,.collection{display:grid}
+#stops{grid-template-columns:repeat(25,1fr);position:absolute;inset:0}
+.stop{position:relative;min-width:0;border-left:1px solid #819ebb19}
+.stop::after{content:"";position:absolute;top:var(--y);left:50%;height:6px;width:6px;border:1.5px solid var(--tint);background:#101e33;transform:translate(-50%,-50%);border-radius:50%}
+.stop[aria-pressed=true],.stop:hover{background:linear-gradient(transparent,#6ff7e220)}
+.stop:hover::after,.stop:focus-visible::after{background:var(--paper);width:10px;height:10px}
+.stop[aria-pressed=true]::after{width:11px;height:11px;border:2px solid var(--ice);background:var(--paper);box-shadow:0 0 0 3px var(--tint),0 0 22px var(--tint)}
+.chapters,.collection{grid-template-columns:repeat(5,minmax(0,1fr))}
+.chapters{border-top:1px solid #344359;margin-top:6px}
+.group{position:relative;gap:9px;justify-content:center;height:41px;color:var(--dim);font-weight:750;font-size:14px}
+.group+.group{border-left:1px solid #819ebb25}
+.group span{font:600 12px Arial,sans-serif;letter-spacing:.15px}
+.group[aria-pressed=true],.group:hover{color:var(--tint)}
+.group[aria-pressed=true]::before{content:"";position:absolute;left:12%;right:12%;top:-1px;height:3px;background:var(--tint)}
+.focus{display:grid;grid-template-columns:minmax(0,1.57fr) minmax(360px,1fr);align-items:center;gap:clamp(24px,3vw,44px);margin:24px 0}
+figure{position:relative;aspect-ratio:16/9;overflow:hidden;align-self:center;background:#14243b;border-radius:14px;box-shadow:0 14px 39px #03081752}
+#scene,.mini img{display:block;width:100%;height:100%;object-fit:cover}
+.scene-label{position:absolute;left:16px;top:14px;gap:10px;border-radius:7px;color:#fff;font:750 13px/1.6 Arial,sans-serif;letter-spacing:.25px;padding:6px 11px;background:#08182bdd}
+.scene-label b{font-size:16px;color:var(--mint)}
+.scene-label span{border-left:1px solid #51657b;padding-left:10px}
+.tools{gap:16px}
+#number{color:var(--mint);font-weight:800;font-size:14px;letter-spacing:1px}
+.jump{gap:8px}
+.jump button{width:34px;height:34px;background:#142438;border:1px solid #36506d;border-radius:50%;display:grid;place-items:center}
+.jump button:hover{border-color:var(--mint)}
+h2{font-size:clamp(31px,3.25vw,48px);font-weight:900;line-height:1.22;letter-spacing:-.03em;margin:6px 0 9px}
+#surface{font-size:13px;color:var(--dim)}
+#advice{font-size:16px;line-height:1.65;margin:14px 0;min-height:3.3em}
+dl{border-top:1px solid var(--line);padding:13px 0 15px;font-size:14px}
+dl div{display:grid;grid-template-columns:74px 1fr;gap:4px}
+dl div+div{margin-top:7px}
+dt{color:var(--dim)}
+dd span{display:inline-block;white-space:nowrap}
+#surface{display:flex;gap:4px 12px;flex-wrap:wrap}
+#surface span+span{border-left:1px solid #38506a;padding-left:12px}
+.actions{gap:12px}
+.actions a{flex:1;min-height:46px;padding:9px 6px}
+.secondary{border:1px solid #4a617b;border-radius:8px}
+.secondary:hover{border-color:var(--mint)}
+.collection{gap:14px;padding:20px 0;border-top:1px solid var(--line)}
+.mini{min-width:0;position:relative;overflow:hidden;aspect-ratio:2/1;border-radius:9px;isolation:isolate;text-align:left}
+.mini::before,.mini::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.mini::before{background:linear-gradient(transparent 22%,#050b1459 49%,#050d1cf5)}
+.mini[aria-pressed=true]::after{box-shadow:0 0 0 3px var(--mint) inset}
+.mini:hover::after{box-shadow:0 0 0 2px var(--paper) inset}
+.mini[aria-pressed=true]{color:var(--mint)}
+.mini span{position:absolute;bottom:10px;left:13px;display:flex;gap:9px;align-items:baseline;font-weight:800;text-shadow:0 2px 5px #08172c}
+.mini small{font:700 12px Arial,sans-serif}
+footer{border-top:1px solid var(--line);padding-top:16px;gap:12px;color:var(--dim);font-size:13px}
+footer a{white-space:nowrap;color:var(--mint);font-weight:700}
+@media(max-width:1000px){
+ main{width:94%;padding-top:15px}
+ .summary{gap:14px}
+ .focus{grid-template-columns:minmax(0,1.22fr) minmax(334px,1fr);gap:20px}
+ #advice{margin:10px 0;font-size:15px}
+ .collection{gap:8px}
+ .mini span{left:9px;font-size:14px;gap:6px}
+ #help{display:none}
+}
+@media(max-width:800px){
+ main{width:min(92%,620px)}
+ .brand small,.group span,.summary .count{display:none}
+ header{padding-bottom:11px}.brand b{font-size:24px}
+ nav{gap:14px}nav a{font-size:13px}.primary{padding:8px 11px}
+ h1{font-size:22px}.summary{margin:17px 0 10px;justify-content:space-between;gap:8px}
+ .summary b{font-size:13px}.summary span{font-size:12px}
+ .focus{grid-template-columns:1fr;gap:12px;margin:17px 0}
+ .profile{padding:10px 8px 0}.route{height:44px}.group{height:39px;font-size:13px}
+ .stop::after{height:3.5px;width:3.5px}.stop[aria-pressed=true]::after{height:8px;width:8px}
+ .scene-label{top:10px;left:10px;font-size:12px;padding:4px 8px}.scene-label b{font-size:14px}
+ h2{margin:0 0 4px}.jump button{width:40px;height:40px}
+ .mini{aspect-ratio:auto;overflow:visible;border-radius:6px}.mini img{height:auto;aspect-ratio:1.1;border-radius:inherit}.mini::before,.mini small{display:none}
+ .mini[aria-pressed=true]::after,.mini:hover::after{height:auto;aspect-ratio:1.1;bottom:auto}
+ .collection{gap:6px;padding:14px 0}
+ .mini span{position:static;display:block;text-align:center;font-size:clamp(11px,2.7vw,14px);margin-top:6px;letter-spacing:-.35px}
+ footer{align-items:flex-start;flex-direction:column;font-size:12px}
+}
+@media(max-width:380px){
+ .brand{gap:6px}.brand b{font-size:22px}
+ nav svg.ico,.summary .net{display:none}
+ .mini span{font-size:10.5px;letter-spacing:-.6px}
+ .actions a{font-size:13px}
+ #surface{font-size:12px;column-gap:8px}
+ #surface span+span{padding-left:8px}
+ dl div{grid-template-columns:62px 1fr}dl{font-size:13px}
+}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <a class="brand" href="./" aria-label="疾光游戏首页"><i class="streak"></i><b>疾光</b><small>SWIFTLIGHT</small></a>
+  <nav aria-label="游戏入口">
+   <a href="watch.html">实机集锦<svg class="ico" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+   <a href="./" class="primary">进入游戏<svg class="ico" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+  </nav>
+ </header>
+ <div class="summary">
+  <h1>巡游地图</h1>
+  <span class="count"><b>25</b> 区</span><span>全程 <b>16</b> km</span><span class="net">净下降 <b>2,374</b> m</span>
+  <span id="help">点选坡线上的圆点，或按 ← → 切换区域</span>
+ </div>
+ <noscript>请开启 JavaScript 查看交互地图。也可以<a href="https://github.com/vicky02aaa/MoNiHuaBan/blob/v10.0/docs/v10.0.md">打开文字路线表</a>。</noscript>
+ <section class="profile" aria-label="首圈下坡剖面，每 640 米一个区域，横纵比例不同">
+  <div class="route">
+   <svg id="profile" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+   <div id="stops" role="group" aria-label="沿坡线选择区域"></div>
+  </div>
+  <div class="chapters" role="group" aria-label="选择大区"></div>
+ </section>
+ <article class="focus" aria-label="所选区域">
+  <figure>
+   <img id="scene" width="960" height="540" alt="">
+   <figcaption class="scene-label"><b id="marker"></b><span id="distance"></span></figcaption>
+  </figure>
+  <section>
+   <div class="tools">
+    <span id="number"></span>
+    <div class="jump">
+     <button id="prev" aria-label="上一个区域" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" class="ico"><path d="m15 5-7 7 7 7"/></svg></button>
+     <button id="next" aria-label="下一个区域" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" class="ico"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+   </div>
+   <h2 id="area" aria-live="polite"></h2>
+   <p id="surface"></p>
+   <p id="advice"></p>
+   <dl>
+    <div><dt>特技路线</dt><dd id="lines"></dd></div>
+    <div><dt>沿途设施</dt><dd id="fixtures"></dd></div>
+    <div><dt>轮换事件</dt><dd id="events"></dd></div>
+   </dl>
+   <div class="actions">
+    <a class="primary" id="practice">练习本区<svg viewBox="0 0 24 24" class="ico"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+    <a class="secondary" id="demo"><svg viewBox="0 0 24 24" class="ico"><path d="M6 4v16l13-8z"/></svg>本区演示</a>
+   </div>
+  </section>
+ </article>
+ <div class="collection" role="group" aria-label="本大区实机画面"></div>
+ <footer>
+  <p>每区 640 米，两场事件每圈轮换一场。按住 W 出发，按 Backspace 重试。练习和演示均不计入生涯。<br>坡线来自首圈地形，横纵比例不同。场景取自游戏内演示，已隐藏计分界面。</p>
+  <a href="https://github.com/vicky02aaa/MoNiHuaBan/blob/v10.0/docs/v10.0.md">完整路线与键位 ↗</a>
+ </footer>
+</main>
+<script type="application/json" id="tour-data">
+{"length":16000,"step":20,"elevation":[0,0,-2,-2,1,9,20,33,44,51,55,58,63,69,77,84,88,88,86,86,89,97,108,121,132,139,143,146,151,157,165,172,176,177,176,177,181,187,192,197,201,207,212,216,218,220,224,229,233,234,233,234,238,244,249,254,258,264,269,273,275,277,281,286,290,291,292,293,296,302,310,319,328,336,343,348,353,357,361,364,366,368,370,373,377,384,392,400,407,414,419,424,430,435,441,445,448,449,450,451,453,456,461,466,471,475,478,480,483,486,489,492,495,496,498,499,502,506,510,515,519,522,525,527,530,534,538,541,544,545,545,546,550,556,562,568,574,580,586,590,593,596,600,605,608,609,609,610,614,620,626,632,638,644,650,654,657,660,664,669,672,673,674,674,676,680,684,689,693,696,697,698,700,704,708,711,714,715,716,716,718,722,726,731,735,738,739,740,742,746,750,753,756,757,757,758,761,767,774,783,790,796,800,803,807,812,817,821,824,825,825,826,829,835,842,851,858,864,868,871,875,880,885,889,892,893,894,894,896,898,903,907,911,914,916,918,920,922,925,928,930,932,933,935,938,941,945,949,952,954,955,957,959,962,967,970,973,974,975,975,976,979,982,986,990,993,994,995,997,999,1002,1005,1007,1009,1010,1011,1014,1017,1020,1024,1026,1027,1028,1029,1031,1035,1039,1042,1045,1046,1045,1045,1047,1051,1056,1059,1060,1061,1062,1064,1067,1070,1072,1074,1076,1078,1080,1082,1083,1085,1087,1090,1094,1097,1099,1099,1099,1101,1105,1110,1113,1114,1113,1113,1115,1119,1124,1127,1129,1129,1130,1132,1135,1138,1140,1142,1144,1146,1148,1150,1151,1153,1155,1159,1163,1166,1167,1167,1167,1169,1173,1178,1181,1182,1183,1184,1186,1191,1197,1204,1210,1214,1217,1220,1223,1227,1232,1236,1239,1240,1240,1241,1244,1248,1255,1261,1267,1272,1275,1277,1281,1285,1289,1293,1296,1297,1296,1296,1298,1302,1306,1309,1310,1311,1311,1313,1316,1319,1321,1323,1325,1327,1329,1331,1332,1333,1335,1339,1342,1345,1346,1346,1346,1348,1352,1357,1360,1361,1361,1361,1363,1366,1370,1375,1378,1380,1380,1380,1382,1385,1389,1393,1396,1397,1397,1397,1399,1402,1406,1411,1414,1416,1416,1416,1418,1421,1425,1429,1432,1433,1434,1434,1436,1440,1445,1450,1455,1458,1459,1461,1463,1466,1471,1475,1478,1479,1479,1480,1481,1485,1490,1496,1500,1503,1505,1506,1508,1512,1516,1520,1523,1524,1524,1525,1528,1532,1536,1540,1544,1547,1550,1552,1554,1556,1560,1564,1567,1568,1568,1569,1572,1576,1580,1584,1588,1591,1594,1596,1598,1600,1604,1608,1611,1611,1610,1611,1614,1619,1622,1624,1626,1629,1632,1633,1634,1635,1638,1643,1647,1647,1646,1647,1650,1655,1658,1660,1662,1665,1668,1669,1670,1671,1674,1679,1683,1684,1685,1685,1686,1688,1692,1695,1698,1700,1701,1702,1703,1705,1708,1711,1713,1715,1716,1717,1719,1722,1725,1728,1730,1731,1732,1732,1734,1737,1741,1744,1747,1748,1747,1748,1750,1754,1756,1758,1759,1761,1763,1764,1764,1765,1769,1773,1776,1777,1776,1777,1779,1783,1785,1787,1788,1790,1792,1793,1793,1794,1798,1802,1805,1805,1802,1801,1805,1814,1826,1838,1848,1854,1858,1863,1869,1875,1882,1887,1890,1891,1891,1892,1895,1901,1912,1924,1936,1944,1949,1951,1955,1961,1969,1977,1981,1982,1982,1983,1985,1988,1992,1996,1998,1999,2000,2002,2004,2007,2010,2012,2015,2016,2018,2019,2021,2023,2026,2029,2033,2035,2036,2037,2038,2040,2044,2048,2051,2052,2053,2053,2054,2056,2060,2063,2066,2066,2066,2066,2067,2070,2074,2077,2080,2081,2082,2082,2083,2085,2089,2092,2095,2095,2095,2095,2096,2099,2103,2106,2109,2110,2109,2110,2113,2117,2121,2124,2126,2130,2133,2135,2136,2137,2141,2146,2149,2150,2149,2150,2153,2157,2161,2164,2166,2170,2173,2175,2176,2177,2181,2186,2189,2190,2190,2190,2192,2196,2202,2208,2213,2215,2217,2218,2220,2224,2229,2233,2236,2237,2237,2237,2239,2243,2249,2255,2260,2262,2264,2265,2267,2271,2276,2280,2283,2284,2284,2285,2288,2292,2297,2300,2304,2308,2311,2313,2315,2317,2321,2325,2329,2329,2329,2330,2333,2338,2342,2346,2349,2353,2356,2359,2360,2363,2367,2371,2374],"areas":[
+ {"id":"summit","name":"霜冠之巅","chapter":"高山","landmark":"冰川拱门","start":0,"drop":176,"surface":"雪面","advice":"沿薄荷色箭头冲上起跳坡，按住 F 接杆。到金色箭头处按空格，跳向木廊。","lines":["初雪飞线","冰崖回声"],"fixtures":["积雪木栅","冰棱门","落雪巨石","薄冰墙"],"events":["雪线崩落","冰脊开裂"]},
+ {"id":"resort","name":"白桦雪场","chapter":"高山","landmark":"缆车总站","start":640,"drop":114,"surface":"冰面","advice":"冰面上提早松开方向键。看准吊椅摆动的空隙，按住 C 压低身体穿过去。","lines":["缆车借道","雪场跳岛"],"fixtures":["滑雪板架","吊椅","压雪车","弹性雪垫"],"events":["缆车紧急制动","白桦雪浪"]},
+ {"id":"ridge","name":"风眼云脊","chapter":"高山","landmark":"山巅风电场","start":1280,"drop":158,"surface":"石板","advice":"留意山口的侧风，提前向上风侧挪一点。测风翼横扫时按住 C 低头通过。","lines":["乘风而上","风机检修线"],"fixtures":["防风索","测风翼","风机叶片","山口侧风"],"events":["风机过载","逆风突围"]},
+ {"id":"forest","name":"松林溪谷","chapter":"高山","landmark":"树冠栈道","start":1920,"drop":96,"surface":"木板","advice":"滚木会迎面而来，提前对准路面再跳。躲过低垂的松枝后，木板屏障可以直接冲破。","lines":["松涛树桥","树梢换杆"],"fixtures":["盘根","倒伏松枝","滚木","木板屏障"],"events":["巨杉倒伏","林道木材散落"]},
+ {"id":"falls","name":"虹瀑峡谷","chapter":"高山","landmark":"飞瀑吊桥","start":2560,"drop":128,"surface":"湿路","advice":"先跳过翘起的碎桥板，再让涌泉托着滑板起飞。落在苔藓上时用短按修正方向。","lines":["水帘蹦床","飞瀑天梯"],"fixtures":["碎桥板","水帘横索","涌泉","湿滑苔藓"],"events":["山洪漫桥","峡谷缆桥松脱"]},
+ {"id":"mesa","name":"赤岩风廊","chapter":"峡湾","landmark":"石拱天窗","start":3200,"drop":84,"surface":"沙地","advice":"绕开突然落下的岩柱，避开减速的流沙。钻进石拱时按住 C 通过垂石下方。","lines":["红岩滑道","风蚀峡口"],"fixtures":["风滚草","岩穴垂石","岩柱","流沙坑"],"events":["砂岩坍落","峡谷沙暴"]},
+ {"id":"pass","name":"云岭九弯","chapter":"峡湾","landmark":"山腰画廊","start":3840,"drop":136,"surface":"沥青","advice":"在入弯前对准车道，等提示起跳落到山道巴士上。遇到限高杆时压低身体。","lines":["山路追车","悬壁转接"],"fixtures":["防撞水马","限高杆","山道巴士","滑坡土堆"],"events":["急弯错车","落石封道"]},
+ {"id":"blossom","name":"樱坂春日","chapter":"峡湾","landmark":"千樱鸟居","start":4480,"drop":81,"surface":"石板","advice":"沿花街的长杆滑到出口，跳向外墙。经过骑行客时稳住方向，给对方留出空间。","lines":["花街挑檐","风铃梯廊"],"fixtures":["花坛矮墙","飘动暖帘","骑行客","纸灯笼墙"],"events":["花市开道","樱坂车队"]},
+ {"id":"arches","name":"钟楼旧城","chapter":"峡湾","landmark":"钟楼石拱门","start":5120,"drop":72,"surface":"石板","advice":"看准钟摆的节奏压身通过，绕过横移的货车。落在遮阳棚上还能再弹起一次。","lines":["钟楼扶手","拱顶穿梭"],"fixtures":["街边石凳","钟楼摆锤","木轮货车","弹力遮阳棚"],"events":["钟楼断摆","广场搭台"]},
+ {"id":"park","name":"回声碗池","chapter":"峡湾","landmark":"涂鸦碗池","start":5760,"drop":68,"surface":"混凝土","advice":"借抬升的滑台换到高处，绕开旋转的跳箱。顺着弧面冲出去，腾空再做翻板。","lines":["碗池冲线","双桥换刃"],"fixtures":["抬升滑台","悬挂滑板","转动跳箱","弧面跳板"],"events":["碗池翻面","街头接力"]},
+ {"id":"avenue","name":"金曜大道","chapter":"都市","landmark":"空中连廊","start":6400,"drop":68,"surface":"沥青","advice":"轿车会从路边滑出，看见提示再跳上车顶。路上的纸箱堆能直接冲破。","lines":["晨班车顶","金色天桥"],"fixtures":["滚动足球","咖啡摊篷","滑出车位的轿车","纸箱堆"],"events":["车门突开","路边看台收起"]},
+ {"id":"towers","name":"天际飞廊","chapter":"都市","landmark":"双塔穹顶","start":7040,"drop":115,"surface":"玻璃","advice":"落上升降台等它托高滑板，在台边跳向玻璃桥。小心突然伸出的检修梯。","lines":["天台跨层","双塔飞渡"],"fixtures":["通风机组","外墙吊篮","伸缩检修梯","玻璃天窗"],"events":["玻璃幕墙脱落","天台吊篮失衡"]},
+ {"id":"market","name":"星灯夜市","chapter":"都市","landmark":"花灯里","start":7680,"drop":64,"surface":"木板","advice":"翻倒的果篮要跳过，灯会招牌要低头。看见迎面的外卖车，尽早留出一侧通路。","lines":["灯市雨棚","檐间翻板"],"fixtures":["翻倒果篮","灯会招牌","外卖车","易碎瓦罐"],"events":["夜市巡游","摊车倾覆"]},
+ {"id":"rain","name":"骤雨新城","chapter":"都市","landmark":"电波塔","start":8320,"drop":72,"surface":"湿路","advice":"积水边缘提早收住转向，给湿路上的滑板留出回正距离。避开深水洼能保住速度。","lines":["雨巷连跳","霓虹回廊"],"fixtures":["排水井盖","积水管道","横穿的伞客","深水洼"],"events":["雷暴停电","积水倒灌"]},
+ {"id":"flyover","name":"环线立交","chapter":"都市","landmark":"环形匝道","start":8960,"drop":91,"surface":"沥青","advice":"跟住变道厢车，等提示出现再跳上车顶。运车板放下时可以顺坡冲上高处。","lines":["匝道超车","环线捷径"],"fixtures":["散落轮胎","路牌背架","变道厢车","运车板"],"events":["匝道折起","轮胎散落"]},
+ {"id":"site","name":"高架工地","chapter":"工业","landmark":"塔吊阵列","start":9600,"drop":88,"surface":"金属","advice":"盯住钢梁下缘，按住 C 压身通过。踩上升降台后看准高度，再起跳换到下一层。","lines":["塔吊升降","跳箱工坊"],"fixtures":["钢筋束","起重钢梁","施工升降台","活动围挡"],"events":["吊装失控","临时便桥升起"]},
+ {"id":"mill","name":"熔炉腹地","chapter":"工业","landmark":"高炉管网","start":10240,"drop":72,"surface":"金属","advice":"看准冲床落下的时机压身通过，提前绕开工业风扇。顺着传送带滑能获得一次提速。","lines":["热浪滑管","熔炉跃迁"],"fixtures":["热力管线","液压冲床","工业风扇","运料传送带"],"events":["高炉喷发","传送带暴走"]},
+ {"id":"rail","name":"西湾编组站","chapter":"工业","landmark":"跨线信号桥","start":10880,"drop":64,"surface":"金属","advice":"从货运平车起跳越过轨枕，再对准机车，看到提示就跳上车顶。也可以走侧线。","lines":["枕木换轨","车厢接力"],"fixtures":["轨枕","信号臂","对向机车","货运平车"],"events":["快车抢道","货列脱钩"]},
+ {"id":"metro","name":"深城快线","chapter":"工业","landmark":"星环站台","start":11520,"drop":58,"surface":"混凝土","advice":"看到卷帘门下降就压低身体。检修车可以跃过，站台闸片可以直接冲破。","lines":["站台速降","末班快线"],"fixtures":["检修小车","自动卷帘门","地铁车头","站台闸片"],"events":["站台封闭","双车交错"]},
+ {"id":"dam","name":"断云水坝","chapter":"工业","landmark":"泄洪闸口","start":12160,"drop":176,"surface":"混凝土","advice":"跳过抬起的栅格，再低头穿过活塞。绕开横移的水压墙，借泄洪急流加速。","lines":["水闸腾跃","溢洪飞桥"],"fixtures":["闸口栅格","泄压活塞","水压墙","泄洪急流"],"events":["水闸泄洪","泄压反冲"]},
+ {"id":"beach","name":"椰影海岸","chapter":"海湾","landmark":"岬角灯塔","start":12800,"drop":70,"surface":"沥青","advice":"留意横滑的冲浪板，提前起跳。在沙丘的坡顶收住转向，腾空后再做动作。","lines":["椰风弹床","浪尖回切"],"fixtures":["横滑冲浪板","遮阳伞","沙滩清洁车","沙丘"],"events":["涌浪上岸","海滩旋风"]},
+ {"id":"port","name":"潮汐货港","chapter":"海湾","landmark":"龙门吊","start":13440,"drop":58,"surface":"金属","advice":"先越过滚来的油桶，再压身避开悬吊的货柜。对准运输货车可以借车顶换线。","lines":["堆场穿越","卸货连台"],"fixtures":["滚落油桶","悬吊货柜","运输货车","折叠托盘"],"events":["吊柜滑脱","货车急刹"]},
+ {"id":"span","name":"长鲸跨海桥","chapter":"海湾","landmark":"双索桥塔","start":14080,"drop":80,"surface":"沥青","advice":"伸缩缝张开时起跳，遇到垂下的拉索就压身。迎着侧风微调，防止被推到桥边。","lines":["钢索滑翔","跨海飞车"],"fixtures":["伸缩桥缝","坠落拉索","横向强风","断裂桥面"],"events":["海桥断索","桥面起伏"]},
+ {"id":"reef","name":"鲸落隧道","chapter":"海湾","landmark":"海底观景舱","start":14720,"drop":94,"surface":"玻璃","advice":"跳过舱底阀门，压身穿过气密舱门。沿气泡推进器加速，跟随虚线换向穿门。","lines":["蓝鲸观景窗","深海弹射"],"fixtures":["舱底阀门","气密舱门","巡检潜航器","气泡推进器"],"events":["观鲸窗破裂","深海断电"]},
+ {"id":"fair","name":"星轮乐园","chapter":"海湾","landmark":"星轮摩天轮","start":15360,"drop":91,"surface":"木板","advice":"看准钟摆座舱的高度再压身。借蹦床起飞，腾空按 E 做一次转板翻。","lines":["星轮弹跳","游园终曲"],"fixtures":["旋转木马","钟摆座舱","碰碰车","蹦床"],"events":["摩天轮灯阵","钟摆加速"]}
+]}
+</script>
+<script>
+'use strict'
+const $=s=>document.querySelector(s)
+const {areas,elevation,length:lap,step}=JSON.parse($('#tour-data').textContent)
+const tints=['#8adbff','#ffb585','#ff98c0','#ffd379','#75f5df']
+const group=n=>Math.floor(n/5)
+const path=id=>'media/v10.0/districts/'+id+'.webp'
+const km=z=>(z/1000).toFixed(2)
+const serial=n=>String(n+1).padStart(2,'0')
+const height=n=>10+80*elevation[n]/elevation.at(-1)
+const selected=()=>Math.max(0,areas.findIndex(r=>r.id===location.hash.slice(1)))
+let active=-1
+function fillChart(){
+ const ns='http://www.w3.org/2000/svg'
+ const per=lap/step/areas.length
+ function draw(d,color,fill){
+  const path=document.createElementNS(ns,'path')
+  path.setAttribute('d',d)
+  path.setAttribute('fill',fill?color:'none')
+  path.setAttribute('stroke',fill?'none':color)
+  if(fill)path.setAttribute('opacity','.12')
+  path.setAttribute('stroke-width','2')
+  path.setAttribute('vector-effect','non-scaling-stroke')
+  $('#profile').append(path)
+ }
+ for(let k=0;k<tints.length;k++){
+  const start=k*5*per,end=start+5*per
+  const points=[]
+  for(let i=start;i<=end;i++)points.push((1000*i*step/lap)+','+height(i))
+  const d='M'+points.join(' L')
+  draw(d+' L'+(k+1)*200+',100 L'+k*200+',100 Z',tints[k],true)
+  draw(d,tints[k],false)
+  const button=document.createElement('button')
+  button.className='group'
+  button.style.setProperty('--tint',tints[k])
+  button.append(areas[k*5].chapter)
+  const label=document.createElement('span')
+  label.textContent=km(areas[k*5].start)+' km'
+  button.append(label)
+  button.addEventListener('click',()=>choose(5*k))
+  $('.chapters').append(button)
+ }
+ for(const [n,area] of areas.entries()){
+  const b=document.createElement('button')
+  b.className='stop'
+  b.style.setProperty('--tint',tints[group(n)])
+  b.style.setProperty('--y',height((n+.5)*per)+'%')
+  b.title=serial(n)+' '+area.name+' · '+km(area.start)+' km'
+  b.setAttribute('aria-label',b.title)
+  b.addEventListener('click',()=>choose(n))
+  $('#stops').append(b)
+ }
+}
+function fillStrip(index){
+ const strip=$('.collection')
+ strip.replaceChildren()
+ for(let n=index*5;n<index*5+5;n++){
+  const a=areas[n],b=document.createElement('button')
+  b.className='mini'
+  const image=new Image()
+  image.alt=''
+  image.src=path(a.id)
+  const title=document.createElement('span'),num=document.createElement('small')
+  num.textContent=serial(n)
+  title.append(num,a.name)
+  b.append(image,title)
+  b.addEventListener('click',()=>choose(n))
+  strip.append(b)
+ }
+}
+function show(n){
+ if(n===active)return
+ const area=areas[n],k=group(n)
+ if(group(active)!==k)fillStrip(k)
+ active=n
+ const set=(id,value)=>$('#'+id).textContent=value
+ document.title=area.name+' · 疾光巡游地图'
+ set('number',area.chapter+'　/　'+area.landmark)
+ set('marker',serial(n)+' / 25')
+ set('distance',km(area.start)+' – '+km(area.start+lap/areas.length)+' km')
+ set('area',area.name)
+ const list=(field,words,separator='')=>{
+  $('#'+field).replaceChildren(...words.map((word,i)=>{
+   const span=document.createElement('span')
+   span.textContent=word+(i+1<words.length?separator:'')
+   return span
+  }))
+ }
+ list('surface',[area.surface,'本区下降 '+area.drop+' m','入区已降 '+elevation[area.start/step]+' m'])
+ set('advice',area.advice)
+ for(const field of ['lines','fixtures','events'])list(field,area[field],'、')
+ $('#scene').alt=area.name+'游戏画面'
+ $('#scene').src=path(area.id)
+ $('#practice').href='./#tour/'+area.id
+ $('#demo').href='./#tour-demo/'+area.id
+ for(const [selector,current] of [['.group',k],['.stop',n],['.mini',n%5]]){
+  document.querySelectorAll(selector).forEach((b,i)=>{
+   b.setAttribute('aria-pressed',String(i===current))
+   if(selector==='.stop')b.tabIndex=i===current?0:-1
+  })
+ }
+}
+function choose(n){
+ n=(n+areas.length)%areas.length
+ if(n===active)return
+ history.replaceState(null,'','#'+areas[n].id)
+ show(n)
+}
+$('#prev').onclick=()=>choose(active-1)
+$('#next').onclick=()=>choose(active+1)
+addEventListener('hashchange',()=>show(selected()))
+addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
+ if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return
+ e.preventDefault()
+ const focus=document.activeElement
+ const within=focus.matches('.stop,.mini,.group')
+ choose(active+(e.key==='ArrowRight'?1:-1))
+ if(within)$('#stops [aria-pressed=true]').focus({preventScroll:true})
+})
+fillChart()
+show(selected())
+</script>
+</body>
+</html>
