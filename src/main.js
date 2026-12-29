@@ -1,3 +1,4 @@
+import {tourRegions} from './tour/route.js'
 import * as T from '../Resources/three.module.min.js'
 import {Ride} from './ride.js'
 import {createJourney} from './journey.js'
@@ -22,40 +23,50 @@ if(typeof Image!=='undefined'){
  globalThis.coastSky=panorama
 }
 const demo=location.hash==='#demo'||document.title.includes('实时演示')
-const mode=location.hash==='#free'?'free':location.hash==='#escape'||document.title.includes('无限逃亡')?'escape':'free'
+const tourStart=location.hash.startsWith('#tour/')?tourRegions.find(r=>r.id===location.hash.slice(6))?.id:null
+const tourDirect=tourStart||location.hash==='#tour'||location.hash==='#chase'
+const mode=tourDirect?(location.hash==='#chase'?'escape':'free'):location.hash==='#free'?'free':location.hash==='#escape'||document.title.includes('无限逃亡')?'escape':'free'
 let storage;try{storage=demo?null:localStorage}catch{}
 const controls=createBindings(storage),career=createJourney(storage)
 const careerAllowed=!demo&&!window.renderTest&&!/练习|复测|直达/.test(document.title)
-const game=new Ride(demo?3101:undefined,mode),render=view(T,sea),ui=overlay(hud,k=>controls.label(k))
-let practiceMode=null,sessionChanged=false
-const direct=demo||/练习|复测|直达|自由滑行/.test(document.title)||['#escape','#free'].includes(location.hash)||!!window.renderTest
+const direct=!!tourDirect||demo||/练习|复测|直达|自由滑行/.test(document.title)||['#escape','#free'].includes(location.hash)||!!window.renderTest
+const departure=tourStart||(!direct||tourDirect?'summit':null)
+const game=new Ride(demo||tourStart?3101:undefined,direct?mode:'free',undefined,departure),render=view(T,sea),ui=overlay(hud,k=>controls.label(k))
+let practiceMode=tourStart?'tour/'+tourStart:null,sessionChanged=false
 let chosen=direct,menu,router
 let best=0
 career.begin(game);let careerSaveAt=0
-const recordKey=()=>game.mode==='escape'?'shiomi.escape.best'+(game.difficulty==='standard'?'':'.'+game.difficulty):'shiomi.endless.best'
+const recordKey=()=>game.departure?'shiomi.tour.'+game.mode+'.'+game.difficulty:game.mode==='escape'?'shiomi.escape.best'+(game.difficulty==='standard'?'':'.'+game.difficulty):'shiomi.endless.best'
 try{best=Number(localStorage.getItem(recordKey()))||0}catch{}
+let needsPaint=true
 function resize(){
+ needsPaint=true
  let w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio,1920/w,1200/h)
  if(window.renderTest){w=window.renderTest.w;h=window.renderTest.h;scale=1}
  hud.width=Math.round(w*scale);hud.height=Math.round(h*scale);render.resize(hud.width,hud.height)
 }
 resize();addEventListener('resize',resize)
 function refreshScore(){best=0;try{best=Number(localStorage.getItem(recordKey()))||0}catch{}}
-function startMode(id){
+function practiceGame(id){
+ return id.startsWith('tour/')?new Ride(3101,'free','standard',id.slice(5)):newPractice(id)
+}
+function startMode(id,world){
+ needsPaint=true
  router.clear()
  sessionChanged=chosen=true;practiceMode=id.startsWith('route:')?id.slice(6):null
  const [mode,difficulty]=id.split(':')
- Object.assign(game,practiceMode?newPractice(practiceMode):new Ride(undefined,mode,difficulty))
+ Object.assign(game,practiceMode?practiceGame(practiceMode):new Ride(undefined,mode,difficulty,world==='tour'?'summit':null))
  game.menuOpen=false;game.paused=false;game.snapAssist=controls.assist
  refreshScore();if(practiceMode)best=0;career.begin(game);career.save()
 }
 function resetSession(){
- if(practiceMode){Object.assign(game,newPractice(practiceMode));best=0}
+ if(practiceMode){Object.assign(game,practiceGame(practiceMode));game.snapAssist=controls.assist;best=0}
  else game.press('backspace')
  career.begin(game);career.save()
  game.menuOpen=false;game.paused=false
 }
 function handleAction(k,pressed){
+ needsPaint=true
  if(!pressed){game.release(k);return}
  if(menu?.opened){if(k==='escape')menu.escape();return}
  if(k==='escape'&&menu){menu.show('pause');return}
@@ -73,12 +84,13 @@ addEventListener('contextmenu',e=>{
  if(menu?.opened||e.target===hud&&game.started&&!game.paused)e.preventDefault()
 })
 if(!demo&&!window.renderTest)menu=createGameMenu(document.getElementById('game-menu'),{
- bindings:controls,career,onOpen:()=>{router.clear();game.pause();game.menuOpen=true},
- onResume:()=>{router.clear();game.paused=false;game.menuOpen=false},onStart:startMode,
+ bindings:controls,career,onOpen:()=>{needsPaint=true;router.clear();game.pause();game.menuOpen=true},
+ onResume:()=>{needsPaint=true;router.clear();game.paused=false;game.menuOpen=false},onStart:startMode,
  onRestart:()=>{router.clear();handleAction('backspace',true);game.paused=false;game.menuOpen=false},
  canResume:()=>chosen
 })
 if(menu&&!direct)menu.show('home')
+game.snapAssist=controls.assist
 addEventListener('pagehide',()=>career.save())
 function paint(time){
  const eligible=careerAllowed&&!practiceMode
@@ -255,7 +267,7 @@ function playDemo(){
 function loop(now){
  budget+=Math.min(.1,(now-prev)/1000);prev=now
  while(budget>=1/120){game.snapAssist=controls.assist;if(demo)playDemo();game.step(1/120);budget-=1/120}
- paint(game.started?game.time:now/1000)
+ if(needsPaint||!game.paused||captureFrame){paint(game.started?game.time:now/1000);needsPaint=false}
  if(demo){
   frames++
   if(now-origin>=500){fps=Math.round(frames*1000/(now-origin));origin=now;frames=0}

@@ -1,0 +1,87 @@
+import {tourRng,TourMesh,tourMix} from './mesh.js'
+import {tourMaterials} from './paint.js'
+import {tourGround,tourNatural} from './terrain.js'
+import {tourUrban} from './city.js'
+import {tourMonuments} from './landmarks.js'
+import {smoothTour} from '../math.js'
+
+export function buildTourWorld(T,scene){
+ const {uniforms,world,sky}=tourMaterials(T)
+ const root=new T.Group()
+ root.name='万里长坡';scene.add(root)
+ const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),sky)
+ backdrop.renderOrder=-100;backdrop.frustumCulled=false;root.add(backdrop)
+ const cells=new Map(),tasks=[]
+ let current,owner
+ function release(mesh){if(mesh){root.remove(mesh);mesh.geometry.dispose()}}
+ function* construct(route,i,detail){
+  const start=i*80,m=new TourMesh(route,start),area=route.regionAt(start)
+  const next=tourRng(route.seed,i+(detail?19999:0))
+  if(!detail){
+   tourGround(m,area,start,next)
+   yield
+   tourMonuments(m,area,start,next)
+   yield
+  }
+  if(area.index<=7)tourNatural(m,area,start,next,detail)
+  yield
+  tourUrban(m,area,start,next,detail)
+  if(!m.pos.length)return null
+  const mesh=m.bake(T,world)
+  mesh.userData.tourCell=i
+  mesh.userData.detail=detail
+  mesh.name=area.name+(detail?' · 近景':' · 主景')
+  root.add(mesh)
+  return mesh
+ }
+ function reset(){
+  for(const c of cells.values()){release(c.main);release(c.detail)}
+  tasks.length=0;cells.clear();current=owner=null;root.visible=false
+ }
+ function tick(job){
+  const {cell,key,gen}=job
+  const result=gen.next()
+  if(result.done)cell[key]=result.value
+  return result.done
+ }
+ function update(g,t){
+  const r=g.route,idx=Math.floor(g.z/80)
+  if(owner!==r){reset();owner=r;root.visible=true}
+  if(current!==idx){
+   tasks.length=0
+   for(const [i,c] of cells){
+    if(i<idx-1||i>idx+5){release(c.main);release(c.detail);cells.delete(i)}
+   }
+   for(let i=idx-1;i<=idx+5;i++){
+    if(!cells.has(i))cells.set(i,{})
+    const cell=cells.get(i)
+    for(const key of ['main','detail']){
+     const detail=key==='detail'
+     if(cell[key]!==undefined||detail&&i>idx+2)continue
+     const job={cell,key,gen:construct(r,i,detail)}
+     if(i-idx>(detail?1:3))tasks.push(job)
+     else while(!tick(job)){}
+    }
+   }
+   current=idx
+  }
+  if(tasks.length&&tick(tasks[0]))tasks.shift()
+  const {night,dusk}=r.light(g.z),weather=r.weather(g.z),area=r.regionAt(g.z)
+  const u=g.z%640,depth=area.id==='reef'?smoothTour(Math.min(u,640-u)/54):0
+  const horizon=tourMix(tourMix(tourMix(0xdeeefc,0xffc7a8,dusk),0x39436c,night),0x137a98,depth)
+  uniforms.horizon.value.set((horizon>>16)/255,((horizon>>8)&255)/255,(horizon&255)/255)
+  uniforms.time.value=t
+  uniforms.night.value=night;uniforms.dusk.value=dusk;uniforms.rain.value=weather.rain
+  uniforms.range.value=293-67*weather.rain-126*depth
+  uniforms.deep.value=depth
+ }
+ const dir=new T.Vector3()
+ function cameraFrame(camera){
+  camera.getWorldDirection(dir)
+  uniforms.skyPan.value=Math.atan2(dir.x,-dir.z)*.63
+  uniforms.elevation.value=Math.asin(dir.y)
+  uniforms.aspect.value=camera.aspect
+  uniforms.fov.value=Math.tan(camera.fov*Math.PI/360)*2
+ }
+ return {root,update,reset,cameraFrame}
+}

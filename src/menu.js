@@ -1,3 +1,4 @@
+import {tourRegions} from './tour/route.js'
 import {controlActions,keyName} from './controls.js'
 import {Ride,difficultyProfiles} from './ride.js'
 import {journeyStyles} from './journey.js'
@@ -31,21 +32,52 @@ export function newPractice(id){
 }
 export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume,career}){
  if(!root?.querySelector)return null
- let panel=null,returnPanel='home',waiting=null,message=''
+ let world='tour',panel=null,returnPanel='home',waiting=null,message=''
  const content=root.querySelector('.menu-content')
  const button=(id,title,extra='')=>'<button type="button" data-menu="'+id+'" '+extra+'>'+title+'</button>'
- const footer=()=>'<div class="menu-footer">'+button('maps','地图直达')+(career?button('career','生涯与涂装 · Lv.'+career.level):'')+button('settings','自定义按键')+(canResume()?button('resume','继续当前局'):'')+'</div>'
+ const icons={
+  free:'M2 17 9 5l4 7 3-4 6 9ZM6 11l3 2 2-3M2 21h20',
+  escape:'M13 2 3 14h7l-1 8 12-13h-8Z',
+  practice:'M3 16h17l2-3M3 16l-1-3M7 20h1m8 0h1M5 8l7-4 7 4-7 4Z',
+  map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17M15 5v17',
+  key:'M2 6h20v13H2ZM5 10h1m3 0h1m3 0h1m3 0h1M7 15h10',
+  star:'M12 2l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
+  arrow:'M4 12h16M13 5l7 7-7 7'
+ }
+ const icon=id=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[id]+'"/></svg>'
+ const modeButton=(id,name,desc)=>button(id,icon(id)+'<span><strong>'+name+'</strong><small>'+desc+'</small></span>'+icon('arrow'),'class="race-mode '+id+'"')
+ const choice=id=>button('world:'+id,id==='tour'?'世界巡游':'经典街区','aria-pressed="'+(world===id)+'"')
+ function homepage(){
+  const long=world==='tour'
+  return '<div class="race-home"><div class="race-logo"><div><i></i> SWIFTLIGHT</div><h1>疾光</h1><p>万里长坡 <b>/</b> 10.0</p></div>'+
+   '<div class="race-top">'+(career?button('career',icon('star')+'生涯与涂装 · Lv.'+career.level):'')+button('settings',icon('key')+'自定义按键')+'</div>'+
+   '<div class="race-start"><div class="race-choice">'+choice('tour')+choice('classic')+'</div>'+
+   (canResume()?button('resume','继续当前局'+icon('arrow'),'class="resume-run"'):'')+
+   modeButton('free','自由滑行',long?'雪山出发 · 25 区域无缝穿越':'樱花坡出发 · 自由选路')+
+   modeButton('escape','极限逃亡','追捕避障 · 三档难度')+
+   modeButton('practice','专项练习','15 项动作与路线训练')+
+   '</div><div class="race-map">'+button('atlas',icon('map')+'巡游地图')+button('maps','经典地图直达')+'</div></div>'
+ }
+ function atlas(){
+  let cards=''
+  for(const a of tourRegions){
+   const num=String(a.index+1).padStart(2,'0')
+   if(a.index%5===0)cards+='<h2>'+a.chapter+'</h2>'
+   cards+=button('route:tour/'+a.id,'<small>'+num+'　'+(a.start/1000).toFixed(2)+' km</small><strong>'+a.name+'</strong><span>'+a.landmark+'</span>','style="--edge:#'+a.edge.toString(16).padStart(6,'0')+'"')
+  }
+  return '<header class="menu-heading"><h1>巡游地图<span>16 km</span></h1><p>从任意区域开始练习，后续区域无缝相连。直达练习不计入生涯。</p></header><div class="tour-atlas">'+cards+'</div><div class="menu-footer">'+button('maps','经典地图直达')+button('home','返回玩法选择')+'</div>'
+ }
  function render(){
   root.hidden=!panel
   if(!panel)return
   root.setAttribute('aria-label',panel==='settings'?'键位设置':'玩法菜单')
+  root.dataset.panel=panel
   if(panel==='home'){
-   content.innerHTML='<header class="menu-heading"><h1>疾光<span>9.1</span></h1><p>千变街区 · 首轮 166 米向右，进入星灯高街</p></header><div class="mode-grid">'+
-    '<button class="mode-card chase" data-menu="escape"><span class="mode-icon">↗</span><strong>极限逃亡</strong><span>追捕 · 障碍 · 道具技能</span><em>选择难度 →</em></button>'+
-    '<button class="mode-card free" data-menu="free"><span class="mode-icon">∞</span><strong>自由滑行</strong><span>无限地图 · 探索 · 特技</span><em>开始滑行 →</em></button>'+
-    '<button class="mode-card training" data-menu="practice"><span class="mode-icon">⌁</span><strong>专项练习</strong><span>列车 · 滑杆 · 海底捷径</span><em>选择练习 →</em></button></div>'+footer()
+   content.innerHTML=homepage()
+  }else if(panel==='atlas'){
+   content.innerHTML=atlas()
   }else if(panel==='difficulty'){
-   content.innerHTML='<header class="menu-heading"><h1>选择逃亡难度</h1><p>两次连续失误才会被抓；每档成绩独立统计。技能与自由操控不变。</p></header><div class="mode-grid difficulty-grid">'+Object.entries(difficultyProfiles).map(([id,p],i)=>'<button class="difficulty-card '+id+'" data-menu="difficulty:'+id+'"><span class="difficulty-level">'+['轻松','均衡','挑战'][i]+'</span><strong>'+p.name+'</strong><span>'+p.description+'</span><p>'+p.rules+'</p><em>开始滑行 →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
+   content.innerHTML='<header class="menu-heading"><h1>选择逃亡难度<span>'+(world==='tour'?'世界巡游':'经典街区')+'</span></h1><p>两次连续失误才会被抓；每档成绩独立统计。技能与自由操控不变。</p></header><div class="mode-grid difficulty-grid">'+Object.entries(difficultyProfiles).map(([id,p],i)=>'<button class="difficulty-card '+id+'" data-menu="difficulty:'+id+'"><span class="difficulty-level">'+['轻松','均衡','挑战'][i]+'</span><strong>'+p.name+'</strong><span>'+p.description+'</span><p>'+p.rules+'</p><em>开始滑行 →</em></button>').join('')+'</div><div class="menu-footer">'+button('home','返回玩法选择')+'</div>'
   }else if(panel==='maps'){
    const maps=['lantern','mountain','construction','roof','maintenance','harbor','park','train']
    content.innerHTML='<header class="menu-heading"><h1>地图直达</h1><p>选择起点进入练习，不影响生涯。自由滑行每 1280 米一轮，云岭等区域从第二轮开始出现。</p></header><div class="practice-list map-list">'+maps.map(id=>{
@@ -63,16 +95,17 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
    content.innerHTML='<header class="menu-heading"><h1>自定义按键</h1><p>点击键位后按下新键或鼠标按钮。Esc 取消改键。</p></header><div class="assist-settings preset-settings"><span>快捷键方案</span>'+[['one','方案一 · WASD'],['two','方案二 · ESDF']].map(([id,name])=>button('preset:'+id,name,bindings.preset===id?'class="selected" aria-pressed="true"':'aria-pressed="false"')).join('')+'</div><div class="binding-list">'+controlActions.map(([a,name])=>'<div class="binding-row"><label>'+name+'</label><button type="button" data-bind="'+(a===' '?'jump':a)+'" class="'+(waiting===a?'listening':'')+'">'+(waiting===a?'等待输入…':bindings.label(a))+'</button></div>').join('')+'<div class="binding-row"><label>暂停 / 取消</label><span>Esc（固定）</span></div></div><div class="assist-settings"><span>接滑辅助</span>'+[['off','关闭'],['standard','标准'],['enhanced','增强']].map(([id,name])=>button('assist:'+id,name,bindings.assist===id?'class="selected" aria-pressed="true"':'aria-pressed="false"')).join('')+'</div><p class="binding-message" aria-live="polite">'+message+'</p><div class="menu-footer">'+button('reset','恢复默认')+button('back','完成','class="primary"')+'</div>'
   }
  }
- function show(next){if(next==='settings')returnPanel=panel||'pause';panel=next;waiting=null;message='';onOpen();render()}
+ function show(next){if(next==='settings')returnPanel=panel||'pause';panel=next;waiting=null;message='';onOpen();render();content.scrollTop=0}
  function close(){panel=null;waiting=null;render();onResume()}
  root.addEventListener('click',e=>{
   const bind=e.target.closest('[data-bind]')
   if(bind){waiting=bind.dataset.bind==='jump'?' ':bind.dataset.bind;message='';render();return}
   const id=e.target.closest('[data-menu]')?.dataset.menu
   if(!id)return
+  if(id.startsWith('world:')){world=id.slice(6);render();return}
   if(id.startsWith('skin:')&&career){career.select(id.slice(5));render();return}
   if(id==='escape'){show('difficulty');return}
-  if(id==='free'||id.startsWith('route:')||id.startsWith('difficulty:')){panel=null;render();onStart(id.startsWith('difficulty:')?'escape:'+id.slice(11):id);return}
+  if(id==='free'||id.startsWith('route:')||id.startsWith('difficulty:')){panel=null;render();onStart(id.startsWith('difficulty:')?'escape:'+id.slice(11):id,world);return}
   if(id==='resume'){close();return}
   if(id==='restart'){panel=null;render();onRestart();return}
   if(id.startsWith('preset:')){waiting=null;bindings.setPreset(id.slice(7));message='快捷键方案已切换。';render();return}
@@ -83,7 +116,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
  })
  return {
   show,close,get opened(){return panel!==null},
-  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='maps'||panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
+  escape(){if(waiting!==null){waiting=null;message='已取消改键。';render()}else if(panel==='settings')show(returnPanel);else if(panel==='atlas'||panel==='maps'||panel==='practice'||panel==='difficulty'||panel==='career')show('home');else if(panel&&canResume())close();else if(!panel)show('pause')},
   capture(code,e){
    if(waiting===null)return false
    // A button click may select the action, but the next physical key/mouse input is captured.

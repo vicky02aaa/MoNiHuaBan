@@ -6,7 +6,7 @@ import {createBindings,createInputRouter} from '../src/controls.js'
 import {createGameMenu,newPractice} from '../src/menu.js'
 import {createJourney} from '../src/journey.js'
 test('real-time edition auto-rides past 930m via both roofs and pauses and resumes',()=>{
- const page=readFileSync('dist/疾光-v9.1-实时演示.html','utf8')
+ const page=readFileSync('dist/疾光-v10.0-实时演示.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -24,7 +24,7 @@ test('real-time edition auto-rides past 930m via both roofs and pauses and resum
 })
 
 test('wall replay enters and exits twice',()=>{
- const page=readFileSync('dist/疾光-v9.1-贴墙复测.html','utf8')
+ const page=readFileSync('dist/疾光-v10.0-贴墙复测.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0
@@ -44,7 +44,7 @@ test('wall replay enters and exits twice',()=>{
 })
 
 test('late right turn, lake crossing and merge in the actual demo',()=>{
- const page=readFileSync('dist/疾光-v9.1-岔路复测.html','utf8')
+ const page=readFileSync('dist/疾光-v10.0-岔路复测.html','utf8')
  assert(page.includes('<title>实时演示'))
  const code=page.slice(page.indexOf('const demo=location.hash'),page.lastIndexOf('}catch(e){document.getElementById("loading")'))
  let next,clock=0,draws=0

@@ -1,6 +1,7 @@
 import {clamp,blockSize,mixSeed,metroRoof,metro,metroLaunchZones,localTrain} from './ride.js'
 // World coordinates use negative Z for downhill travel. Static geometry is baked into street blocks.
 export function buildWorld(T,scene){
+ const prior=new Set(scene.children)
  let seed=137
  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const pick=a=>a[Math.floor(rnd()*a.length)]
@@ -1906,5 +1907,17 @@ export function buildWorld(T,scene){
    if(distance<1.35||signPosition.distanceTo(camera.position)<2.4)o.visible=false
   }
  }
- return {sightline,lighting,skyMap,update,animateCity,collar,cameraSigns}
+ // Park the classic world's nodes between sessions. Re-attaching them to
+ // the scene keeps the same resources, including live carriage transforms.
+ const permanent=scene.children.filter(o=>!prior.has(o))
+ let active=true
+ function setClassic(enabled){
+  if(active===enabled)return
+  active=enabled
+  for(const obj of [...permanent,...blocks.values(),...agents.values()]){
+   if(enabled)scene.add(obj)
+   else scene.remove(obj)
+  }
+ }
+ return {sightline,lighting,skyMap,update,animateCity,collar,cameraSigns,setClassic}
 }

@@ -53,7 +53,7 @@ test('full metro geometry stays above rail level, all three cars visible until s
  }finally{globalThis.document=previous}
 })
 test('dedicated ocean escape practice resets to the actual station',()=>{
- const html=readFileSync('dist/疾光-v9.1-海底逃亡练习.html','utf8')
+ const html=readFileSync('dist/疾光-v10.0-海底逃亡练习.html','utf8')
  assert(html.includes('new Ride(3101,\'escape\')')&&html.includes('z:880,distance:880'))
 })
 test('banked boost plate follows the nonlinear road and cannot mask the deck',async()=>{

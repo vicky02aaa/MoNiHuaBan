@@ -1,10 +1,12 @@
+import {buildTourWorld} from './tour/world.js'
 import {readActor} from './glb.js'
 import {buildWorld} from './world.js'
 import {clamp,absorb,flipProgress,obstacleParts,pickupSpecs,metro,metroRoof,expansionSpecs,visualWeather,cameraCorridor} from './ride.js'
 export function view(T,canvas,actorData=globalThis.soraGLB){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,1300)
- const {sightline,lighting,skyMap,update,animateCity,cameraSigns}=buildWorld(T,scene)
+ const {sightline,lighting,skyMap,update,animateCity,cameraSigns,setClassic}=buildWorld(T,scene)
+ let travel
  const ambient=new T.HemisphereLight(0xfffaf1,0x98afff,1.84);scene.add(ambient)
  const sunlight=new T.DirectionalLight(0xffdfbb,2.14);sunlight.position.set(5,7,3);scene.add(sunlight)
  const group=parent=>{const g=new T.Group();parent.add(g);return g}
@@ -823,7 +825,15 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   applyJourneySkin(g)
   const road=z=>g.route.height(z,g.coast)
   const center=z=>g.route.center(z)+(g.coast?g.route.fork(z):0)
-  update(g.route,g.z);animateCity(g)
+  const touring=g.route.tour
+  setClassic(!touring)
+  if(touring){
+   travel??=buildTourWorld(T,scene)
+   travel.update(g,t)
+  }else{
+   if(travel?.root.visible)travel.reset()
+   update(g.route,g.z);animateCity(g)
+  }
   const world=g.route.map(g.z),roadBend=g.route.curvature(g.z)
   function place(o){
    const p=o.position,f=g.route.map(-p.z,p.x)
@@ -898,7 +908,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const tangent=gr?.arc?Math.atan(g.route.railX(gr,g.z+.5)-g.route.railX(gr,g.z-.5)):0
   const yaw=-spring('railTurn',tangent,32)-turn-g.turn+spring('slideYaw',drift*(1.03*slide+.41*pivotArc),29)+spring('boardYaw',gr?.style==='board'?Math.PI/2:0,gr?25:20)
   const x=center(g.z)+g.x,ground=road(g.z),y=ground+g.y
-  const blossom=!(g.coast&&g.z%1280>=836&&g.z%1280<1120)&&!['tunnel','bridge'].includes(g.route.landmark(g.z))
+  const blossom=touring?g.regionId==='blossom':!(g.coast&&g.z%1280>=836&&g.z%1280<1120)&&!['tunnel','bridge'].includes(g.route.landmark(g.z))
   fallingPetals.forEach((leaf,i)=>{
    leaf.visible=blossom&&weather.rain<.4
    if(!leaf.visible)return
@@ -1098,7 +1108,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    if(g.coast&&g.y>1.4)camera.position.y=Math.max(camera.position.y,y+2.2)
   }
   const rear=center(-camera.position.z)
-  const room=g.coast?Math.min(g.route.pavement(g.z).branch,g.route.pavement(-camera.position.z).branch)-.48:4.24
+  const room=touring?6.57:g.coast?Math.min(g.route.pavement(g.z).branch,g.route.pavement(-camera.position.z).branch)-.48:4.24
   camera.position.x=clamp(camera.position.x,rear-(wall?3.18:room),rear+room)
   if(g.coast){
    // Sample the actual camera boom as well as the endpoint on curved walls.
@@ -1137,10 +1147,10 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
     }
    }
   }
-  sightline(g,x,camera.position.x,Math.max(.1,g.z+camera.position.z))
+  if(!touring)sightline(g,x,camera.position.x,Math.max(.1,g.z+camera.position.z))
   const aim=g.route.map(g.z,center(g.z)+lateral*.54+g.x*.46+.12*dir+.39*safe+preview*.85+.18*railLook)
   const boom=camera.position,dx=boom.x,dz=boom.z+g.z
-  if(outerTrack||port||g.coast&&(g.route.pavement(g.z).bend||g.route.expansion(g.z,true)?.id==='lantern')){
+  if(touring||outerTrack||port||g.coast&&(g.route.pavement(g.z).bend||g.route.expansion(g.z,true)?.id==='lantern')){
    // On tight separated bends project the rear station itself, instead of extending
    // the current tangent through the inside guardrail.
    const rearFrame=g.route.map(-boom.z,boom.x)
@@ -1214,7 +1224,9 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    const local=entry.root.worldToLocal(camera.position.clone())
    if(Math.abs(local.x)<bounds.w+.6&&Math.abs(local.z)<bounds.depth+1.05&&local.y<bounds.h+.55&&local.y>-.4)entry.solid.visible=false
   }
-  cameraSigns(g,camera,rider)
+  if(touring)travel.cameraFrame(camera)
+  else cameraSigns(g,camera,rider)
+  if(renderer.shadowMap)renderer.shadowMap.enabled=!touring
   renderer.render(scene,camera)
  }
  return {draw,resize(w,h){renderer.setSize(w,h,false)}}
