@@ -1,4 +1,5 @@
 import {clamp,mixSeed,smoothTour} from '../math.js'
+import {TourStage,makeTourIncident} from './incidents.js'
 import {TourLineRide} from './line-ride.js'
 import {makeTourBlock,tourFeaturePose,tourNotice} from './obstacles.js'
 
@@ -14,6 +15,7 @@ const interactKinds=new Set(['slow','boost','ice','wind','spring','break','ramp'
 export class TourSession{
  constructor(g){
   this.lines=new TourLineRide()
+  this.stage=new TourStage()
   this.next=Math.floor(g.z/160)
   this.origin=g.z
   this.streak=0;this.scrapes=0;this.level=0;this.recoverTo=-1
@@ -33,7 +35,14 @@ export class TourSession{
   g.boostPads=g.boostPads.filter(p=>p.z>g.z-36)
   while(this.next*160<=g.z+207){
    const n=this.next++,start=n*160,h=mixSeed(g.route.seed,n+1733)
-   const gates=makeTourBlock(g.route,n,g.difficultyProfile,this.level)
+   // Never re-roll an already visible section. Adapt only the next unloaded
+   // block, and never raise the speed limit or change the double-strike rule.
+   const recovery=start<this.recoverTo
+   const flowing=this.streak>=4||this.lines.wins>0&&g.line.count>=3
+   this.level=recovery?-1:flowing&&g.v>=16&&g.z-this.origin>240&&n%4!==0?1:0
+   const e=n%4===3?makeTourIncident(g.route,n,g.difficultyProfile,this.level):null
+   const gates=e?.gates??makeTourBlock(g.route,n,g.difficultyProfile,this.level)
+   if(e)this.stage.enqueue(e)
    g.obstacles.push(...gates)
    if(g.pursuit){
     const x=h%2?3.71:-3.71
@@ -56,6 +65,7 @@ export class TourSession{
   this.grip=a[0]+(b[0]-a[0])*mix
   this.drag=a[1]+(b[1]-a[1])*mix
   this.bite=a[2]+(b[2]-a[2])*mix
+  this.stage.prepare(g,dt,this)
   for(const o of g.obstacles){
    if(o.hit||o.resolved||o.z-z>150)continue
    if(o.homeZ-z<42&&o.armed==null){
@@ -111,6 +121,8 @@ export class TourSession{
   this.pitch=0;this.boarded=null
   const platform=this.lines.support(g,dt)
   if(g.grind||platform)return platform
+  const stage=this.stage.support(g,dt,this)
+  if(stage)return stage
   for(const o of g.obstacles){
    if(o.hit||o.resolved||Math.abs(g.z-o.z)>o.depth||Math.abs(g.x-o.x)>o.w-.04)continue
    if(o.kind==='deck'){
@@ -242,6 +254,7 @@ export class TourSession{
     }
    }
   }
+  this.stage.resolve(g)
   if(!g.air&&!g.grind&&!this.boarded)this.airDeck=null
  }
 }

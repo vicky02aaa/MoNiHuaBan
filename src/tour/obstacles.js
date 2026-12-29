@@ -175,6 +175,17 @@ export function tourFeaturePose(o,t,z){
  case 'tip':height*=1+.38*f;break
  }
  if(['slow','wind','ice','boost'].includes(o.kind))height=spec.h
+ // Large-scale scenery converges on the playable obstacle at least 32 m
+ // before interception. The artwork is transformed from this same pose.
+ if(o.cue){
+  const open=smoothTour((o.homeZ-z-32)/40)
+  if(o.cue==='lower'||o.cue==='tumble'){
+   const above=(o.cue==='lower'?5.8:4.2)*open*open
+   bottom+=above;height+=above
+   if(o.cue==='tumble')spin+=open*4
+  }else if(o.cue==='sweep'||o.cue==='rollIn')x*=1-open*.88
+  else height*=1-.84*open
+ }
  return {x,z:s,h:height,bottom,spin}
 }
 export function makeTourObstacle(spec,z,x,seed,id,region){
@@ -188,7 +199,9 @@ const stationTravel={drive:5,incoming:5.8,drift:2.8}
 export function tourBounds(o){
  const side=o.w+(lateralTravel[o.spec.motion]||0)+(o.kind==='duck'?.085:0)
  const reach=o.depth+(stationTravel[o.spec.motion]||0)
- return {left:o.baseX-side,right:o.baseX+side,from:o.homeZ-reach,to:o.homeZ+reach}
+ const sweep=o.cue==='sweep'||o.cue==='rollIn'
+ return {left:(sweep?Math.min(0,o.baseX):o.baseX)-side,right:(sweep?Math.max(0,o.baseX):o.baseX)+side,
+  from:o.homeZ-reach,to:o.homeZ+reach}
 }
 // The two continuous 0.95 m corridors at ±3.73 m separate the fast line
 // from the optional elevated lines. Check the entire sweep, not a pose.
@@ -211,13 +224,13 @@ export function makeTourBlock(route,n,profile,level=0){
  // Recovery, build-up, burst, set piece. No surprise objects appear inside
  // the active block if the player slows down, pauses, or misses a trick.
  const target=[2,2,3,2][n%4]+(level>=1?1:0)-(level<0?1:0)
- const count=clamp(target,1,profile.maxObstacles)
+ const count=clamp(target,n%4===2?2:1,profile.maxObstacles)
  const library=tourFeatures[area.id]
  const slots={1:[88],2:[58,119],3:[38,80,122],4:[29,63,97,131]}
  function create(size,centered=false){
   return slots[size].map((at,i)=>{
    const h=mixSeed(seed,i+37)
-   const spec=library[(order+step*i)%4]
+   const spec=library[(order+(n%4===2&&size===2?1:step)*i)%4]
    const z=start+at+(h%5)-2
    const limit=Math.max(0,3.11-spec.w-(lateralTravel[spec.motion]||0))
    const x=centered||n===0&&i===0?0:((h&256)?1:-1)*Math.min(limit,.16+(h>>>15)%136/100)

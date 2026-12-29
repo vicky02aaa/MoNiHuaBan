@@ -316,7 +316,7 @@ export function buildTourProps(T,root,material){
     const spin=o.spin*(['log','barrel','tire','valve'].includes(spec.model)?1:.116)
     slot.a.rotation[axis]=spin
     const h=o.h*.5
-    slot.a.position.y=h*(1-Math.cos(spin))
+    slot.a.position.y=o.bottom+h*(1-Math.cos(spin))
     slot.a.position[axis==='x'?'z':'x']=Math.sin(spin)*h*(axis==='x'?-1:1)
    }else if(spec.model==='vault')slot.a.rotation.y=.32*Math.sin(o.spin)
    slot.root.name=spec.label

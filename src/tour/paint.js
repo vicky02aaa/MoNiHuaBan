@@ -29,7 +29,7 @@ export function tourSign(m,x,y,z,width,height,text){
 }
 export function tourMaterials(T){
  const uniforms={
-  time:{value:0},rideTime:{value:0},dusk:{value:0},night:{value:0},rain:{value:0},deep:{value:0},
+  blackout:{value:0},time:{value:0},rideTime:{value:0},dusk:{value:0},night:{value:0},rain:{value:0},deep:{value:0},
   horizon:{value:new T.Vector3()},range:{value:300},atlas:{value:makeTourAtlas(T)},
   skyPan:{value:0},elevation:{value:0},fov:{value:1},aspect:{value:1}
  }
@@ -58,7 +58,7 @@ export function tourMaterials(T){
   varying vec2 st;
   varying float dist,kind;
   uniform vec3 horizon;
-  uniform float time,night,dusk,rain,range,deep;
+  uniform float time,night,dusk,rain,range,deep,blackout;
   uniform sampler2D atlas;
   float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
   float seam(float p,float w,float blur){return smoothstep(w,w+blur,abs(fract(p+.5)-.5));}
@@ -123,6 +123,7 @@ export function tourMaterials(T){
    vec3 tint=mix(vec3(1.),vec3(1.04,.82,.79),dusk);
    tint=mix(tint,vec3(.39,.46,.77),night);
    tint=mix(tint,vec3(.34,.75,.93),deep*.66);
+   tint*=1.-.68*blackout;
    c=mix(c*tint,c*1.075,glow);
    float fog=smoothstep(8.,range,max(0.,dist));
    gl_FragColor=vec4(mix(c,horizon,fog*(1.-glow*.19)),1.);

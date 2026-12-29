@@ -1,3 +1,4 @@
+import {tourIncidentRenderer} from './incident-mesh.js'
 import {tourLineGeometry} from './line-mesh.js'
 import {buildTourProps} from './props.js'
 import {tourRng,TourMesh,tourMix} from './mesh.js'
@@ -14,6 +15,7 @@ export function buildTourWorld(T,scene){
  const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),sky)
  backdrop.renderOrder=-100;backdrop.frustumCulled=false;root.add(backdrop)
  const props=buildTourProps(T,root,world)
+ const incident=tourIncidentRenderer(T,root,world)
  const cells=new Map(),tasks=[]
  let current,owner
  function release(mesh){if(mesh){root.remove(mesh);mesh.geometry.dispose()}}
@@ -40,7 +42,7 @@ export function buildTourWorld(T,scene){
  }
  function reset(){
   for(const c of cells.values()){release(c.main);release(c.detail)}
-  props.reset()
+  props.reset();incident.reset()
   tasks.length=0;cells.clear();current=owner=null;root.visible=false
  }
  function tick(job){
@@ -53,6 +55,7 @@ export function buildTourWorld(T,scene){
   const r=g.route,idx=Math.floor(g.z/80)
   if(owner!==r){reset();owner=r;root.visible=true}
   props.update(g)
+  incident.update(g)
   if(current!==idx){
    tasks.length=0
    for(const [i,c] of cells){
@@ -81,6 +84,7 @@ export function buildTourWorld(T,scene){
   uniforms.night.value=night;uniforms.dusk.value=dusk;uniforms.rain.value=weather.rain
   uniforms.range.value=293-67*weather.rain-126*depth
   uniforms.deep.value=depth
+  uniforms.blackout.value=g.tour.stage.dark
  }
  const dir=new T.Vector3()
  function cameraFrame(camera){

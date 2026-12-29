@@ -738,7 +738,7 @@ export class Ride{
  challengeStep(dt){
   if(this.mode!=='escape')return
   if(this.challengeResult){this.challengeResult.left-=dt;if(this.challengeResult.left<=0)this.challengeResult=null}
-  if(this.crisis)return
+  if(this.crisis||this.tour?.stage.active)return
   const block=Math.floor(this.z/160),u=this.z%160
   if(!this.challenge&&block!==this.challengeBlock&&u>=9&&u<=35){
    this.challengeBlock=block
@@ -1437,6 +1437,7 @@ export class Ride{
   // In a slide the deck yaws before the direction of travel catches up.
   const grip=this.slide?(dir*this.turn<0?17:dir?10.6:6.1-.09*this.v):dir?(dir*this.turn<0?15.8:13.8):9.2
   this.turn=smooth(this.turn,desired-.78*pull,this.air?9.8:grip*(this.tour?.grip??1))
+  if(this.tour?.stage.force)this.turn=clamp(this.turn+this.tour.stage.force*dt/Math.max(3,this.v*.36),-.72,.72)
   this.vx=this.v*Math.sin(this.turn)
   const previousX=this.x,previousRoof=this.roof
   this.x+=this.vx*dt

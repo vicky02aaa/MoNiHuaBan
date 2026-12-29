@@ -146,9 +146,26 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
    text('特技  '+fmt(g.hit)+'     最长连招  '+fmt(g.bestChain)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
    bar(mid-123,h*.5+78,246,42,red,8);text(key('backspace')+'   重新挑战',mid,h*.5+99,18,light,'center')
   }else{
+   const stage=g.tour?.stage,event=stage?.active
+   if(event&&!event.settled){
+    const x=w-314,y=221,flash=stage.impact>0
+    const next=event.gates.find(o=>!o.resolved&&!o.hit)
+    const label=event.failed?'失误':event.phase<2?'预警':'突发'
+    const hint=event.gates.length===1?event.gates[0].name:event.spec.hint
+    bar(x,y,279,62,'#172135eb',7);bar(x+1,y,57,29,flash?gold:red,6)
+    text(label,x+32,y+15,15,flash?ink:light,'center',true)
+    text(event.spec.name,x+68,y+15,17,light,'left',true)
+    text(event.clear+' / '+event.gates.length,x+268,y+15,15,mint,'right',true)
+    text(hint,x+14,y+45,14,gold)
+    if(next)text(Math.max(0,Math.ceil(next.z-g.z))+' m',x+265,y+45,14,mint,'right',true)
+    bar(x,y+62,279*clamp((g.z-event.start+52)/206,0,1),3,red,2)
+   }else if(stage?.outcome){
+    const o=stage.outcome
+    text(o.name+(o.won?' · 顺利通过':' · 已错过'),w-168,243,16,o.won?mint:gold,'center',true,true)
+   }
    const lines=g.tour?.lines,cue=lines?.cue(g)
    if(cue){
-    const {line,part,act,gap,active}=cue
+    const {line,part,act,gap}=cue
     const x=line.side<0?31:w-267,y=h*.485
     const ready=act==='pop'&&gap<2.8
     const dir=line.side<0?'← '+key('a'):key('d')+' →'
