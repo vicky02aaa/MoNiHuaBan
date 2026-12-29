@@ -74,28 +74,44 @@ export class TourLineRide{
  }
  // Smoothly guide a missed landing past the solid front, keeping the
  // line's footprint separate from the unobstructed shoulder at x = ±3.73.
- avoid(g,p){
+ avoid(g,p,dt,old,previousX){
   const gap=p.z-g.z
-  if(gap>8||g.z>=p.z+p.len||g.grind||g.y>=tourLineHeight(p,g.z,g.x,g.time)-.1||g.air&&g.vy>0)return
-  const side=p.side,dx=(g.x-tourLineX(p,g.z))*side
+  if(gap>8||g.z>=p.z+p.len||g.grind)return
+  const h=tourLineHeight(p,g.z,g.x,g.time)
+  if(g.y>=h-.049)return
+  if(g.air&&g.vy>0){
+   // Estimate vertical clearance at the leading edge, including this tick.
+   // After reaching it a late pop must clear the side before sliding across.
+   const eta=dt+clamp(gap*g.route.metric(g.z,g.x)/Math.max(3,g.v*Math.cos(g.turn)),0,g.vy/14)
+   if(g.y+eta*(g.vy-7*(eta+dt))>=tourLineHeight(p,g.z,g.x,g.time+eta-dt)-.045)return
+  }
+  const center=tourLineX(p,g.z),side=p.side,dx=(g.x-center)*side
   const w=p.type==='wall'?.2:p.w+.26
-  const t=clamp(1-gap/8,0,1),edge=w*t*t*(3-2*t)
+  const t=clamp(1-gap/8,0,1)
+  const outer=dx>.03
+  const rim=g.route.pavement(g.z).main-.152-.24*g.skid
+  const edge=Math.min(w*t*t*(3-2*t),outer?Math.max(0,rim-Math.abs(center)):w)
   if(Math.abs(dx)>=edge)return
-  const outer=dx>.03&&Math.abs(p.x)+w<6.89
   const normal=side*(outer?1:-1)
-  g.x=tourLineX(p,g.z)+normal*edge
+  // Resolve towards the nearest face, including the narrow outside verge.
+  // A late miss has a bounded lateral response and can slide along the front.
+  const step=dt*Math.max(12,Math.abs(g.vx))
+  g.x=clamp(center+normal*edge,previousX-step,previousX+step)
   if(g.turn*normal<0)g.turn=g.vx=0
+  if(old<p.z&&g.z>=p.z&&Math.abs(g.x-center)<edge-.02){
+   g.z=Math.max(old,p.z-.035);g.distance=g.z
+  }
  }
- support(g,dt){
+ support(g,dt,old=g.z,previousX=g.x){
   const l=this.current,carried=this.ride
   this.ride=null;this.bank=0
   if(!l||g.grind||Math.abs(g.x)<3.92)return 0
   const p=l.parts.find(r=>g.z>=r.z-8&&g.z<=r.z+r.len)
   if(!p)return 0
-  if(p.type!=='lip'&&p!==carried)this.avoid(g,p)
+  if(p!==carried)this.avoid(g,p,dt,old,previousX)
   if(g.z<p.z||tourIsRail(p)||Math.abs(g.x-p.x)>p.w-.025)return 0
   const h=tourLineHeight(p,g.z,g.x,g.time),oldH=tourLineHeight(p,g.z,g.x,g.time-dt)
-  if(carried!==p&&g.y<oldH-(p.type==='lip'?.18:.045))return 0
+  if(carried!==p&&g.y<oldH-.045)return 0
   if(g.air&&(g.vy>0||g.y+(g.vy-14*dt)*dt>h))return h
   this.ride=p
   const dh=tourLineHeight(p,g.z+.12,g.x,g.time)-tourLineHeight(p,g.z-.12,g.x,g.time)

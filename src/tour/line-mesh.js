@@ -86,30 +86,34 @@ function tourDrawDeck(m,p,area){
  const raised=code==='M',glass=code==='G',bus=code==='D',spring=code==='U',box=code==='T'
  const col=({P:0x9a603d,D:0xf2a82d,T:0xcc5139,M:0xfd983a,G:0x58bad6,U:0xe84072})[code]
  const style=glass?18:box||bus||raised?8:7
+ const top=s=>tourLineHeight(p,s)
  if(raised){
-  for(let s=z+2;s<b;s+=6)for(const d of [-1,1]){
-   m.box(x+d*.81,0,s,.21,1.33,.19,0x37445c)
-   m.box(x+d*.81,.24,s,.242,.67,.21,0xffb336,5)
+  for(let s=z+4;s<b;s+=6)for(const d of [-1,1]){
+   m.box(x+d*.81,0,s,.242,top(s)-.35,.21,0xffb336,5)
+   m.box(x+d*.81,.14,s,.257,.14,.23,tourSteel)
   }
  }
  const dynamic=m.colors.length
- m.ribbon(z,b,.82,s=>[x-w,h,s],s=>[x+w,h,s],col,style)
+ if(raised)for(let s=z+4;s<b;s+=6)for(const d of [-1,1]){
+  m.box(x+d*.81,top(s)-.8,s,.2,.57,.18,0x37445c)
+ }
+ m.ribbon(z,b,.82,s=>[x-w,top(s),s],s=>[x+w,top(s),s],col,style)
  for(const d of [-1,1]){
   const a=x+d*w
-  m.ribbon(z,b,.9,s=>[a,h,s],s=>[a,box?.06:bus?.23:h-.33,s],col,style)
-  m.ribbon(z,b,1,s=>[a,h+.025,s],s=>[a-d*.08,h+.025,s],tourLipColor,4)
+  m.ribbon(z,b,.9,s=>[a,top(s),s],s=>[a,box?.06:bus?.23:top(s)-.33,s],col,style)
+  m.ribbon(z,b,1,s=>[a,top(s)+.025,s],s=>[a-d*.08,top(s)+.025,s],tourLipColor,4)
   if(glass||spring||code==='P'){
-   for(let s=z+1;s<b;s+=4.2)m.box(a,0,s,.14,h,.17,tourSteel)
+   for(let s=z+1;s<b;s+=4.2)m.box(a,0,s,.14,top(s),.17,tourSteel)
   }
   if(bus){
    for(let s=z+.9;s<b;s+=1.7)m.box(a,.78,s,.045,.53,1.53,0x294874,2)
    for(let s=z+1.3;s<b;s+=6.32)m.bar([a-.12,.27,s],[a+.12,.27,s],.29,0x18263d,0,8)
   }
-  if(box)for(let s=z+.2;s<b;s+=.78)m.box(a,.094,s,.06,h-.22,.074,0x873b39)
+  if(box)for(let s=z+.2;s<b;s+=.78)m.box(a,.094,s,.06,top(s)-.22,.074,0x873b39)
   if(spring)for(let s=z;s<b-.2;s+=1.28)m.box(x,h+.018,s+.31,w*2,.032,.63,0xfff2db)
  }
  for(const s of [z,b]){
-  const offset=s===z?-1:1
+  const offset=s===z?-1:1,h=top(s)
   m.box(x,bus?.26:box?.03:h-.34,s,w*2,bus?h-.26:box?h-.03:.34,.13,col,style)
   if(bus){
    m.box(x,.69,s+.09*offset,w*1.84,.62,.074,0x273b55,2)
@@ -118,7 +122,7 @@ function tourDrawDeck(m,p,area){
   if(box)for(const d of [-1,1])m.box(x+.33*d,.12,s+.1*offset,.074,h-.24,.079,0xe6e9e7)
  }
  for(let s=z+2;s<b-4;s+=5.1){
-  m.box(x,h+.036,s,.084,.018,1.42,0xfff7db,14)
+  m.ribbon(s-.71,s+.71,.47,u=>[x-.042,top(u)+.036,u],u=>[x+.042,top(u)+.036,u],0xfff7db,14)
  }
  for(const v of [3.76,2.41])tourChevron(m,x,b-v,h+.065,spring?0xffce32:tourLipColor)
  // The GPU and gameplay share the hydraulic stroke and the simulation clock.

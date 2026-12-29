@@ -126,7 +126,7 @@ export class TourSession{
  support(g,dt,old,previousX){
   const carried=this.boarded
   this.pitch=0;this.boarded=null
-  const platform=this.lines.support(g,dt)
+  const platform=this.lines.support(g,dt,old,previousX)
   if(g.grind||platform)return platform
   const stage=this.stage.support(g,dt,this)
   if(stage)return stage
@@ -154,6 +154,17 @@ export class TourSession{
    if(o.kind==='ramp'||o.kind==='spring'){
     const t=clamp((g.z-o.z+o.depth)/(o.depth*2),0,1)
     const y=o.kind==='ramp'?o.h*t*t:o.h*Math.sin(Math.PI*t)
+    const prev=clamp((old-(o.prevZ??o.z)+o.depth)/(o.depth*2),0,1)
+    const hy=(o.prevH??o.h)*(o.kind==='ramp'?prev*prev:Math.sin(Math.PI*prev))
+    // Wheels can climb the approach or descend onto a ramp. Reaching the
+    // vertical flank halfway up must not teleport the whole rider to its top.
+    if(g.y<Math.min(y,hy)-.045){
+     const side=Math.sign(previousX-(o.prevX??o.x))||1
+     const edge=o.x+side*(o.w-.039)
+     g.x=clamp(edge,previousX-dt*20,previousX+dt*20)
+     if(g.turn*side<0)g.turn=g.vx=0
+     continue
+    }
     const lip=o.kind==='ramp'?.91:.35
     this.pitch=o.kind==='ramp'?o.h*t/o.depth:o.h*Math.PI*Math.cos(Math.PI*t)/(2*o.depth)
     if((!g.air||g.vy<=0&&g.y<=y+.1)&&g.v>4&&t>=lip&&!o.used){
@@ -237,8 +248,9 @@ export class TourSession{
       if(!o.entered){o.entered=true;g.say(o.name,k==='boost'?'BOOST':'SURFACE',.75)}
      }else if(o.spec.motion==='avoid'){
       // Roll alongside a yielding pedestrian rather than knocking them down.
-      const side=Math.sign(g.x-o.x)||-o.yieldSide||1
-      g.x=o.x+side*(o.w+.33)
+      const side=o.passSide??=(Math.sign(before.x-(o.prevX??o.x))||-o.yieldSide||1)
+      const step=dt*Math.max(12,Math.abs(g.vx))
+      g.x=clamp(o.x+side*(o.w+.33),before.x-step,before.x+step)
       if(g.turn*side<0)g.turn=g.vx=0
       if(!o.entered){o.entered=true;g.v*=.88;g.say('礼让行人','BRAKE',.62)}
      }else if(!interactKinds.has(k)){

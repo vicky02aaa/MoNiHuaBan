@@ -41,14 +41,17 @@ export const tourLineX=(r,z)=>r.x+(r.arc||0)*Math.sin(Math.PI*clamp((z-r.z)/r.le
 export const tourIsRail=r=>r.type==='rail'||r.type==='wall'||r.type==='ledge'
 export function tourLineHeight(p,z,x=p.x,t=0){
  const u=clamp((z-p.z)/p.len,0,1)
+ // Bevel the leading edge of tall decks after a low launch. Their tops
+ // become flat again before the exit marks, including on the moving lifts.
+ const top=p.h-(p.bevel||0)*(1-smoothTour((z-p.z)/7))
  switch(p.code){
  case 'A':return p.h*u*u
  case 'B':return p.h*(.5-.5*Math.cos(u*2.67*Math.PI))*u+
    .52*clamp(Math.abs(x-p.x)/p.w,0,1)**2*Math.sin(u*Math.PI)
  case 'S':return p.h*smoothTour(u)
- case 'M':return p.h+.26*Math.sin(t*1.81)
+ case 'M':return top+.26*Math.sin(t*1.81)
  case 'E':return p.h+.72*smoothTour(u)
- default:return p.h
+ default:return top
  }
 }
 export function tourLinePair(area,n,seed){
@@ -63,7 +66,8 @@ export function tourLinePair(area,n,seed){
    const len=length+key%4,arc=code==='C'?sign*((key&4)?.52:-.54):0
    const w=type==='lip'?1.23:type==='deck'?(code==='G'?1.24:1.15):type==='wall'?.33:type==='ledge'?.4:.07
    const center=sign*(code==='W'?5.91:5.6)
-   const part={line:id,lineName:name,index,total:pattern.length,code,name:label,type,h,z,x:center,len,arc,side:sign,w,
+   const bevel=index===1?({SG:.98,SM:.68,AG:.62,AM:.35,AT:.4})[pattern.slice(0,2)]||0:0
+   const part={bevel,line:id,lineName:name,index,total:pattern.length,code,name:label,type,h,z,x:center,len,arc,side:sign,w,
     base:type==='wall'?740:code==='C'?630:code==='E'?590:460,key:'g',min:4}
    parts.push(part)
    z+=len+4+(key>>>13)%3

@@ -52,6 +52,10 @@ function runLine(area,index,seed,velocity,assist='standard',steer=false){
   const y=g.y
   g.step(1/120)
   if(Math.abs(y-g.y)>.16)assert.fail(l.name+' vertical step '+y+' -> '+g.y)
+  if(g.air&&g.vy>0){
+   const top=l.parts.find(r=>r.type==='deck'&&g.z>=r.z&&g.z<r.z+r.len)
+   if(top)assert(g.y>=tourLineHeight(top,g.z,g.x,g.time)-.045,l.name+' rose through '+top.code+' at '+g.z)
+  }
   if(g.grind)assert(Math.abs(g.x-tourLineX(g.grind,g.z))<=1.16)
  }
  const desc=[seed,area.id,index,l.name,velocity,assist,sequence.join('')].join(' ')
@@ -64,7 +68,7 @@ function runLine(area,index,seed,velocity,assist='standard',steer=false){
 }
 test('ride all 50 sequences through takeoff, catch, manual pop and exit using 120 Hz gameplay inputs',()=>{
  const long=process.env.LONG==='1'
- for(const seed of long?[0,1,57,791,3101]:[3101])for(const v of long?[13,20,30]:[20]){
+ for(const seed of long?[0,1,57,791,3101]:[3101])for(const v of long?[13,20,30,32]:[20]){
   for(const a of tourRegions)for(let i=0;i<2;i++)runLine(a,i,seed,v)
  }
 })
