@@ -1,3 +1,4 @@
+import {TourSession} from './tour/session.js'
 import {makeTourRoute,tourRegions} from './tour/route.js'
 import {clamp,mixSeed} from './math.js'
 export {clamp,mixSeed}
@@ -593,6 +594,7 @@ export class Ride{
   if(mode==='escape')this.obstacleStream()
   this.pursuit=mode==='escape'?{time:0,strikes:0,warning:0,hitGuard:0,z:-3.4,x:-1.25,v:10,coast:false,gap:3.4,nearest:3.4,wings:[],maxTeam:1,deployments:0,grace:4,evade:0,respite:0,lead:0,escapes:0,caught:false,pending:0}:null
   if(this.pursuit){this.pursuit.z=this.z-3.4;this.started=true;this.v=this.difficultyProfile.speed;this.pickupStream();this.boostStream()}
+  this.tour=departure?new TourSession(this):null
  }
  gainSkill(name,n,grade,big=false,source='trick'){
   const s=this.skill
@@ -781,6 +783,7 @@ export class Ride{
   this.obstacles=this.obstacles.filter(o=>o.z>=this.z-35||this.crisis?.id===o.crisis&&o.crisis!=null);this.crises=this.crises.filter(c=>c.last>=this.z-45||this.crisis?.id===c.id)
  }
  nextObstacle(range=41){
+  if(this.tour)return this.tour.nextObstacle(this,range)
   return this.mode==='escape'?this.obstacles.find(o=>!!o.coast===this.coast&&(!o.optional||Math.abs(this.x-o.x)<o.w+.65)&&!(this.coast&&this.z%1280>=979&&this.z%1280<1085&&this.x<-2.55&&!o.optional)&&!o.hit&&!o.resolved&&o.z+o.depth+.38>=this.z&&o.z-this.z<range):null
  }
  obstacleStep(dt,before){
@@ -1112,6 +1115,7 @@ export class Ride{
    return
   }
   if(k==='g'||this.grind)return
+  if(k===' '&&this.tour?.tailPop(this))return
   if(k===' '&&!this.air&&!this.coast&&this.v>8){
    const car=this.cars.find(c=>c.z-this.z>=Math.max(5,2.1+this.v*.23)&&c.z-this.z<10&&Math.abs(c.x-this.x)<1)
    if(car){
@@ -1168,6 +1172,7 @@ export class Ride{
   if(k===' ')this.lift=0
  }
  launch(type,vy,q){
+  this.tour?.leaveDeck(this)
   this.departed=this.onCarriage
   this.leap=this.coast&&this.roof>=5&&vy>0
   this.toAwning=this.coast&&this.roof===3.5&&vy>0
@@ -1216,9 +1221,11 @@ export class Ride{
   if(this.paused||!this.started||this.pursuit?.caught)return
   this.skillStep(dt)
   const before={z:this.z,x:this.x,y:this.y,coast:this.coast,duck:this.duck,loop:this.loop,air:this.air,grind:this.grind,carriage:this.onCarriage,train:this.train(),trains:this.trainConsists()}
+  this.tour?.prepare(this,dt)
   this.advance(dt)
   if(this.pursuit?.caught)return
-  this.obstacleStep(dt,before)
+  if(this.tour)this.tour.resolve(this,dt,before)
+  else this.obstacleStep(dt,before)
   if(this.pursuit?.caught)return
   this.itemStep(dt,before)
   this.boostStep(dt,before)
@@ -1367,7 +1374,7 @@ export class Ride{
   const push=!pressing&&this.balanceTime<.15&&input('w')&&!input('s')&&!this.air&&!this.grind&&!this.slide
   this.kick=push?(this.kick+dt*(1.54+this.v*.022))%1:0
   const thrust=push?(4.4+5.7*Math.max(0,Math.cos((this.kick-.21)*6.283)))*clamp(1.39-this.v*.038,.28,1):0
-  const drag=.24+.0122*(1-.32*this.compression)*this.v*this.v+Math.abs(this.turn)*.9
+  const drag=(this.tour?.drag??0)+.24+.0122*(1-.32*this.compression)*this.v*this.v+Math.abs(this.turn)*.9
   const bend=this.route.curvature(old),station=this.departure?-1:old%period
   const carving=this.slide&&(station>=174&&station<317||Math.abs(bend)>.003)
   const sideways=Math.abs(Math.sin(this.turn))
@@ -1419,7 +1426,7 @@ export class Ride{
   const pull=this.coast&&!this.air&&!dir&&station>517&&station<587?this.route.park(old,this.x+.1)-this.route.park(old,this.x-.1):0
   // In a slide the deck yaws before the direction of travel catches up.
   const grip=this.slide?(dir*this.turn<0?17:dir?10.6:6.1-.09*this.v):dir?(dir*this.turn<0?15.8:13.8):9.2
-  this.turn=smooth(this.turn,desired-.78*pull,this.air?9.8:grip)
+  this.turn=smooth(this.turn,desired-.78*pull,this.air?9.8:grip*(this.tour?.grip??1))
   this.vx=this.v*Math.sin(this.turn)
   const previousX=this.x,previousRoof=this.roof
   this.x+=this.vx*dt
@@ -1560,7 +1567,7 @@ export class Ride{
   if(fixture&&!supported&&!this.grind&&this.x>1.18&&this.x<3.92){
    this.x=this.x<2.55||stationZ>=1198?1.16:3.94;this.turn=this.vx=0
   }
-  const surfaceY=supported?fixture.h:riding?metroRoof:bank||(deck<=this.y+(!this.air?.12:.001)?deck:0)
+  const surfaceY=this.tour?this.tour.support(this,dt,old,previousX):supported?fixture.h:riding?metroRoof:bank||(deck<=this.y+(!this.air?.12:.001)?deck:0)
   if(!this.air&&!this.grind&&supported&&this.portName!==fixture.name){
    if((fixture.name==='巴士车顶'||fixture.name==='货车车厢')&&this.z-this.lastPortAward>2){
     this.lastPortAward=this.z;this.award(fixture.name,340,'Clean')
@@ -1607,8 +1614,8 @@ export class Ride{
     this.grind=null;this.settle();this.award(g.name,g.base*.65,'Sketchy',true);this.launch('jump',g.port?-2.6:1);this.fromRail=g.z;this.fromWall=g.type==='wall'
    }
   }else if(!this.air){
-   let h=this.coast?surfaceY:ramp(this.z,this.x,this.spots)
-   if(!bank&&this.y>h+.15)this.launch('jump',this.coast?0:this.y>h+.15?3:0)
+   let h=this.coast||this.tour?surfaceY:ramp(this.z,this.x,this.spots)
+   if(!bank&&this.y>h+.15)this.launch('jump',this.coast||this.tour?0:this.y>h+.15?3:0)
    else this.y=h
   }
   if(this.air){
@@ -1622,7 +1629,7 @@ export class Ride{
     const landing=landingDynamics(this.turn,this.vy,this.v)
     this.impact=this.land=landing.impact
     this.recovery=this.recoveryDuration=landing.recovery
-    this.landingLoss=lineLandingLoss(landing.loss,this.line.count);this.v*=1-this.landingLoss
+    this.landingLoss=lineLandingLoss(landing.loss,this.line.count)*(this.tour?.bite??1);this.v*=1-this.landingLoss
     this.y=surfaceY;this.vy=0;this.air=false
     const crossed=this.crossWall*this.x<-.4
     this.crossWall=0

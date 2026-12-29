@@ -1,3 +1,4 @@
+import {buildTourProps} from './props.js'
 import {tourRng,TourMesh,tourMix} from './mesh.js'
 import {tourMaterials} from './paint.js'
 import {tourGround,tourNatural} from './terrain.js'
@@ -11,6 +12,7 @@ export function buildTourWorld(T,scene){
  root.name='万里长坡';scene.add(root)
  const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),sky)
  backdrop.renderOrder=-100;backdrop.frustumCulled=false;root.add(backdrop)
+ const props=buildTourProps(T,root,world)
  const cells=new Map(),tasks=[]
  let current,owner
  function release(mesh){if(mesh){root.remove(mesh);mesh.geometry.dispose()}}
@@ -36,6 +38,7 @@ export function buildTourWorld(T,scene){
  }
  function reset(){
   for(const c of cells.values()){release(c.main);release(c.detail)}
+  props.reset()
   tasks.length=0;cells.clear();current=owner=null;root.visible=false
  }
  function tick(job){
@@ -47,6 +50,7 @@ export function buildTourWorld(T,scene){
  function update(g,t){
   const r=g.route,idx=Math.floor(g.z/80)
   if(owner!==r){reset();owner=r;root.visible=true}
+  props.update(g)
   if(current!==idx){
    tasks.length=0
    for(const [i,c] of cells){

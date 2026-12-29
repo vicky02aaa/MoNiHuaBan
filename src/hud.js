@@ -1,3 +1,4 @@
+import {tourNotice} from './tour/obstacles.js'
 import {clamp,pickupSpecs,challengeSpecs} from './ride.js'
 export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',escape:'Esc',backspace:'Backspace'}[k]||k.toUpperCase())){
  const key=k=>label(k).replace('鼠标','')
@@ -145,13 +146,15 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
    text('特技  '+fmt(g.hit)+'     最长连招  '+fmt(g.bestChain)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
    bar(mid-123,h*.5+78,246,42,red,8);text(key('backspace')+'   重新挑战',mid,h*.5+99,18,light,'center')
   }else{
-   const hazard=g.nextObstacle?.(Math.max(36,g.v*1.6+8))
+   const alertDistance=g.tour?tourNotice(g.v,9):Math.max(36,g.v*1.6+8)
+   const hazard=g.nextObstacle?.(alertDistance)
    if(hazard){
-    const gap=Math.max(0,hazard.z-g.z),kind=hazard.kind,ready=gap<Math.max(7,g.v*.42)
+    const gap=Math.max(0,hazard.z-g.z),kind=hazard.kind,ready=g.tour&&kind==='deck'?g.tour.deckImpulse(g,hazard)>0:gap<Math.max(7,g.v*.42)
     const jp=key(' '),dk=key('c'),st=key('a')+' / '+key('d')
-    const label=hazard.name?(kind==='jump'?jp:kind==='duck'?dk:st)+'   '+hazard.name+(hazard.matrixSize>1?' '+hazard.order+'/'+hazard.matrixSize:''):hazard.event==='pressure'?(kind==='jump'?jp+'   压力检修跨越':kind==='duck'?dk+'   检修低梁':st+'   避让检修车'):hazard.event==='station'?st+'   站台检修车':hazard.event==='work'?(kind==='jump'?jp+'   施工围挡':kind==='duck'?dk+'   施工低梁':st+'   施工避让'):kind==='jump'?jp+'   跃过围挡':kind==='duck'?dk+'   下蹲穿越':hazard.variant==='tram'?st+'   电车穿越':hazard.variant==='van'?st+'   车辆封路':st+'   侧向闪避'
+    const trip=kind==='deck'?(ready?jp+' 现在起跳':jp+' / '+st):kind==='duck'?dk:kind==='jump'?jp:['slow','wind','side','ice'].includes(kind)?st:key('w')
+    const label=g.tour?trip+'   '+hazard.name:hazard.name?(kind==='jump'?jp:kind==='duck'?dk:st)+'   '+hazard.name+(hazard.matrixSize>1?' '+hazard.order+'/'+hazard.matrixSize:''):hazard.event==='pressure'?(kind==='jump'?jp+'   压力检修跨越':kind==='duck'?dk+'   检修低梁':st+'   避让检修车'):hazard.event==='station'?st+'   站台检修车':hazard.event==='work'?(kind==='jump'?jp+'   施工围挡':kind==='duck'?dk+'   施工低梁':st+'   施工避让'):kind==='jump'?jp+'   跃过围挡':kind==='duck'?dk+'   下蹲穿越':hazard.variant==='tram'?st+'   电车穿越':hazard.variant==='van'?st+'   车辆封路':st+'   侧向闪避'
     bar(mid-160,h-112,320,36,'#182038e9',6);text(label,mid,h-94,19,ready?gold:mint,'center',true)
-    bar(mid-160,h-73,320*clamp(1-gap/Math.max(36,g.v*1.6+8),0,1),4,ready?gold:mint,3)
+    bar(mid-160,h-73,320*clamp(1-gap/alertDistance,0,1),4,ready?gold:mint,3)
     text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)
    }
    if(g.grind&&!hazard)text('接滑中 · '+g.grind.name,mid,h*.64,16,mint,'center',true,true)

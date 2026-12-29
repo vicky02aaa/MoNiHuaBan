@@ -132,7 +132,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
  function drawGates(g){
   if(challengeRoute!==g.route){challengeRoot.clear();challengeNodes.clear();challengeRoute=g.route}
   const visible=new Set()
-  for(const o of g.obstacles||[]){
+  for(const o of g.tour?[]:g.obstacles||[]){
    if(o.z<g.z-13||o.z>g.z+88)continue
    visible.add(o.id)
    let entry=challengeNodes.get(o.id)
