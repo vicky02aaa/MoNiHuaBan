@@ -29,6 +29,7 @@ export function tourSign(m,x,y,z,width,height,text){
 }
 export function tourMaterials(T){
  const uniforms={
+  casts:{value:Array.from({length:5},()=>new T.Vector4(0,0,0,0))},
   lean:{value:0},blackout:{value:0},time:{value:0},rideTime:{value:0},dusk:{value:0},night:{value:0},rain:{value:0},deep:{value:0},
   horizon:{value:new T.Vector3()},range:{value:300},atlas:{value:makeTourAtlas(T)},
   skyPan:{value:0},elevation:{value:0},fov:{value:1},aspect:{value:1}
@@ -41,11 +42,14 @@ export function tourMaterials(T){
   uniform float rideTime;
   varying vec3 col;
   varying vec2 st;
-  varying float kind;
+  varying float kind,street;
+  varying vec3 facePoint;
   varying float dist;
   void main(){
    vec3 v=position;
-   if(tint.w>=32.)v.y+=.26*sin(rideTime*1.81);
+   street=step(64.,tint.w);
+   if(mod(floor(tint.w/32.),2.)>.5)v.y+=.26*sin(rideTime*1.81);
+   facePoint=(modelMatrix*vec4(v,1.)).xyz-cameraPosition;
    vec4 p=modelViewMatrix*vec4(v,1.);
    gl_Position=projectionMatrix*p;
    col=tint.rgb/255.;
@@ -56,7 +60,9 @@ export function tourMaterials(T){
  fragmentShader:`
   varying vec3 col;
   varying vec2 st;
-  varying float dist,kind;
+  varying float dist,kind,street;
+  varying vec3 facePoint;
+  uniform vec4 casts[5];
   uniform vec3 horizon;
   uniform float time,night,dusk,rain,range,deep,blackout,lean;
   uniform sampler2D atlas;
@@ -64,6 +70,9 @@ export function tourMaterials(T){
   float seam(float p,float w,float blur){return smoothstep(w,w+blur,abs(fract(p+.5)-.5));}
   void main(){
    vec3 c=col;
+   vec3 n=normalize(cross(dFdx(facePoint),dFdy(facePoint)));
+   float sun=max(0.,dot(n,normalize(vec3(-.47,.87,-.27))));
+   float light=.74+.32*sun+.065*max(0.,n.y);
    float glow=0.;
    float k=floor(kind+.5);
    if(k==4.||k==14.)glow=k==4.?1.:.64;
@@ -120,6 +129,33 @@ export function tourMaterials(T){
      if(k==12.)c*=.95+.05*sin(st.y*8.+swale*3.);
     }
    }
+   if(street>.5){
+    float edge=smoothstep(3.,7.2,abs(st.x));
+    c*=1.-.175*edge;
+    if(lean<.5){
+     float cloud=.54+.26*sin(st.y*.55+st.x*.21)+.20*cos(st.y*.71+st.x*.17);
+     c*=1.-.13*cloud*edge;
+     if(dist<62.){
+      for(int i=0;i<5;i++){
+       vec4 obj=casts[i];
+       if(obj.z>0.){
+        vec2 p=(facePoint.xz+cameraPosition.xz-obj.xy)*obj.zw;
+        c*=.62+.38*smoothstep(.32,1.2,dot(p,p));
+       }
+      }
+     }
+     if(k==10.||k==11.||k==12.){
+      float groove=abs(abs(st.x+.19*sin(st.y*.42))-.98);
+      c*=.91+.09*smoothstep(.01,.32,groove);
+      c+=.046*step(.994,hash(floor(st*65.)));
+     }
+    }
+   }
+   if((k==8.||k==11.||k==13.||k==18.)&&lean<.5){
+    vec3 halfV=normalize(vec3(-.37,.65,-.84)-normalize(facePoint));
+    c+=vec3(.16,.19,.24)*pow(max(0.,dot(n,halfV)),22.);
+   }
+   c*=mix(light,1.,max(glow,night*.6));
    vec3 tint=mix(vec3(1.),vec3(1.04,.82,.79),dusk);
    tint=mix(tint,vec3(.39,.46,.77),night);
    tint=mix(tint,vec3(.34,.75,.93),deep*.66);

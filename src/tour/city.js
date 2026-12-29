@@ -126,10 +126,14 @@ export function tourUrban(m,area,start,rng,close){
      m.box(side*13,-19,z+10,2,25,10,0x37b0df,3)
     }else if(id==='rail'){
      const x=side*11.7
-     m.box(x,-.15,z,3.45,3.35,18,0x98b3c6)
-     m.box(x,1.01,z,3.54,1.26,17,0x2a4262,2)
-     m.box(x,.79,z,3.58,.32,18,edge)
-     m.box(x,1.17,z-9.06,2.87,1.59,.12,0x162644)
+     for(const k of [-1,1]){
+      m.ribbon(z-10,z+10,1,s=>[x+k*.73,.225,s],s=>[x+k*.88,.225,s],0x939cb9,8)
+     }
+     for(let j=0;j<13;j++)m.box(x,.08,z-9+j*1.5,2.54,.12,.3,0x534e61,7)
+     m.box(x+side*3,-6,z,.34,13.08,.37,0x43546c)
+     m.box(x,6.85,z,6,.21,.24,0x495b7e)
+     m.box(x+side*4,-8,z,1,10.9,20,0x5b6681,6)
+     m.box(x+side*4,2.9,z,1,.15,20,edge,4)
     }else{
      m.box(side*18,-22,z,20,22,20,0x566176)
      for(let k=0;k<(id==='site'?1:3);k++)for(let j=0;j<3;j++){

@@ -1,3 +1,5 @@
+import {buildTourParticles} from './particles.js'
+import {buildTourLife} from './life.js'
 import {tourIncidentRenderer} from './incident-mesh.js'
 import {tourLineGeometry} from './line-mesh.js'
 import {buildTourProps} from './props.js'
@@ -16,6 +18,8 @@ export function buildTourWorld(T,scene){
  backdrop.renderOrder=-100;backdrop.frustumCulled=false;root.add(backdrop)
  const props=buildTourProps(T,root,world)
  const incident=tourIncidentRenderer(T,root,world)
+ const life=buildTourLife(T,root,world)
+ const particles=buildTourParticles(T,root)
  const cells=new Map(),tasks=[]
  let current,owner,lastQuality
  function release(mesh){if(mesh){root.remove(mesh);mesh.geometry.dispose()}}
@@ -42,7 +46,7 @@ export function buildTourWorld(T,scene){
  }
  function reset(){
   for(const c of cells.values()){release(c.main);release(c.detail)}
-  props.reset();incident.reset()
+  props.reset();incident.reset();life.reset();particles.reset()
   tasks.length=0;cells.clear();current=owner=null;root.visible=false
  }
  function tick(job){
@@ -56,6 +60,7 @@ export function buildTourWorld(T,scene){
   if(owner!==r){reset();owner=r;root.visible=true}
   props.update(g)
   incident.update(g)
+  life.update(g)
   const quality=g.display?.active??'high'
   const far=quality==='high'?5:quality==='medium'?4:3
   const near=quality==='high'?2:1
@@ -81,6 +86,7 @@ export function buildTourWorld(T,scene){
   }
   if(tasks.length&&tick(tasks[0]))tasks.shift()
   const {night,dusk}=r.light(g.z),weather=r.weather(g.z),area=r.regionAt(g.z)
+  particles.update(g,area,quality)
   const u=g.z%640,depth=area.id==='reef'?smoothTour(Math.min(u,640-u)/54):0
   const horizon=tourMix(tourMix(tourMix(0xdeeefc,0xffc7a8,dusk),0x39436c,night),0x137a98,depth)
   uniforms.horizon.value.set((horizon>>16)/255,((horizon>>8)&255)/255,(horizon&255)/255)
@@ -91,6 +97,15 @@ export function buildTourWorld(T,scene){
   uniforms.lean.value=quality==='low'?1:0
   uniforms.deep.value=depth
   uniforms.blackout.value=g.tour.stage.dark
+  let cast=0
+  const shapes=uniforms.casts.value
+  if(quality!=='low')for(const o of g.obstacles){
+   if(o.hit||o.h<.3||o.z<g.z-12||o.z>g.z+62)continue
+   const p=r.map(o.z,o.x)
+   shapes[cast++].set(p.x+.22,p.z+.15,1/(o.w+.31),1/(o.depth+.52))
+   if(cast===shapes.length)break
+  }
+  for(;cast<shapes.length;cast++)shapes[cast].set(0,0,0,0)
  }
  const dir=new T.Vector3()
  function cameraFrame(camera){

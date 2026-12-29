@@ -15,24 +15,9 @@ function tourPylon(m,z,x,c){
   m.bar([x,23,z],[x,.55,z+12*i],.12,0xedecf0)
  }
 }
-function tourWheel(m,x,z){
- const pos=(r,a)=>[x+r*Math.cos(a),22+r*Math.sin(a),z]
- for(let k=0;k<24;k++){
-  const a=k*Math.PI/12,b=a+Math.PI/12
-  m.bar(pos(19,a),pos(19,b),.32,0xff709a,4)
-  m.bar(pos(16,a),pos(16,b),.14,0xffd477,4)
-  m.bar(pos(0,0),pos(19,a),.084,0x8fdefd,4)
-  if(k%2===0){
-   const [u,v]=pos(19,a)
-   m.box(u,v-2.9,z,2.8,2.6,2.52,k%4?0x3ae5dc:0xffbe51)
-   m.box(u,v-2.24,z-1.32,2.41,1.45,.1,0xffefb6,4)
-  }
- }
- for(const side of [-1,1])m.bar([x+side*8.8,-15,z-2],pos(0,0),.49,0xec5098)
-}
 export function tourMonuments(m,area,start,rng){
  const {id,edge}=area
- const z=start+48,j=start%640/80
+ const z=start+48,j=(start%640+640)%640/80
  switch(id){
  case 'summit':
   if(j%2===0){
@@ -49,21 +34,12 @@ export function tourMonuments(m,area,start,rng){
    const x=s*11
    m.box(x,-2,z,.55,16,.55,0x344c63)
    m.box(x,14,z,4,.45,.4,0xe94546)
-   m.bar([x-s*1.85,14,start],[x-s*1.85,14,start+80],.055,0x374259)
-   for(let i=0;i<3;i++){
-    const u=start+12+i*26
-    m.box(x-s*1.85,12.2,u,.12,1.82,.13,0x23385a)
-    m.box(x-s*1.85,9.98,u,2.67,2.24,2.97,0xe04356)
-    m.box(x-s*1.85,10.66,u,2.72,1.23,3,0x345573,2)
-   }
+   for(let u=start;u<start+80;u+=4)m.bar([x-s*1.85,14,u],[x-s*1.85,14,u+4],.049,0x374259,0,4)
   }
   break
  case 'ridge':
   m.cone(-19,-32,z,1.76,64,.68,0xe8f4fb,9)
-  for(let i=0;i<3;i++){
-   const a=i*2.094+j*.39
-   m.quad([-19,32,z-1],[-19+17*Math.cos(a),32+17*Math.sin(a),z-1],[-19+6*Math.cos(a+.29),32+6*Math.sin(a+.29),z-1],null,0xffffff)
-  }
+  m.box(-19,30.83,z,2.1,2.45,3.4,0xfff6e6,8)
   break
  case 'forest':
   for(const s of [-1,1]){
@@ -159,7 +135,11 @@ export function tourMonuments(m,area,start,rng){
   tourCrane(m,j%2?11:-11,z,id==='port'?0xf85543:0xf5b937)
   break
  case 'mill':
-  for(let i=0;i<4;i++)tourArch(m,z+i*4,10,4,.52,i%2?0xc65f33:0x69708c)
+  for(let i=0;i<4;i++){
+   const s=z+i*4,c=i%2?0xc65f33:0x69708c
+   tourArch(m,s,10,4,.52,c)
+   for(const side of [-1,1])m.cone(side*10,-1,s,.61,5.1,.55,c,7)
+  }
   break
  case 'rail':
   for(const s of [-1,1]){
@@ -178,10 +158,24 @@ export function tourMonuments(m,area,start,rng){
    for(const side of [-1,1]){
     m.box(side*9.6,-1,s,.35,5,.38,edge,4)
     m.box(side*8,.52,s,.23,.16,10,edge,4)
-    if(id==='metro')m.box(side*10,0,s,.6,10,10,0x304e72,6)
-    else for(let k=0;k<4;k++){
-     const x=side*(12+rng()*18)
-     m.cone(x,-18,s+2*k,1.1,12+rng()*8,.13,k%2?0x32c796:0xec788d,5)
+    if(id==='metro'){
+     m.box(side*10,4.7,s,.6,5.3,10,0x304e72,6)
+     m.box(side*10,0,s,.62,.46,10,0x304e72,6)
+     m.box(side*14.1,-5,s,8,5,10,0x242943)
+     m.box(side*15.5,0,s,1,10,10,0x263359)
+     m.box(side*15,3.53,s,.34,.34,9.6,0xaffbf6,4)
+    }
+    else for(let k=0;k<3;k++){
+     // Fan corals growing from the reef below the window sill.
+     const x=side*(12+rng()*16),u=s+2.7*k,h=12+rng()*6,c=k%2?0x47d9b7:0xf27991
+     m.cone(x,-20,u,3+rng()*2,8,1.45,0x367596,6)
+     m.cone(x,-13,u,.52,h-5,.13,c,6)
+     for(let j=-2;j<=2;j++){
+      if(!j)continue
+      const tip=[x+side*.48*j,h-18-Math.abs(j)*.45,u+j]
+      m.bar([x,h-22,u],tip,.13,c,0,4)
+      m.bar(tip,[tip[0],tip[1]+1.33,tip[2]+.14*j],.092,c,4,4)
+     }
     }
    }
    if(id==='metro'){
@@ -204,7 +198,17 @@ export function tourMonuments(m,area,start,rng){
   }
   break
  case 'fair':
-  if(j%3===0)tourWheel(m,j===3?30:-30,z)
-  for(let i=0;i<4;i++)tourArch(m,start+i*20,9,3.8,.16,i%2?edge:0xffe748,4)
+  if(j%3===0){
+   const x=j===3?30:-30
+   for(const side of [-1,1])m.bar([x+side*8.8,-15,z-2],[x,22,z],.49,0xec5098)
+  }
+  for(let i=0;i<4;i++){
+   const s=start+i*20,c=i%2?edge:0xffe748
+   tourArch(m,s,9,3.8,.16,c,4)
+   for(const r of [-1,1]){
+    m.box(9*r,-6,s,.56,10,.76,0x36385d,8)
+    m.box(8.77*r,.22,s-.39,.13,3.64,.13,c,4)
+   }
+  }
  }
 }

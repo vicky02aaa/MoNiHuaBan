@@ -12,7 +12,7 @@ export function tourGround(m,area,start,rng){
  const style=area.material==='glass'?18:finishTour[area.material]??1
  const next=m.route.regionAt(end+1)
  const paving=z=>tourMix(area.paving,next.paving,smoothTour((z-start-32)/48))
- strip(-tourWidth,tourWidth,0,paving,style)
+ strip(-tourWidth,tourWidth,0,paving,64+style)
  // The separator, paint and guard line all share the actual pavement vertices.
  for(const side of [-1,1]){
   const near=tourWidth*side,far=near+side*.64
@@ -30,6 +30,9 @@ export function tourGround(m,area,start,rng){
     m.bar([far,.88,s],[far,.88,s+4],.076,0xbad6e8,0,4)
     m.bar([far,.45,s],[far,.45,s+4],.037,area.edge,14,4)
    }
+  }else if(id==='reef'){
+   strip(far,far+side*1.84,.075,0x264a6e,18)
+   strip(far+side*1.61,far+side*1.84,.084,area.edge,14)
   }else if(!tourAlpine.has(id)){
    strip(far,far+side*6,.085,area.material==='wood'?0x855f4d:0x797c8c,6)
   }
@@ -42,16 +45,16 @@ export function tourGround(m,area,start,rng){
  }
  if(['asphalt','wet','concrete'].includes(area.material)&&id!=='park'){
   for(let s=start;s<end;s+=8)strip(-.075,.075,.018,0xf6efc9,0,s,s+3)
- }else if(tourAlpine.has(id)||id==='mesa'){
-  for(let s=start+2;s<end;s+=8){
-   const a=rng()*.93+.3,x=(rng()-.5)*10
-   m.quad([x-a,.012,s],[x+a*.49,.012,s+a*.26],[x+.2,.012,s+a],null,tourTint(area.paving,1.09))
-  }
  }
  // The first/last part of each sector carries the adjacent region's horizon.
  for(const side of [-1,1]){
   const sea=tourSeaAreas.has(id),alpine=tourAlpine.has(id),cliff=tourMountainAreas.has(id)
   const base=sea?-18:id==='towers'||id==='flyover'?-40:-7
+  if(id==='reef'){
+   m.ribbon(start,end,4,z=>[side*7.84,-17,z],z=>[side*52,-15+3*Math.sin(z*.11),z],0x1a5f79)
+   m.ribbon(start,end,4,z=>[side*52,-15+3*Math.sin(z*.11),z],z=>[side*73,8*Math.sin(z*.06),z],0x19506b)
+   continue
+  }
   const edge=z=>[side*7.84,alpine?-.16:base,z]
   const outer=z=>[side*120,base-2,z]
   m.ribbon(start,end,4,edge,outer,sea?0x228dad:cliff?0x537973:0x515870,sea?3:0)
