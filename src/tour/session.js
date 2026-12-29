@@ -1,5 +1,6 @@
 import {clamp,mixSeed,smoothTour} from '../math.js'
 import {TourStage,makeTourIncident} from './incidents.js'
+import {TourSlalom,makeTourSlalom} from './slalom.js'
 import {TourLineRide} from './line-ride.js'
 import {makeTourBlock,tourFeaturePose,tourNotice} from './obstacles.js'
 
@@ -15,6 +16,7 @@ const interactKinds=new Set(['slow','boost','ice','wind','spring','break','ramp'
 export class TourSession{
  constructor(g){
   this.lines=new TourLineRide()
+  this.slalom=new TourSlalom()
   this.stage=new TourStage()
   this.next=Math.floor(g.z/160)
   this.origin=g.z
@@ -43,6 +45,7 @@ export class TourSession{
    const e=n%4===3?makeTourIncident(g.route,n,g.difficultyProfile,this.level):null
    const gates=e?.gates??makeTourBlock(g.route,n,g.difficultyProfile,this.level)
    if(e)this.stage.enqueue(e)
+   if(n%4===1)this.slalom.race=makeTourSlalom(g.route,n,gates)
    g.obstacles.push(...gates)
    if(g.pursuit){
     const x=h%2?3.71:-3.71
@@ -56,6 +59,7 @@ export class TourSession{
  prepare(g,dt){
   this.stream(g)
   this.lines.prepare(g,dt)
+  this.slalom.prepare(g,dt)
   for(const k of ['near','ice','boost','bump'])this[k]=Math.max(0,this[k]-dt)
   if(this.debris.length)this.debris=this.debris.filter(d=>g.time-d.at<1.15)
   const z=g.z,u=z%640,mat=g.route.regionAt(z).material
@@ -64,6 +68,9 @@ export class TourSession{
   const mix=smoothTour((u-592)/48)
   this.grip=a[0]+(b[0]-a[0])*mix
   this.drag=a[1]+(b[1]-a[1])*mix
+  if(this.slalom.charge>0&&g.keys.has('w')&&!g.keys.has('s')){
+   this.drag-=7*this.slalom.charge;this.boost=.32
+  }
   this.bite=a[2]+(b[2]-a[2])*mix
   this.stage.prepare(g,dt,this)
   for(const o of g.obstacles){
@@ -254,6 +261,7 @@ export class TourSession{
     }
    }
   }
+  this.slalom.resolve(g,before)
   this.stage.resolve(g)
   if(!g.air&&!g.grind&&!this.boarded)this.airDeck=null
  }

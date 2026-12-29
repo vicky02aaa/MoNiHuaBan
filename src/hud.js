@@ -180,6 +180,15 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
     const f=act==='turn'?1-gap/59:act==='pop'?1-gap/part.len:lines.progress/line.parts.length
     bar(x,y+55,230*clamp(f,0,1),4,ready?gold:mint,3)
    }
+   const slalom=g.tour?.slalom,race=slalom?.race
+   if(race&&!race.done&&!cue&&race.marks[0].z-g.z<58&&g.display?.values.hints!=='hazard'){
+    const target=race.marks[race.next],d=target.x-g.x
+    const x=31,y=h*.485,dir=Math.abs(d)<.88?'保持方向':d<0?'← '+key('a')+' 向左':key('d')+' → 向右'
+    bar(x,y,211,51,'#162842df',6)
+    text('追光门   '+race.next+' / 3',x+15,y+14,16,gold,'left',true)
+    text(dir+'   '+Math.ceil(target.z-g.z)+' m',x+15,y+35,15,slalom.flash?gold:mint)
+    for(let i=0;i<3;i++)bar(x+i*72,y+51,67,4,i<race.next?gold:'#576779',3)
+   }
    const alertDistance=g.tour?tourNotice(g.v,9):Math.max(36,g.v*1.6+8)
    const hazard=g.nextObstacle?.(alertDistance)
    if(hazard){

@@ -1,4 +1,5 @@
 import {buildTourParticles} from './particles.js'
+import {buildTourSlalom} from './slalom-mesh.js'
 import {buildTourLife} from './life.js'
 import {tourIncidentRenderer} from './incident-mesh.js'
 import {tourLineGeometry} from './line-mesh.js'
@@ -20,6 +21,7 @@ export function buildTourWorld(T,scene){
  const incident=tourIncidentRenderer(T,root,world)
  const life=buildTourLife(T,root,world)
  const particles=buildTourParticles(T,root)
+ const slalom=buildTourSlalom(T,root,world)
  const cells=new Map(),tasks=[]
  let current,owner,lastQuality
  function release(mesh){if(mesh){root.remove(mesh);mesh.geometry.dispose()}}
@@ -46,7 +48,7 @@ export function buildTourWorld(T,scene){
  }
  function reset(){
   for(const c of cells.values()){release(c.main);release(c.detail)}
-  props.reset();incident.reset();life.reset();particles.reset()
+  props.reset();incident.reset();life.reset();particles.reset();slalom.reset()
   tasks.length=0;cells.clear();current=owner=null;root.visible=false
  }
  function tick(job){
@@ -61,6 +63,7 @@ export function buildTourWorld(T,scene){
   props.update(g)
   incident.update(g)
   life.update(g)
+  slalom.update(g)
   const quality=g.display?.active??'high'
   const far=quality==='high'?5:quality==='medium'?4:3
   const near=quality==='high'?2:1
