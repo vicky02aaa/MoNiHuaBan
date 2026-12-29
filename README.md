@@ -8,17 +8,41 @@
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL%202-222222?style=flat-square&logo=threedotjs)](https://threejs.org/)
 [![License](https://img.shields.io/github/license/vicky02aaa/MoNiHuaBan?style=flat-square)](LICENSE)
 
-**从樱花坡滑到灯火通明的海港。天黑以后，四只轮子会亮起来。**
+**从雪山磨杆起跳，穿过夜市和编组站，沿跨海大桥一路滑进海底。**
 
-3D 下坡滑板　·　自由滑行　·　极限逃亡　·　15 项专项练习
+疾光 v10.0　·　万里长坡　·　每圈 16 公里　·　25 个区域
 
 <a href="https://vicky02aaa.github.io/MoNiHuaBan/"><img src="media/showcase/play.svg" width="390" alt="点击在线试玩疾光"></a>
 
-[**浏览器直接开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[下载离线版](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.1/skate-v9.1.html)
+[**在线开玩**](https://vicky02aaa.github.io/MoNiHuaBan/)　｜　[看图选赛段](https://vicky02aaa.github.io/MoNiHuaBan/atlas.html)　｜　[看 95 秒实机集锦](https://vicky02aaa.github.io/MoNiHuaBan/watch.html)　｜　[下载离线 HTML](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v10.0/skate-v10.0.html)　｜　[离线压缩包](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v10.0/swiftlight-v10.0-offline.zip)
 
-<sub>推荐使用支持 WebGL 2 的桌面浏览器，搭配键盘和鼠标。离线版下载后直接打开 HTML 即可。</sub>
+<sub>推荐使用支持 WebGL 2 的桌面浏览器，搭配键盘和鼠标。单文件下载后直接打开。离线压缩包另含 25 区实景地图，解压后可用 atlas.html 选区。</sub>
 
 </div>
+
+## 世界巡游 · 万里长坡
+
+在首页选 **世界巡游 → 自由滑行**，按住 <kbd>W</kbd> 从霜冠之巅出发。想直接试试追逐，选 **极限逃亡**。原有三个难度都在这里。也可以先[看游戏实时演示](https://vicky02aaa.github.io/MoNiHuaBan/#tour-demo)。
+
+| [初雪飞线 · 00:00](https://vicky02aaa.github.io/MoNiHuaBan/watch.html#clip-01) | [灯市雨棚 · 00:47](https://vicky02aaa.github.io/MoNiHuaBan/watch.html#clip-09) |
+| :---: | :---: |
+| <a href="https://vicky02aaa.github.io/MoNiHuaBan/#tour/summit"><picture><source media="(prefers-reduced-motion: reduce)" srcset="media/v10.0/poster.jpg"><img src="media/v10.0/summit.webp" alt="初雪飞线的起跳、翻板和接杆"></picture></a> | [![星灯夜市的木廊屋顶](media/v10.0/market.jpg)](https://vicky02aaa.github.io/MoNiHuaBan/#tour/market) |
+| [货列脱钩 · 01:05](https://vicky02aaa.github.io/MoNiHuaBan/watch.html#clip-12) | [海底追光 · 01:23](https://vicky02aaa.github.io/MoNiHuaBan/watch.html#clip-15) |
+| <a href="https://vicky02aaa.github.io/MoNiHuaBan/#tour/rail"><picture><source media="(prefers-reduced-motion: reduce)" srcset="media/v10.0/rail.jpg"><img src="media/v10.0/rail.webp" alt="在西湾编组站跃上货列"></picture></a> | [![鲸落隧道里的追光门](media/v10.0/reef.jpg)](https://vicky02aaa.github.io/MoNiHuaBan/#tour/reef) |
+
+点时间看对应片段，点图片从该区起点练习。两段动图为游戏原速，每秒 12 帧。集锦保留游戏界面，以 120 Hz 物理步进、每秒 24 帧采样，配有滑板拟音和可选中文动作提示。
+
+- **薄荷色箭头**　用 <kbd>A</kbd> / <kbd>D</kbd> 选线。顺坡起飞，按住 <kbd>F</kbd> 接住滑杆或墙面，在出口箭头处按 <kbd>空格</kbd> 转到下一处设施。25 个区域各有两条连线。
+- **金色光门**　跟着虚线横穿路面，依次穿过三道光门，按住 <kbd>W</kbd> 加速。漏门可以继续滑。
+- **红色预警**　留意动作和距离。跳过矮栅，按 <kbd>C</kbd> 穿过冰棱门，或绕开滚石。对准车顶后看准起跳提示。沿途有 100 种障碍和可借力设施、50 场轮换事件。
+- **巡游地图**　[点坡线上的圆点](https://vicky02aaa.github.io/MoNiHuaBan/atlas.html#span)看每段实景和落差，选择练习或演示。游戏内打开「查看路线与事件」查看探索进度。正式滑行才计入生涯，直达练习不会改写进度。切换「经典街区」可重回樱花坡。
+
+滑行音效默认关闭，可在「画面与声音」里开启。这里也能调整画质、跟拍高度、动态视野、震动、动感模糊和路线提示。
+
+[25 区路线与玩法](docs/v10.0.md)　·　[实机集锦下载](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v10.0/swiftlight-v10.0.mp4)　·　[本版发布](https://github.com/vicky02aaa/MoNiHuaBan/releases/tag/v10.0)
+
+<details>
+<summary><strong>经典街区 · 展开看特技动图、星灯高街和原版入口</strong></summary>
 
 ## 实机演示 · 滑板特技
 
@@ -68,7 +92,7 @@
 | :---: | :---: |
 | ![星灯高街](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.1/lantern.png) | ![海港斜坡](https://vicky02aaa.github.io/MoNiHuaBan/media/v9.1/harbor.png) |
 
-从首页点 **地图直达**，可以任选八个练习起点。想从头滑，第一轮约 166 米时按 <kbd>D</kbd> 向右进入星灯高街，保持直行则留在山樱连弯。灯廊高度和双杆所在的一侧会随地图种子变化，约 314 米处回到主路。
+从首页点 **经典地图直达**，可以任选八个练习起点。想从头滑，第一轮约 166 米时按 <kbd>D</kbd> 向右进入星灯高街，保持直行则留在山樱连弯。灯廊高度和双杆所在的一侧会随地图种子变化，约 314 米处回到主路。
 
 | 想去哪里 | 沿途位置 | 直接练习 |
 | --- | --- | --- |
@@ -82,7 +106,7 @@
 
 ## 第一趟，先滑到 100 米
 
-选「自由滑行」，按住 <kbd>W</kbd> 出发。看见右侧的橙色岔路，轻按 <kbd>D</kbd> 拐进潮见横丁。想留在主路上，就顺着坡往下滑。
+切换到「经典街区」，选「自由滑行」，按住 <kbd>W</kbd> 出发。看见右侧的橙色岔路，轻按 <kbd>D</kbd> 拐进潮见横丁。想留在主路上，就顺着坡往下滑。
 
 按住 <kbd>Shift</kbd> 蹬地加速，入弯前按 <kbd>S</kbd> 减速。
 
@@ -93,6 +117,8 @@
 - **追上列车**　从[双线列车](https://vicky02aaa.github.io/MoNiHuaBan/train.html)出发，找准起跳点，试试从一列车换到另一列。
 - **钻过检修区**　进入[海底捷径](https://vicky02aaa.github.io/MoNiHuaBan/extreme.html)，跳过第一道障碍，按住 <kbd>C</kbd> 从横梁下穿过，再起跳。
 - **换条路回城**　从[天台捷径](https://vicky02aaa.github.io/MoNiHuaBan/roof.html)穿过连桥，顺着雨棚回到街道。
+
+</details>
 
 ## 想试试被追上的感觉？
 
@@ -150,16 +176,17 @@
 <details>
 <summary><strong>本地构建与测试</strong></summary>
 
-使用 Node.js 22，在项目根目录运行以下命令。
+使用 Node.js 22 或 24，在项目根目录构建游戏并运行回归测试。
 
 ```bash
 node build.mjs
-node --experimental-test-isolation=none --test tests/*.mjs
+npm test
+LONG=1 node --expose-gc --experimental-test-isolation=none --test tests/*.mjs
 ```
 
 构建结果位于 `dist/疾光.html`。
 
-[源码包](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v9.1/source-v9.1.zip)　·　[264 项回归与浏览器验收](https://github.com/vicky02aaa/MoNiHuaBan/actions/runs/52326678809)　·　[MIT 许可证](LICENSE)　·　[Three.js 许可](Resources/LICENSE)
+[v10.0 源码包](https://github.com/vicky02aaa/MoNiHuaBan/releases/download/v10.0/source-v10.0.zip)　·　[验收记录与复测方式](验收说明.md)　·　[MIT 许可证](LICENSE)　·　[Three.js 许可](Resources/LICENSE)
 
 </details>
 

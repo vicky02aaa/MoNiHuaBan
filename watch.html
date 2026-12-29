@@ -1,3 +1,284 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>实机演示 · 疾光 v9.1</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#0b162d;color:#fff9ed;font:16px/1.6 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:4vh 5vw}header,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}a{color:#71ffdc;text-decoration:none;font-weight:bold}h1{font-size:clamp(20px,4vw,32px)}video{display:block;border-radius:14px;width:100%;max-height:72vh;background:#000;margin:1em 0}footer{color:#bbcadf;font-size:14px}a:hover{text-decoration:underline}</style>
-<main><header><h1>疾光　/　实机演示</h1><a href="./">开始滑行 ↗</a></header><video controls playsinline preload="metadata" poster="media/v9.1/lantern.png" src="media/v9.1/v9.1-actual-play.webm">请使用支持 WebM 的浏览器。</video><footer>v9.1　·　星灯高街与海港实机回放<a href="harbor.html">进入海港练习 →</a><a href="media/v9.1/v9.1-actual-play.webm" download>下载视频</a></footer></main></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1323">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1b30'/%3E%3Cpath d='M3 24l6-16h5L8 24zm8 0 6-16h5l-6 16zm8 0 6-16h5l-6 16z' fill='%2381fadd'/%3E%3C/svg%3E">
+<meta name="description" content="《疾光》世界巡游 95 秒游戏实录。从雪山到海底，选择片段观看滑板特技，也可以直接进入对应区域练习。">
+<title>万里长坡 · 疾光 v10.0 实机集锦</title>
+<style>
+:root{color-scheme:dark;--mint:#81fadd;--red:#ff646b;--muted:#a5b8d1;--line:#26354e;--bg:#0a1221}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 30% 0,#142c42 0,transparent 55%),var(--bg);color:#f5f8ff;font:500 15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+a,button{color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+button{background:none;border:0}
+a:hover,button:hover{color:var(--mint)}
+a:focus-visible,button:focus-visible,video:focus-visible{outline:3px solid #ffda80;outline-offset:3px}
+[hidden]{display:none!important}
+h1,h2,p,ol{margin:0}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9;flex-shrink:0}
+main{width:min(1500px,93%);margin:auto;padding:25px 0 36px}
+header,.hero,.actions,.brand,.links,.now,.number,.note,.rail-title,footer,a.link{display:flex;align-items:center}
+header,.hero,.now,.rail-title,footer{justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+.brand{gap:14px;transform:skewX(-10deg)}
+.brand strong{font-size:29px;font-weight:1000;letter-spacing:-2px;text-shadow:2px 3px 0 #ef5c75}
+.brand small{font:1000 14px Arial,sans-serif;letter-spacing:1.3px}
+.streak{height:18px;width:23px;display:inline-block;background:repeating-linear-gradient(90deg,var(--mint) 0 6px,transparent 6px 8px);transform:skewX(-14deg)}
+.links,.actions{gap:26px;flex-wrap:wrap}
+a.link{font-size:14px;font-weight:700;gap:8px;justify-content:center}
+a.primary{color:#082134;background:var(--mint);border-radius:7px;padding:10px 18px}
+a.primary:hover{background:#bfffee}
+.hero{margin:30px 0 22px;gap:14px}
+h1{font-size:clamp(28px,3.1vw,46px);font-style:italic;font-weight:950;line-height:1.2;letter-spacing:-.04em}
+h1 small{font-size:.46em;color:var(--mint);margin-left:16px;font-weight:800;letter-spacing:.02em}
+.note{gap:16px;color:var(--muted);font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+.note span+span{border-left:1px solid #436079;padding-left:16px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(266px,23.5vw,330px);gap:clamp(18px,2vw,32px)}
+.player{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px #0004;background:#07101b;aspect-ratio:16/9}
+video{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}
+.player:focus-within{outline:2px solid var(--mint);outline-offset:3px}
+.play{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:0 0 4%;background:linear-gradient(transparent 65%,#08132aec)}
+.play span{border-radius:8px;background:var(--mint);color:var(--bg);display:flex;align-items:center;gap:10px;padding:12px 22px;font-weight:800;box-shadow:0 4px 24px #08172e66}
+.play svg{fill:currentColor;stroke:none;width:18px;height:auto}
+.play small{font:700 13px Arial,sans-serif;border-left:1px solid #0b2d4470;padding-left:10px;color:#1b434a}
+.play:hover span{background:#c2ffed;transform:translateY(-1px)}
+.now{gap:20px;padding:23px 2px 0;align-items:flex-start}
+.number{gap:19px;min-width:0;align-items:flex-start}
+.n{font:950 italic 35px/1 Arial,sans-serif;letter-spacing:-1px;color:var(--mint);min-width:46px}
+h2{font-size:clamp(18px,1.5vw,23px);font-weight:850;line-height:1.4}
+.now p{font-size:14px;margin-top:5px;color:var(--muted);text-wrap:pretty}
+a.practice{font-size:14px;border:1px solid #386760;color:var(--mint);background:#13343d;border-radius:7px;padding:10px 15px;flex-shrink:0}
+a.practice:hover{background:#1f4b52}
+aside{background:#101e32c9;border:1px solid #2a3a52;display:flex;flex-direction:column;min-height:0;border-radius:14px;overflow:hidden}
+.rail-title{padding:17px 17px 15px;border-bottom:1px solid var(--line)}
+.rail-title h2{font-size:17px}
+.rail-title span{font:bold 13px Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:1px;color:var(--muted)}
+ol{list-style:none;padding:7px;overflow-y:auto;height:0;flex:1;scrollbar-color:#36546c transparent;scrollbar-width:thin;overscroll-behavior:contain}
+li+li{margin-top:2px}
+li button{border-radius:7px;display:grid;grid-template-columns:minmax(66px,33%) minmax(0,1fr) auto;gap:11px;align-items:center;text-align:left;width:100%;padding:10px 9px;position:relative}
+li button:hover{background:#1c2d44}
+li button[aria-current=true]{background:#214150;color:var(--mint)}
+li button[aria-current=true]::before{content:"";position:absolute;left:0;top:15%;height:70%;width:3px;background:var(--mint);border-radius:2px}
+li img{border-radius:4px;object-fit:cover;width:100%;height:auto;aspect-ratio:16/9;background:#143446}
+li b{display:block;font-size:14px;line-height:1.5}
+li small,li time{font-size:12px;color:var(--muted)}
+li time{font:600 12px Arial,sans-serif;font-variant-numeric:tabular-nums}
+li button[aria-current=true] time{color:var(--mint)}
+footer{border-top:1px solid var(--line);padding-top:19px;gap:12px;margin-top:32px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+footer a{color:#d7e7fa}
+.actions{gap:23px}
+.actions a.link{font-size:13px}
+#notice,#buffering{margin-top:1em;color:#ffda80}
+#notice a{text-decoration:underline}
+@media(min-width:841px){aside{contain:size}ol{min-height:0}}
+@media(max-width:1050px){
+ .now{flex-wrap:wrap;gap:14px}.number{gap:12px}.n{font-size:29px;min-width:35px}
+ .links{gap:17px}main{width:94%}a.practice{margin-left:47px}
+}
+@media(max-width:840px){
+ main{padding:16px 0 32px;width:92%}.layout{grid-template-columns:1fr;gap:24px}
+ .rail-title{padding:13px 16px}ol{height:auto;flex:auto;max-height:420px}
+ li button{grid-template-columns:94px minmax(0,1fr) auto;gap:15px}
+ .hero{margin:23px 0 18px}.now{padding-top:19px}
+ .note{gap:10px}.note span+span{padding-left:10px}header{padding-bottom:15px}
+ .now p{font-size:13px}.links a.link,.practice{font-size:13px}a.primary{padding:9px 12px}
+}
+@media(max-width:620px){
+ .hero{align-items:baseline;flex-wrap:wrap;row-gap:9px}.note{font-size:12px}.note span:not(:first-child){display:none}
+ .play span{padding:9px 13px;font-size:13px;gap:7px}.play small{font-size:12px;padding-left:7px}.play svg{width:16px}.brand{gap:9px}.brand small{display:none}.brand strong{font-size:25px}.streak{height:14px}
+ .links{gap:13px}a.link{gap:4px}.links svg{width:15px}.player{border-radius:9px}
+ h1 small{margin-left:10px;font-size:.5em}.actions{gap:14px}footer{margin-top:20px}.n{font-size:26px}
+}
+@media(max-width:370px){.links svg,.note{display:none}.links{gap:11px}.links a.link{font-size:12px}h2{font-size:16px}}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <a class="brand" href="./" aria-label="疾光游戏首页"><i class="streak"></i><strong>疾光</strong><small>SWIFTLIGHT</small></a>
+  <nav class="links" aria-label="游戏入口">
+   <a class="link" href="./#tour-demo">实时演示<svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+   <a class="link primary" href="./">进入游戏<svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+  </nav>
+ </header>
+ <div class="hero">
+  <h1>万里长坡<small>实机集锦</small></h1>
+  <div class="note"><span>v10.0</span><span>720p</span><span>01:35</span></div>
+ </div>
+ <div class="layout">
+  <section aria-label="视频与当前区域">
+   <div class="player">
+    <video aria-label="疾光世界巡游游戏实录" controls playsinline preload="metadata" poster="media/v10.0/poster.jpg" src="media/v10.0/swiftlight-v10.0.mp4">
+     <track kind="captions" src="media/v10.0/guide.vtt" srclang="zh" label="中文动作提示">
+     <a href="media/v10.0/swiftlight-v10.0.mp4">下载 MP4</a>
+    </video>
+    <button class="play" aria-label="播放实机集锦" hidden><span><svg viewBox="0 0 24 24"><path d="M5 3v18l16-9z"/></svg>播放集锦<small>01:35</small></span></button>
+   </div>
+   <p id="buffering" role="status" hidden>当前服务器需要先载入完整视频，载入后会跳到所选片段。</p>
+   <p id="notice" hidden>当前浏览器未能播放视频。可以<a href="media/v10.0/swiftlight-v10.0.mp4" download>下载 MP4</a>，或打开<a href="./#tour-demo">游戏内演示</a>。</p>
+   <div class="now">
+    <div class="number"><b class="n">01</b><div><h2 id="current">霜冠之巅 · 初雪飞线</h2>
+     <p id="tip">沿薄荷色箭头上坡，按住 F 接上长杆，在金色箭头处按空格转上木廊。</p>
+    </div></div>
+    <a class="link practice" href="./#tour/summit">练习本区<svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+   </div>
+  </section>
+  <aside aria-label="视频片段">
+   <div class="rail-title"><h2>选择片段</h2><span id="count">01 / 16</span></div>
+   <ol aria-label="按时间排序"></ol>
+  </aside>
+ </div>
+ <footer>
+  <p>游戏内自动按键演示，按每秒 24 帧采集。练习从区域起点开始，提示采用默认键位。</p>
+  <div class="actions">
+   <a class="link" href="atlas.html">巡游地图</a>
+   <a class="link" href="media/v9.1/v9.1-actual-play.webm">v9.1 回放</a>
+   <a class="link" href="media/v10.0/swiftlight-v10.0.mp4" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 MP4</a>
+  </div>
+ </footer>
+</main>
+<script type="application/json" id="cuts">
+[
+ ["summit",22,8,"霜冠之巅","初雪飞线","沿薄荷色箭头上坡，按住 F 接上长杆，在金色箭头处按空格转上木廊。"],
+ ["summit",194,5,"霜冠之巅","追光连穿","从边线切向中央，再滑向对侧。依次穿过三道光门，就能获得短暂加速。"],
+ ["summit",461,7,"霜冠之巅","雪线崩落","从墙上跳回路面，绕过滚石。眼前的薄冰墙可以直接冲破。"],
+ ["ridge",92,5,"风眼云脊","乘风而上","沿弧形滑杆滑到末端，跳向玻璃桥，再按住 F 接上外墙。"],
+ ["falls",461,6,"虹瀑峡谷","山洪漫桥","蹬墙落地后留意翘起的桥板。跳过断口，让涌泉把滑板托起来。"],
+ ["mesa",41,5,"赤岩风廊","碗池起飞","顺着曲壁滑到碗池出口，腾空后收住转向，落向前方石阶滑台。"],
+ ["blossom",408,5,"樱坂春日","风铃梯廊","在长杆末端按空格，空中换到外墙，沿着花街滑出弯道。"],
+ ["towers",290,6,"天际飞廊","双塔飞渡","从起跳坡落到升降台。看准台边的箭头，再跳上两座塔之间的玻璃桥。"],
+ ["market",142,6,"星灯夜市","灯市雨棚","落上木廊屋顶，从末端跳回街面。对准灯笼下的第一道金色光门。"],
+ ["rain",490,6,"骤雨新城","积水倒灌","在积水边缘提早松开转向，给湿路上的滑板留出回正距离。"],
+ ["flyover",474,6,"环线立交","匝道折起","顺着运车板冲上匝道，跟住变道厢车，看到起跳提示再借力上车。"],
+ ["rail",478,7,"西湾编组站","货列脱钩","先借货运平车起跳，越过轨枕，再迎着机车跳上车顶。"],
+ ["metro",478,6,"深城快线","双车交错","先从侧线让过地铁车头，再看提示跳上迎面的机车。也可以沿侧线继续滑。"],
+ ["span",399,5,"长鲸跨海桥","跨海飞车","从玻璃桥转上弯杆，末端按空格起跳，按住 F 沿桥侧贴墙滑行。"],
+ ["reef",167,6,"鲸落隧道","海底追光","从长杆起跳，用 E 做转板翻。落地后沿虚线切向隧道里的追光门。"],
+ ["fair",423,6,"星轮乐园","游园终曲","利用雨棚的弹力起跳，稳稳接上弧形杆。出弯后留意摩天轮灯阵。"]
+]
+</script>
+<script>
+'use strict'
+const video=document.querySelector('video'),list=document.querySelector('ol'),play=document.querySelector('.play')
+const two=n=>String(n).padStart(2,'0')
+const clock=t=>two(Math.floor(t/60))+':'+two(t%60)
+let duration=0,current=-1
+const clips=JSON.parse(document.getElementById('cuts').textContent).map(([id,offset,seconds,area,title,tip],i)=>{
+ const start=duration
+ duration+=seconds
+ const li=document.createElement('li'),b=document.createElement('button')
+ const img=new Image(),span=document.createElement('span'),name=document.createElement('b')
+ const map=document.createElement('small'),time=document.createElement('time')
+ img.src='media/v10.0/thumbs/'+two(i+1)+'.jpg'
+ img.alt=''
+ name.textContent=title;map.textContent=area;time.textContent=clock(start)
+ time.dateTime='PT'+start+'S'
+ span.append(name,map);b.append(img,span,time);li.append(b);list.append(li)
+ b.addEventListener('click',event=>{
+  try{history.replaceState(null,'','#clip-'+two(i+1))}catch{}
+  jump(i,true)
+  if(event.detail>0)video.focus({preventScroll:true})
+ })
+ return {b,id,area,title,tip,start}
+})
+function select(i,follow){
+ if(current===i)return
+ if(current>=0)clips[current].b.removeAttribute('aria-current')
+ current=i
+ const {b,id,area,title,tip}=clips[i]
+ b.setAttribute('aria-current','true')
+ document.querySelector('.n').textContent=two(i+1)
+ document.getElementById('count').textContent=two(i+1)+' / '+clips.length
+ document.getElementById('current').textContent=area+' · '+title
+ document.getElementById('tip').textContent=tip
+ const link=document.querySelector('.practice')
+ link.href='./#tour/'+id
+ link.setAttribute('aria-label','从'+area+'起点练习')
+ if(follow){
+  const box=list.getBoundingClientRect(),row=b.getBoundingClientRect()
+  if(row.bottom>box.bottom-4||row.top<box.top+4)list.scrollTop+=row.top-box.top-(box.height-row.height)/2
+ }
+}
+function playNow(){
+ if(video.error)return report()
+ video.play().catch(e=>{
+  if(e.name==='NotAllowedError'||e.name==='AbortError'){play.hidden=!video.paused;return}
+  report()
+ })
+}
+let request=0,loading=null
+const statusLine=document.getElementById('buffering')
+async function loadWhole(){
+ // A basic static server can ignore byte ranges. On a nonzero seek only,
+ // let the browser use a local Blob so all chapters can be addressed.
+ video.pause();statusLine.hidden=false
+ const response=await fetch(video.src)
+ if(!response.ok)throw Error('HTTP '+response.status)
+ const file=URL.createObjectURL(await response.blob())
+ await new Promise((resolve,reject)=>{
+  video.addEventListener('loadedmetadata',resolve,{once:true})
+  video.addEventListener('error',reject,{once:true})
+  video.src=file
+ })
+}
+async function jump(i,autoplay){
+ const token=++request,target=clips[i].start
+ select(i,true)
+ if(autoplay&&video.getBoundingClientRect().top<0)video.scrollIntoView({block:'center'})
+ if(target&&video.readyState===0&&!loading){
+  await new Promise(r=>video.addEventListener('loadedmetadata',r,{once:true}))
+  if(request!==token)return
+ }
+ const ranges=video.seekable
+ if(loading||target>0&&ranges.length&&ranges.end(ranges.length-1)<target&&
+   location.protocol.startsWith('http')&&!video.src.startsWith('blob:')){
+  try{
+   await (loading??=loadWhole())
+  }catch{
+   if(token===request)report()
+   return
+  }finally{
+   if(token===request){loading=null;statusLine.hidden=true}
+  }
+  if(request!==token)return
+ }
+ video.currentTime=target
+ if(!autoplay&&video.paused&&target>0){play.hidden=true;video.controls=true}
+ if(autoplay)playNow()
+}
+function readLink(){
+ const number=location.hash.match(/^#clip-(\d+)$/)?.[1]
+ jump(number>0&&number<=clips.length?Number(number)-1:0,false)
+}
+function report(){document.getElementById('notice').hidden=false;play.hidden=true}
+video.addEventListener('error',report)
+video.addEventListener('playing',()=>{play.hidden=true})
+video.addEventListener('play',()=>{play.hidden=true;video.controls=true})
+video.addEventListener('ended',()=>{play.hidden=false;play.setAttribute('aria-label','重播实机集锦')})
+video.addEventListener('timeupdate',()=>{
+ if(loading||video.seeking)return
+ let i=0
+ while(i+1<clips.length&&video.currentTime>=clips[i+1].start)i++
+ select(i,!list.matches(':hover')&&!list.contains(document.activeElement))
+})
+play.addEventListener('click',()=>{
+ if(video.ended)jump(0,true)
+ else playNow()
+ video.focus({preventScroll:true})
+})
+window.addEventListener('hashchange',readLink)
+select(0,false)
+if(video.error)report()
+else{
+ video.controls=false
+ play.hidden=false
+ if(location.hash){
+  if(video.readyState>=1)readLink()
+  else video.addEventListener('loadedmetadata',readLink,{once:true})
+ }
+}
+</script>
+</body>
+</html>
