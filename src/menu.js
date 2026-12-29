@@ -1,3 +1,5 @@
+import {tourLineBook} from './tour/lines.js'
+import {tourIncidents} from './tour/incidents.js'
 import {tourRegions} from './tour/route.js'
 import {controlActions,keyName} from './controls.js'
 import {Ride,difficultyProfiles} from './ride.js'
@@ -32,7 +34,7 @@ export function newPractice(id){
 }
 export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,canResume,career,display,onDisplay}){
  if(!root?.querySelector)return null
- let world='tour',panel=null,returnPanel='home',waiting=null,message=''
+ let atlasLegend=false,world='tour',panel=null,returnPanel='home',waiting=null,message=''
  const content=root.querySelector('.menu-content')
  const button=(id,title,extra='')=>'<button type="button" data-menu="'+id+'" '+extra+'>'+title+'</button>'
  const icons={
@@ -60,13 +62,26 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
    '</div><div class="race-map">'+button('atlas',icon('map')+'巡游地图')+button('maps','经典地图直达')+'</div></div>'
  }
  function atlas(){
+  const flags=career?.profile.atlas??[]
+  const count=mask=>flags.filter(x=>x&mask).length
+  const progress=[['已到达',count(1),25],['特技线',count(2)+count(4),50],['追光门',count(8),25],['突发事件',count(16)+count(32),50]]
+  const tools='<div class="tour-progress">'+progress.map(([k,v,n])=>'<span>'+k+' <b>'+v+'</b> / '+n+'</span>').join('')+
+   button('atlas-info',atlasLegend?'收起详情':'查看路线与事件','aria-pressed="'+atlasLegend+'"')+'</div>'
+  const key=k=>bindings.label(k)
+  const legend=atlasLegend?'<section class="tour-guide"><p><b>薄荷色箭头</b>　沿箭头上坡腾空，'+(bindings.assist==='off'?'下落时按':'按住')+' '+key('g')+' 接滑，临近末端按 '+key(' ')+' 换杆或登顶。</p>'+
+   '<p><b>金色追光门</b>　跟随虚线换向，连续穿过三道门，按住 '+key('w')+' 短时加速。漏门可继续滑行。</p>'+
+   '<p><b>红色预警</b>　提前观察障碍，跳跃、压低身体或侧向绕行。下一圈将遇到该区的另一场事件。</p></section>':''
   let cards=''
   for(const a of tourRegions){
    const num=String(a.index+1).padStart(2,'0')
    if(a.index%5===0)cards+='<h2>'+a.chapter+'</h2>'
-   cards+=button('route:tour/'+a.id,'<small>'+num+'　'+(a.start/1000).toFixed(2)+' km</small><strong>'+a.name+'</strong><span>'+a.landmark+'</span>','style="--edge:#'+a.edge.toString(16).padStart(6,'0')+'"')
+   const mask=flags[a.index]||0
+   const row=(title,bit)=>'<span class="atlas-row'+(mask&bit?' lit':'')+'">'+(mask&bit?'✓':'○')+' '+title+'</span>'
+   const more=atlasLegend?'<span class="atlas-items">'+tourLineBook[a.id].map(([name],i)=>row(name,2<<i)).join('')+
+    row('追光连穿',8)+tourIncidents[a.id].map((event,i)=>row(event.name,16<<i)).join('')+'</span>':''
+   cards+=button('route:tour/'+a.id,'<small>'+num+'　'+(a.start/1000).toFixed(2)+' km'+(mask&1?'　✓':'')+'</small><strong>'+a.name+'</strong><span>'+a.landmark+'</span>'+more,'style="--edge:#'+a.edge.toString(16).padStart(6,'0')+'"')
   }
-  return '<header class="menu-heading"><h1>巡游地图<span>16 km</span></h1><p>从任意区域开始练习，后续区域无缝相连。直达练习不计入生涯。</p></header><div class="tour-atlas">'+cards+'</div><div class="menu-footer">'+button('maps','经典地图直达')+button('home','返回玩法选择')+'</div>'
+  return '<header class="menu-heading"><h1>巡游地图<span>16 km</span></h1><p>点击区域可直达练习。只有从起点开始的正式滑行会记录探索进度。</p></header>'+tools+legend+'<div class="tour-atlas">'+cards+'</div><div class="menu-footer">'+button('maps','经典地图直达')+button('home','返回玩法选择')+'</div>'
  }
  function graphics(){
   const rows=Object.entries(display.choices).map(([key,[title,...choices]])=>{
@@ -122,6 +137,7 @@ export function createGameMenu(root,{bindings,onOpen,onResume,onStart,onRestart,
    content.querySelector?.('[data-menu="'+id+'"]')?.focus({preventScroll:true})
    return
   }
+  if(id==='atlas-info'){atlasLegend=!atlasLegend;render();content.querySelector('[data-menu="atlas-info"]').focus({preventScroll:true});return}
   if(id.startsWith('world:')){world=id.slice(6);render();return}
   if(id.startsWith('skin:')&&career){career.select(id.slice(5));render();return}
   if(id==='escape'){show('difficulty');return}

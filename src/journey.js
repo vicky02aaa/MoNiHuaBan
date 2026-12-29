@@ -1,3 +1,4 @@
+import {tourRegions} from './tour/route.js'
 // Local-only career. Never writes legacy key bindings or score records.
 export const journeyKey='shiomi.journey.v1'
 export const journeyStyles=Object.freeze([
@@ -13,6 +14,12 @@ export const journeyLevel=xp=>1+Math.floor(bounded(xp)/100)
 function cleanCareer(raw){
  const p={version:1,xp:bounded(raw?.xp),completed:Math.floor(bounded(raw?.completed,1e6)),stats:Object.fromEntries(metrics.map(k=>[k,bounded(raw?.stats?.[k])])),bestLine:Math.floor(bounded(raw?.bestLine,99)),tasks:{},style:'classic'}
  for(const mode of ['free','escape']){const index=Math.floor(bounded(raw?.tasks?.[mode]?.index,1e6)),spec=contracts[mode][index%contracts[mode].length];p.tasks[mode]={index,progress:bounded(raw?.tasks?.[mode]?.progress,spec[2])}}
+ // One byte per district keeps exploration bounded even after many laps.
+ // Bits: visit, two lines, slalom, two incidents. Earlier v1 saves start empty.
+ p.atlas=tourRegions.map(({index})=>{
+  const flags=raw?.atlas?.[index]
+  return Number.isInteger(flags)&&flags>=0&&flags<64?flags:0
+ })
  if(journeyStyles.some(s=>s.id===raw?.style&&s.level<=journeyLevel(p.xp)))p.style=raw.style
  return p
 }
@@ -27,6 +34,17 @@ export function createJourney(storage){
   const now=snapshot(g),old=previous;previous=now;if(!old||!eligible||!g.started||g.paused||g.menuOpen)return false
   if(now.distance<old.distance||now.time<old.time)return false
   const delta=Object.fromEntries(metrics.map(k=>[k,k==='branch'?g.coast||g.tour?.onLine?Math.max(0,now.distance-old.distance):0:Math.max(0,now[k]-old[k])]))
+  if(g.tour){
+   const {lines,stage,slalom}=g.tour
+   const stamp=(index,mask)=>{
+    const old=profile.atlas[index]
+    if((old&mask)!==mask){profile.atlas[index]=old|mask;dirty=true}
+   }
+   if(g.z-g.tour.origin>1)stamp(g.route.regionAt(g.z).index,1)
+   if(lines.finished>=0)stamp(Math.floor(lines.finished/2)%tourRegions.length,2<<(lines.finished%2))
+   if(slalom.last>=0)stamp(Math.floor(slalom.last/4)%tourRegions.length,8)
+   if(stage.active?.settled&&stage.outcome?.won)stamp(Math.floor(stage.active.id/4)%tourRegions.length,16<<stage.active.spec.index)
+  }
   const before=profile.stats.distance;for(const k of metrics)profile.stats[k]=bounded(profile.stats[k]+delta[k]);profile.bestLine=Math.max(profile.bestLine,now.chain)
   profile.xp=bounded(profile.xp+5*(Math.floor(profile.stats.distance/100)-Math.floor(before/100)))
   const mode=modeFor(g),m=mission(mode),task=profile.tasks[mode]

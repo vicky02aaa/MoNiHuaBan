@@ -83,3 +83,12 @@
  #game-menu .view-choice button{padding:7px 12px}
  .view-choice{padding:6px 0}
 }
+
+.tour-progress{display:flex;gap:10px 22px;align-items:center;flex-wrap:wrap;margin-bottom:15px;color:#b2cddd;font-size:14px;font-weight:650}
+.tour-progress b,.tour-atlas span.lit,.tour-guide b{color:#9cf7de}
+#game-menu .tour-progress button{margin-left:auto;padding:8px 13px;font-size:14px}
+.tour-guide{border-left:2px solid #8df5ce;padding:5px 16px;margin-bottom:10px;background:#16344a;color:#cbe5f4}
+.tour-guide p{margin:6px 0;font-size:14px;line-height:1.6}
+.tour-atlas .atlas-items{border-top:1px solid #95c2df42;margin-top:12px;padding-top:5px}
+.tour-atlas .atlas-row{padding-top:5px;line-height:1.44}
+@media(max-width:720px){#game-menu .tour-progress button{margin-left:0}.tour-progress{gap:10px 15px}}
