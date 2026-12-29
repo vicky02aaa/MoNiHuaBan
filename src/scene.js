@@ -901,7 +901,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const rush=spring('rush',g.skill.active==='dash'?1:g.roadBoost.left>0?.75:g.items.buff.wind>0?.44:0,14)
   const bend=spring('crouch',clamp(.08-.12*extend+.126*forward+.185*drive+.115*speed+.245*tuck+.265*preload+.092*rail+.147*hang+.105*Math.abs(dir)+suspension*1.32+recovery*.115+slide*.34+arc*(grab?.49:flip?.41:.28)+g.brake*.1+.25*duck+.055*rush,0,.73+.035*duck),55)
   const push=u?0:g.kick?Math.sin(g.kick*6.283)*clamp((19-g.v)/6,0,1):0
-  const tilt=spring('wallLean',gr?.type==='wall'?1:0,26)
+  const tilt=spring('wallLean',gr?.type==='wall'?(touring?-gr.side:1):0,26)
   const metric=Math.max(.5,1-roadBend*(center(g.z)+g.x))
   const turn=Math.atan2(center(g.z+2)-center(g.z-2),4*metric)
   const drift=g.driftSide??g.side
@@ -925,10 +925,10 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
   const park=g.coast&&(g.z%1280>=517&&g.z%1280<599||g.z%1280>=960&&g.z%1280<1120)
   const port=g.coast&&g.z%1280>=1120&&g.z%1280<1254
   const contact=(park||port&&g.x<0)&&!g.air
-  const bankTarget=contact?Math.atan((g.route.park(g.z,g.x+.1)-g.route.park(g.z,g.x-.1))*5):0
+  const bankTarget=touring&&!g.air?Math.atan(g.tour.lines.bank):contact?Math.atan((g.route.park(g.z,g.x+.1)-g.route.park(g.z,g.x-.1))*5):0
   const bankSlope=spring('wallRoll',bankTarget,contact?64:24)
   const support=s=>gr?.port?g.route.lineHeight(s):g.route.port(s,g.x)?.h??g.y
-  const rampPitch=port&&!g.air&&g.x>1&&g.y>.02?clamp(support(g.z+1)-support(g.z-1),-.38,.8):contact?2*(g.route.park(g.z,g.x)-g.route.park(g.z-1,g.x)):g.roof&&!g.air&&(span?.id==='ramp'||span?.id==='walk')?g.route.roof(g.z+1,g.x)-g.route.roof(g.z-1,g.x):0
+  const rampPitch=touring&&!g.air?g.tour.pitch*2:port&&!g.air&&g.x>1&&g.y>.02?clamp(support(g.z+1)-support(g.z-1),-.38,.8):contact?2*(g.route.park(g.z,g.x)-g.route.park(g.z-1,g.x)):g.roof&&!g.air&&(span?.id==='ramp'||span?.id==='walk')?g.route.roof(g.z+1,g.x)-g.route.roof(g.z-1,g.x):0
   const slope=Math.atan((road(g.z+1)-road(g.z-1)+rampPitch)*.5)
   // Keep the deck clear when its ends straddle a convex lip.
   if(contact){
@@ -1022,7 +1022,7 @@ export function view(T,canvas,actorData=globalThis.soraGLB){
    if(wallAir*r<0)hand.lerp(shoulder.clone().add(Vec(.49*r,.41,-.135)),Math.abs(wallAir))
    const inside=r*drift>0
    hand.lerp(inside?Vec(r*.55,.074,-.14):shoulder.clone().add(Vec(r*.48,.38,.19)),slide*Math.abs(drift))
-   if(tilt&&r<0)hand.lerp(shoulder.clone().add(Vec(-.35,-.46,.19)),tilt)
+   if(tilt&&r*tilt<0)hand.lerp(shoulder.clone().add(Vec(r*.35,-.46,.19)),Math.abs(tilt))
    // Open the leading arm to arrest rotation, then draw both arms back.
    const catchWeight=(g.air?Math.max(flight,extend)*ease(-g.vy/3.5):load*2.6)*(1-grip)*(1-rail)
    hand.lerp(shoulder.clone().add(Vec(.51*r,back?.315:-.065,.29*r)),clamp(catchWeight,0,1))

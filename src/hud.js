@@ -146,6 +146,23 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
    text('特技  '+fmt(g.hit)+'     最长连招  '+fmt(g.bestChain)+'     里程  '+distance,mid,h*.5+32,17,light,'center')
    bar(mid-123,h*.5+78,246,42,red,8);text(key('backspace')+'   重新挑战',mid,h*.5+99,18,light,'center')
   }else{
+   const lines=g.tour?.lines,cue=lines?.cue(g)
+   if(cue){
+    const {line,part,act,gap,active}=cue
+    const x=line.side<0?31:w-267,y=h*.485
+    const ready=act==='pop'&&gap<2.8
+    const dir=line.side<0?'← '+key('a'):key('d')+' →'
+    const hold=g.snapAssist==='off'?'落下时按':'按住'
+    const name=act==='turn'?dir+'   '+line.name:line.name+'    '+Math.max(0,lines.progress)+' / '+line.parts.length
+    const detail=act==='turn'?'特技入口 · '+Math.ceil(gap)+' m':
+     act==='catch'?hold+' '+key('g')+'   '+part.name:
+     act==='land'?'落向 '+part.name:act==='pop'?(ready?key(' ')+' 现在起跳':key(' ')+' 起跳 · '+Math.ceil(gap)+' m'):'顺坡起跳'
+    bar(x,y,230,55,'#162842df',6)
+    text(name,x+17,y+15,16,lines.flash?gold:mint,'left',true)
+    text(detail,x+17,y+37,15,ready?gold:light)
+    const f=act==='turn'?1-gap/59:act==='pop'?1-gap/part.len:lines.progress/line.parts.length
+    bar(x,y+55,230*clamp(f,0,1),4,ready?gold:mint,3)
+   }
    const alertDistance=g.tour?tourNotice(g.v,9):Math.max(36,g.v*1.6+8)
    const hazard=g.nextObstacle?.(alertDistance)
    if(hazard){
@@ -157,8 +174,8 @@ export function overlay(canvas,label=k=>({' ':'空格',j:'左键',k:'右键',esc
     bar(mid-160,h-73,320*clamp(1-gap/alertDistance,0,1),4,ready?gold:mint,3)
     text(Math.ceil(gap)+' m',mid+181,h-94,15,light,'left',true)
    }
-   if(g.grind&&!hazard)text('接滑中 · '+g.grind.name,mid,h*.64,16,mint,'center',true,true)
-   else if(g.air&&g.keys.has('g')&&g.snapAssist!=='off'&&!hazard)text(key('g')+'  特技接滑 · 寻找设施',mid,h*.64,16,mint,'center',true,true)
+   if(!cue&&g.grind&&!hazard)text('接滑中 · '+g.grind.name,mid,h*.64,16,mint,'center',true,true)
+   else if(!cue&&g.air&&g.keys.has('g')&&g.snapAssist!=='off'&&!hazard)text(key('g')+'  特技接滑 · 寻找设施',mid,h*.64,16,mint,'center',true,true)
    if(g.matrixFx>.02&&g.matrixChain.count>1)text('连续避障 × '+g.matrixChain.count,mid,h*.57,18,mint,'center',true,true)
    const q=g.prompt()
    if(q&&!hazard){

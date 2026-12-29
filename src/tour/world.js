@@ -1,3 +1,4 @@
+import {tourLineGeometry} from './line-mesh.js'
 import {buildTourProps} from './props.js'
 import {tourRng,TourMesh,tourMix} from './mesh.js'
 import {tourMaterials} from './paint.js'
@@ -21,6 +22,7 @@ export function buildTourWorld(T,scene){
   const next=tourRng(route.seed,i+(detail?19999:0))
   if(!detail){
    tourGround(m,area,start,next)
+   tourLineGeometry(m,area,start)
    yield
    tourMonuments(m,area,start,next)
    yield
@@ -75,6 +77,7 @@ export function buildTourWorld(T,scene){
   const horizon=tourMix(tourMix(tourMix(0xdeeefc,0xffc7a8,dusk),0x39436c,night),0x137a98,depth)
   uniforms.horizon.value.set((horizon>>16)/255,((horizon>>8)&255)/255,(horizon&255)/255)
   uniforms.time.value=t
+  uniforms.rideTime.value=g.time
   uniforms.night.value=night;uniforms.dusk.value=dusk;uniforms.rain.value=weather.rain
   uniforms.range.value=293-67*weather.rain-126*depth
   uniforms.deep.value=depth

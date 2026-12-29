@@ -29,7 +29,7 @@ export function tourSign(m,x,y,z,width,height,text){
 }
 export function tourMaterials(T){
  const uniforms={
-  time:{value:0},dusk:{value:0},night:{value:0},rain:{value:0},deep:{value:0},
+  time:{value:0},rideTime:{value:0},dusk:{value:0},night:{value:0},rain:{value:0},deep:{value:0},
   horizon:{value:new T.Vector3()},range:{value:300},atlas:{value:makeTourAtlas(T)},
   skyPan:{value:0},elevation:{value:0},fov:{value:1},aspect:{value:1}
  }
@@ -38,16 +38,19 @@ export function tourMaterials(T){
  const world=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
  vertexShader:`
   attribute vec4 tint;
+  uniform float rideTime;
   varying vec3 col;
   varying vec2 st;
   varying float kind;
   varying float dist;
   void main(){
-   vec4 p=modelViewMatrix*vec4(position,1.);
+   vec3 v=position;
+   if(tint.w>=32.)v.y+=.26*sin(rideTime*1.81);
+   vec4 p=modelViewMatrix*vec4(v,1.);
    gl_Position=projectionMatrix*p;
    col=tint.rgb/255.;
    st=uv;
-   kind=tint.w;
+   kind=mod(tint.w,32.);
    dist=-p.z;
   }`,
  fragmentShader:`

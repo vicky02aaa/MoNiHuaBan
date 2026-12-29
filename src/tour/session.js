@@ -1,4 +1,5 @@
 import {clamp,mixSeed,smoothTour} from '../math.js'
+import {TourLineRide} from './line-ride.js'
 import {makeTourBlock,tourFeaturePose,tourNotice} from './obstacles.js'
 
 // Steering response, rolling resistance and landing bite, relative to tarmac.
@@ -12,6 +13,7 @@ const tourLoot=['energy','cooldown','magnet','wind','score','spring','duck','gua
 const interactKinds=new Set(['slow','boost','ice','wind','spring','break','ramp'])
 export class TourSession{
  constructor(g){
+  this.lines=new TourLineRide()
   this.next=Math.floor(g.z/160)
   this.origin=g.z
   this.streak=0;this.scrapes=0;this.level=0;this.recoverTo=-1
@@ -44,6 +46,7 @@ export class TourSession{
  }
  prepare(g,dt){
   this.stream(g)
+  this.lines.prepare(g,dt)
   for(const k of ['near','ice','boost','bump'])this[k]=Math.max(0,this[k]-dt)
   if(this.debris.length)this.debris=this.debris.filter(d=>g.time-d.at<1.15)
   const z=g.z,u=z%640,mat=g.route.regionAt(z).material
@@ -106,7 +109,8 @@ export class TourSession{
  support(g,dt,old,previousX){
   const carried=this.boarded
   this.pitch=0;this.boarded=null
-  if(g.grind)return 0
+  const platform=this.lines.support(g,dt)
+  if(g.grind||platform)return platform
   for(const o of g.obstacles){
    if(o.hit||o.resolved||Math.abs(g.z-o.z)>o.depth||Math.abs(g.x-o.x)>o.w-.04)continue
    if(o.kind==='deck'){
@@ -147,6 +151,7 @@ export class TourSession{
   return 0
  }
  leaveDeck(g){
+  this.lines.detach(g)
   const o=this.boarded
   if(!o)return
   g.v=clamp(g.v+clamp(o.vz*.4,-2,3),0,g.speedCeiling())
@@ -170,6 +175,8 @@ export class TourSession{
  // Swept intersection in obstacle-relative coordinates including relative
  // station velocity. Sample both entry and exit, even for a thin pane.
  resolve(g,dt,before){
+  this.lines.resolve(g)
+  this.onLine=this.lines.isLive(g)
   for(const o of g.obstacles){
    if(o.hit||o.resolved||o.z-g.z>16)continue
    const prev=before.z-(o.prevZ??o.z),now=g.z-o.z,half=o.depth+.32

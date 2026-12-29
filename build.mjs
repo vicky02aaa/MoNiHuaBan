@@ -1,7 +1,7 @@
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
 const source=f=>read(f,'utf8')
 mkdirSync('dist',{recursive:true})
-const js="globalThis.atlasSource='data:image/jpeg;base64,"+read('Resources/atlas.jpg').toString('base64')+"';globalThis.skySource='data:image/jpeg;base64,"+read('Resources/sky.jpg').toString('base64')+"';globalThis.soraGLB='"+read('Resources/Sora.glb').toString('base64')+"';\n"+['glb','math','tour/route','tour/obstacles','tour/session','tour/mesh','tour/paint','tour/terrain','tour/city','tour/landmarks','tour/props','tour/world','ride','world','scene','controls','journey','menu','hud','main'].map(n=>source('src/'+n+'.js').replace(/^(?:import .*|export \{.*\})$/gm,'').replace(/^export /gm,'')).join('\n')
+const js="globalThis.atlasSource='data:image/jpeg;base64,"+read('Resources/atlas.jpg').toString('base64')+"';globalThis.skySource='data:image/jpeg;base64,"+read('Resources/sky.jpg').toString('base64')+"';globalThis.soraGLB='"+read('Resources/Sora.glb').toString('base64')+"';\n"+['glb','math','tour/lines','tour/route','tour/obstacles','tour/line-ride','tour/session','tour/mesh','tour/paint','tour/terrain','tour/city','tour/landmarks','tour/line-mesh','tour/props','tour/world','ride','world','scene','controls','journey','menu','hud','main'].map(n=>source('src/'+n+'.js').replace(/^(?:import .*|export \{.*\})$/gm,'').replace(/^export /gm,'')).join('\n')
 const lib=source('Resources/three.module.min.js'),core=source('Resources/three.core.min.js')
 const boot=`const blob=s=>URL.createObjectURL(new Blob([s],{type:"text/javascript"}));
 const ref=blob(${JSON.stringify(core)});

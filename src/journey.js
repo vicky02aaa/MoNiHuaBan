@@ -26,7 +26,7 @@ export function createJourney(storage){
  function observe(g,eligible=true){
   const now=snapshot(g),old=previous;previous=now;if(!old||!eligible||!g.started||g.paused||g.menuOpen)return false
   if(now.distance<old.distance||now.time<old.time)return false
-  const delta=Object.fromEntries(metrics.map(k=>[k,k==='branch'?g.coast?Math.max(0,now.distance-old.distance):0:Math.max(0,now[k]-old[k])]))
+  const delta=Object.fromEntries(metrics.map(k=>[k,k==='branch'?g.coast||g.tour?.onLine?Math.max(0,now.distance-old.distance):0:Math.max(0,now[k]-old[k])]))
   const before=profile.stats.distance;for(const k of metrics)profile.stats[k]=bounded(profile.stats[k]+delta[k]);profile.bestLine=Math.max(profile.bestLine,now.chain)
   profile.xp=bounded(profile.xp+5*(Math.floor(profile.stats.distance/100)-Math.floor(before/100)))
   const mode=modeFor(g),m=mission(mode),task=profile.tasks[mode]

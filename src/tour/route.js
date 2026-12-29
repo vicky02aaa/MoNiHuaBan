@@ -1,3 +1,4 @@
+import {tourLinePair,tourIsRail,tourLineX} from './lines.js'
 import {clamp,mixSeed,smoothTour} from '../math.js'
 
 // Metres measured along the road. Each region is eight 80 m streaming cells.
@@ -57,6 +58,15 @@ export function makeTourRoute(seed){
   cache.set(n,path)
   return path
  }
+ function linesAt(z){
+  const p=path(sector(z))
+  return p.lines??=tourLinePair(p.area,p.n,seed)
+ }
+ function section(n){
+  const z=n*80
+  const spots=linesAt(z).flatMap(l=>l.parts.filter(r=>tourIsRail(r)&&r.z>=z&&r.z<z+80))
+  return {spots,cars:[],area:regionAt(z).index}
+ }
  function road(z){
   const p=path(sector(z)),t=(z-p.start)/tourLength
   // Smooth steep drops, a recovery shelf, then another descent. Equal end
@@ -95,6 +105,5 @@ export function makeTourRoute(seed){
   metric:(z,x)=>1/Math.cos(heading(z))-x*curvature(z),
   label:z=>regionAt(z).name,landmark:z=>weather(z).tunnel?'tunnel':regionAt(z).landmark,
   center:zero,fork:zero,park:zero,roof:zero,wallLinks:empty,street:empty,pavement:()=>pavement,
-  section:n=>({spots:[],cars:[],area:regionAt(n*80).index}),
-  railX:(r,z)=>r.x+(r.arc||0)*Math.sin(Math.PI*clamp((z-r.z)/r.len,0,1))**2}
+  linesAt,section,railX:tourLineX}
 }
